@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Controllers\API\V1\AwsCognitoAuthController;
+use App\Http\Controllers\API\V1\InventoryController;
+use App\Http\Controllers\API\V1\ProfileController;
+use App\Http\Controllers\API\V1\RoleController;
+use App\Http\Controllers\API\V1\UsersController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -14,6 +19,51 @@ use Illuminate\Support\Facades\Route;
 |
 */
 
-Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
-    return $request->user();
+Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
+    Route::post('create-customer', [UsersController::class, 'addCustomer']);
+    Route::get('customers', [UsersController::class, 'getCustomers']);
+    Route::post('update-customer', [UsersController::class, 'updateCustomer']);
+    Route::delete('delete-customer', [UsersController::class, 'deleteCustomer']);
+    Route::post('create/customer-category', [UsersController::class, 'addCustomerCategory']);
+    Route::get('customer-category', [UsersController::class, 'getCustomerCategory']);
+    Route::post('delete/customer-category', [UsersController::class, 'deleteCustomerCategory']);
+
+    Route::post('create-supplier', [UsersController::class, 'addSuppliers']);
+    Route::get('suppliers', [UsersController::class, 'getSuppliers']);
+    Route::post('update-supplier', [UsersController::class, 'updateSupplier']);
+    Route::delete('delete-supplier', [UsersController::class, 'deleteSupplier']);
+    
+    Route::get('employee', [UsersController::class, 'getEmployee']);
+    Route::post('update-employee', [UsersController::class, 'updateEmployee']);
+
+    //Profile API
+    Route::get('profile', [ProfileController::class, 'getProfile']);
+    Route::post('update-profile', [ProfileController::class, 'updateProfile']);
+
+    //Role API
+    Route::get('all-roles', [RoleController::class, 'getAllRoles']);
+    Route::post('create-role', [RoleController::class, 'createRole']);
+    Route::post('assign-rolemapping', [RoleController::class, 'assignRole']);
+    Route::get('role', [RoleController::class, 'getRole']);
+    Route::get('action-options', [RoleController::class, 'getActionOptions']);
+    Route::post('delete-role', [RoleController::class, 'deleteRole']);
+
+    //Inventory API
+    Route::post('create-unit', [InventoryController::class, 'createUnit']);
+    Route::get('units', [InventoryController::class, 'getUnits']);
+    Route::post('create/product-category', [InventoryController::class, 'createProductCategory']);
+    Route::get('product-category', [InventoryController::class, 'getProductCategory']);
+    Route::get('delete/product-category', [InventoryController::class, 'deleteProductCategory']);
+    Route::post('create-inventory', [InventoryController::class, 'createInventory']);
+    Route::get('inventory', [InventoryController::class, 'getInventory']);
+    Route::post('update-inventory', [InventoryController::class, 'updateInventory']);
+    Route::post('create/po-inventory', [InventoryController::class, 'createPOInventory']);
+    Route::get('po-inventory', [InventoryController::class, 'getPOInventory']);
+    Route::post('logout', [AwsCognitoAuthController::class, 'logout']);
+});
+
+Route::group(['prefix' => 'v1/cognito'], function () {
+    Route::post('register', [AwsCognitoAuthController::class, 'registerEmployeeUser']);
+    Route::post('login', [AwsCognitoAuthController::class, 'login']);
+    Route::post('new-password', [AwsCognitoAuthController::class, 'forceChangePassword']);
 });

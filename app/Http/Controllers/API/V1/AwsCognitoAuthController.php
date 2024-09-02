@@ -1,0 +1,285 @@
+<?php
+
+namespace App\Http\Controllers\API\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Traits\Cognito;
+use App\Models\Employee;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Validator;
+use Symfony\Component\HttpFoundation\Response;
+
+class AwsCognitoAuthController extends Controller
+{
+    use Cognito;
+
+    public function registerEmployeeUser(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string',
+            'email' => 'required|unique:users,email',
+            'nik' => 'required|max:20|string|regex:/^\d+$/',
+            'phone' => 'required|string|regex:/^\d+$/',
+            'address' => 'required|string',
+            'status' => 'required|boolean',
+            'role_id' => 'required|min:1|exists:roles,id',
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'message' => $validator->errors()->all()[0],
+                'data' => ''
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        //Create Cognito User
+        $createCognitoUser = $this->customCreateUser($request->all());
+
+        if ($createCognitoUser == 'SUCCESS') {
+
+            $createUser = User::create([
+                'name' => $request->name,
+                'email' => $request->email,
+                'role_id' => $request->role_id
+            ]);
+
+            if ($createUser) {
+
+                $createEmployee = Employee::create([
+                    'name' => $request->name,
+                    'email' => $request->email,
+                    'user_id' => $createUser->id,
+                    'nik' => $request->nik,
+                    'phone' => $request->phone,
+                    'address' => $request->address,
+                    'status' => $request->status
+                ]);
+
+                if ($createEmployee) {
+                    $response = [
+                        'data' => '',
+                        'meta' => [
+                            'message' => 'Successfully create employee.',
+                            'status_code' => Response::HTTP_OK
+                        ]
+                    ];
+
+                    return response()->json($response, Response::HTTP_OK);
+                }
+            } else {
+                $response = [
+                    'data' => '',
+                    'meta' => [
+                        'message' => 'Failed to create user.',
+                        'status_code' => Response::HTTP_FORBIDDEN
+                    ]
+                ];
+
+                return response()->json($response, Response::HTTP_FORBIDDEN);
+            }
+        } else {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to create cognito user.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
+    }
+
+    public function login(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'email' => 'required|string|email',
+            'password' => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'message' => $validator->errors()->all()[0],
+                'data' => ''
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        //Cognito initiate auth
+        $result = $this->initiateAuth($request->email, $request->password);
+        if ($result['status'] == 'NEW_PASSWORD_REQUIRED') {
+
+            $data = [
+                'session_token' => $result['session_token'],
+                'email' => $request->email,
+                'status' => 'NEW_PASSWORD_REQUIRED'
+            ];
+
+            $response = [
+                'data' => $data,
+                'meta' => [
+                    'message' => 'Please set new password.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+
+            return response()->json($response, Response::HTTP_OK);
+        } elseif ($result['status'] == 'success') {
+            $userData = User::where('email', $request->email)->first();
+            if ($userData) {
+                Auth::login($userData);
+                $user = Auth::user();
+                $userData->password = $request->password;
+                $userData->auth_token = $result['access_token'];
+                $userData->refresh_token = $result['refresh_token'];
+                $userData->save();
+                $response = [
+                    'data' => $user,
+                    'auth_token' => $result['access_token'],
+                    'meta' => [
+                        'message' => 'Login successful',
+                        'status_code' => Response::HTTP_OK
+                    ]
+                ];
+
+                return response()->json($response, Response::HTTP_OK);
+            } else {
+                $response = [
+                    'data' => '',
+                    'meta' => [
+                        'message' => 'Login failed. User not found.',
+                        'status_code' => Response::HTTP_BAD_REQUEST
+                    ]
+                ];
+
+                return response()->json($response, Response::HTTP_BAD_REQUEST);
+            }
+        } else {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Login failed.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
+    }
+
+    public function forceChangePassword(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'email' => 'required|string|email',
+            'session' => 'required|string',
+            'new_password' => 'required|string'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'message' => $validator->errors()->all()[0],
+                'data' => ''
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $result = $this->respondToNewPasswordChallenge($request->email, $request->new_password, $request->session);
+
+        if ($result['status'] != 'failed') {
+            $userData = User::where('email', $request->email)->first();
+            if ($userData) {
+                Auth::login($userData);
+                $user = Auth::user();
+                $userData->password = $request->new_password;
+                $userData->auth_token = $result['access_token'];
+                $userData->refresh_token = $result['refresh_token'];
+                $userData->save();
+                $response = [
+                    'data' => $user,
+                    'auth_token' => $result['access_token'],
+                    'meta' => [
+                        'message' => 'Login successful',
+                        'status_code' => Response::HTTP_OK
+                    ]
+                ];
+
+                return response()->json($response, Response::HTTP_OK);
+            } else {
+                $response = [
+                    'data' => '',
+                    'meta' => [
+                        'message' => 'Login failed. User not found.',
+                        'status_code' => Response::HTTP_BAD_REQUEST
+                    ]
+                ];
+
+                return response()->json($response, Response::HTTP_BAD_REQUEST);
+            }
+        }
+    }
+
+    public function logout(Request $request)
+    {
+        try {
+
+            $token = $request->header('Authorization');
+
+            if (strpos($token, 'Bearer ') === 0) {
+                $token = substr($token, 7);
+                $user = User::where('auth_token', $token)->first();
+
+                if (!$user) {
+                    $response = [
+                        'data' => '',
+                        'meta' => [
+                            'message' => 'Logout failed',
+                            'status_code' => Response::HTTP_UNAUTHORIZED
+                        ]
+                    ];
+                    return response()->json($response, Response::HTTP_UNAUTHORIZED);
+                }
+                $refresh_token = $user->refresh_token;
+                $revoke_token = $this->revokeTokenFromCognito($refresh_token);
+
+                if (!$revoke_token) {
+                    $response = [
+                        'data' => '',
+                        'meta' => [
+                            'message' => 'Logout failed',
+                            'status_code' => Response::HTTP_UNAUTHORIZED
+                        ]
+                    ];
+                    return response()->json($response, Response::HTTP_UNAUTHORIZED);
+                }
+
+                $user->auth_token = null;
+                $user->refresh_token = null;
+                $user->save();
+            }
+
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Logout successful',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+
+            return response()->json($response, Response::HTTP_OK);
+        } catch (\Exception $e) {
+            // Something went wrong whilst attempting to encode the token
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Logout failed : ' . $e,
+                    'status_code' => Response::HTTP_UNAUTHORIZED
+                ]
+            ];
+
+            return response()->json($response, Response::HTTP_UNAUTHORIZED);
+        }
+    }
+}
