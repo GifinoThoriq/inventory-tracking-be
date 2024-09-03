@@ -14,7 +14,8 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             RoleSeeder::class,
-            CreateAdminSeeder::class
+            CreateAdminSeeder::class,
+            CustomerCategorySeeder::class,
         ]);
     }
 }

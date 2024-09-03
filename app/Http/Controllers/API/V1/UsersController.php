@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\CustomerBillingAddress;
 use App\Models\CustomerCategory;
+use App\Models\CustomerContactPerson;
 use App\Models\Employee;
 use App\Models\Supplier;
 use App\Models\User;
@@ -49,15 +50,22 @@ class UsersController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'required|string',
             'email' => 'required|unique:customers,email',
-            'nik' => 'required|max:20|string|regex:/^\d+$/',
+            'nik' => 'required|max:20|string|regex:/^\d+$/|unique:customers,nik',
             'customer_category_id' => 'required|min:1|exists:customer_category,id',
             'phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',
             'status' => 'required|boolean',
+            'type' => 'required|in:person,company',
             'billing_address' => 'nullable|string',
             'billing_city' => 'nullable|string',
             'billing_postal_code' => 'nullable|regex:/^\d+$/|max:10',
             'billing_country' => 'nullable|string',
+            'cp_name' => 'nullable|string',
+            'cp_email' => 'nullable|unique:customer_contact_person,email',
+            'cp_nik' => 'nullable|max:20|string|regex:/^\d+$/',
+            'cp_category_id' => 'nullable|min:1|exists:customer_category,id',
+            'cp_phone' => 'nullable|string|regex:/^\d+$/',
+            'cp_address' => 'nullable|string',
         ]);
 
         if ($validator->fails()) {
@@ -67,7 +75,7 @@ class UsersController extends Controller
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
-        Log::info($this->user->id);
+
         $createCustomer = Customer::create([
             'name' => $request->name,
             'email' => $request->email,
@@ -75,11 +83,37 @@ class UsersController extends Controller
             'customer_category_id' => $request->customer_category_id,
             'phone' => $request->phone,
             'pic' => $this->user->id,
+            'type' => $request->type,
             'address' => $request->address,
             'status' => $request->status
         ]);
 
         if ($createCustomer) {
+
+            if ($request->type == 'person') {
+                $createContactPerson = CustomerContactPerson::create([
+                    'name' => $request->name,
+                    'customer_id' => $createCustomer->id,
+                    'email' => $request->email,
+                    'nik' => $request->nik,
+                    'customer_category_id' => $request->customer_category_id,
+                    'phone' => $request->phone,
+                    'address' => $request->address,
+                    'is_pic_company' => 1
+                ]);
+
+            } else {
+                $createContactPerson = CustomerContactPerson::create([
+                    'name' => $request->cp_name,
+                    'customer_id' => $createCustomer->id,
+                    'email' => $request->cp_email,
+                    'nik' => $request->cp_nik,
+                    'customer_category_id' => $request->cp_category_id,
+                    'phone' => $request->cp_phone,
+                    'address' => $request->cp_address,
+                    'is_pic_company' => 1
+                ]);
+            }
 
             if ($request->billing_address == null) {
                 $response = [
@@ -123,7 +157,7 @@ class UsersController extends Controller
     public function getCustomers(Request $request)
     {
         if ($this->user->role_id == 1) {
-            $customers = Customer::with(['billingAddresses', 'customerCategory'])->orderBy('customer_pid', 'asc')->get();
+            $customers = Customer::with(['billingAddresses', 'customerCategory', 'contactPerson'])->orderBy('customer_pid', 'asc')->get();
 
             $response = [
                 'data' => $customers,
@@ -275,6 +309,151 @@ class UsersController extends Controller
                 ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+    }
+
+    public function editCustomerContactPerson(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|string',
+            'customer_id' => 'required',
+            'name' => 'required|string',
+            'email' => 'required',
+            'nik' => 'required|max:20|string|regex:/^\d+$/',
+            'customer_category_id' => 'required|min:1|exists:customer_category,id',
+            'phone' => 'required|string|regex:/^\d+$/',
+            'address' => 'required|string',
+            'is_pic_company' => 'required|boolean'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'message' => $validator->errors()->all()[0],
+                'data' => ''
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $contactPerson = CustomerContactPerson::where('id', $request->id)->first();
+
+        if ($request->is_pic_company == 1) {
+
+            if ($contactPerson->is_pic_company != 1) {
+                $checkCP = CustomerContactPerson::where(['customer_id' => $request->customer_id,'is_pic_company' => 1])->first();
+                if ($checkCP) {
+                    $checkCP->is_pic_company = 0;
+                    $checkCP->save();
+                }
+            }
+
+            $contactPerson->name = $request->name;
+            $contactPerson->email = $request->email;
+            $contactPerson->nik = $request->nik;
+            $contactPerson->customer_category_id = $request->customer_category_id;
+            $contactPerson->phone = $request->phone;
+            $contactPerson->address = $request->address;
+            $contactPerson->is_pic_company = $request->is_pic_company;
+            $contactPerson->save();
+
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Update contact person successful.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        } else {
+
+            if ($contactPerson->is_pic_company == 1) {
+                $response = [
+                    'data' => '',
+                    'meta' => [
+                        'message' => 'Failed to disable default PIC. You need to have at least 1 active PIC.',
+                        'status_code' => Response::HTTP_BAD_REQUEST
+                    ]
+                ];
+                return response()->json($response, Response::HTTP_BAD_REQUEST);
+            }
+
+            $contactPerson->name = $request->name;
+            $contactPerson->email = $request->email;
+            $contactPerson->nik = $request->nik;
+            $contactPerson->customer_category_id = $request->customer_category_id;
+            $contactPerson->phone = $request->phone;
+            $contactPerson->address = $request->address;
+            $contactPerson->is_pic_company = $request->is_pic_company;
+            $contactPerson->save();
+
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Update contact person successful.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        }
+    }
+
+    public function createCustomerContactPerson(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'customer_id' => 'required|string',
+            'name' => 'required|string',
+            'email' => 'required',
+            'nik' => 'required|max:20|string|regex:/^\d+$/|unique:customer_contact_person,nik',
+            'customer_category_id' => 'required|min:1|exists:customer_category,id',
+            'phone' => 'required|string|regex:/^\d+$/',
+            'address' => 'required|string',
+            'is_pic_company' => 'required|boolean'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'message' => $validator->errors()->all()[0],
+                'data' => ''
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        if ($request->is_pic_company == 1) {
+            $checkCP = CustomerContactPerson::where('is_pic_company', 1)->first();
+            if ($checkCP) {
+                $checkCP->is_pic_company = 0;
+                $checkCP->save();
+            }
+        }
+
+        $createContactPerson = CustomerContactPerson::create([
+            'name' => $request->name,
+            'customer_id' => $request->customer_id,
+            'customer_category_id' => $request->customer_category_id,
+            'email' => $request->email,
+            'nik' => $request->nik,
+            'phone' => $request->phone,
+            'address' => $request->address,
+            'is_pic_company' => $request->is_pic_company,
+        ]);
+
+        if ($createContactPerson) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Create contact person successful.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        } else {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to create contact person.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
         }
     }
 

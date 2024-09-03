@@ -21,7 +21,8 @@ class Customer extends Model
         'phone',
         'pic',
         'address',
-        'status'
+        'status',
+        'type'
     ];
 
     protected static function boot()
@@ -54,6 +55,11 @@ class Customer extends Model
     public function billingAddresses()
     {
         return $this->hasMany(CustomerBillingAddress::class, 'customer_id', 'id');
+    }
+
+    public function contactPerson()
+    {
+        return $this->hasMany(CustomerContactPerson::class, 'customer_id', 'id');
     }
     
     public function customerCategory()

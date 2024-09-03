@@ -27,6 +27,8 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('create/customer-category', [UsersController::class, 'addCustomerCategory']);
     Route::get('customer-category', [UsersController::class, 'getCustomerCategory']);
     Route::post('delete/customer-category', [UsersController::class, 'deleteCustomerCategory']);
+    Route::post('edit/contact-person', [UsersController::class, 'editCustomerContactPerson']);
+    Route::post('create/contact-person', [UsersController::class, 'createCustomerContactPerson']);
 
     Route::post('create-supplier', [UsersController::class, 'addSuppliers']);
     Route::get('suppliers', [UsersController::class, 'getSuppliers']);
@@ -67,4 +69,5 @@ Route::group(['prefix' => 'v1/cognito'], function () {
     Route::post('register', [AwsCognitoAuthController::class, 'registerEmployeeUser']);
     Route::post('login', [AwsCognitoAuthController::class, 'login']);
     Route::post('new-password', [AwsCognitoAuthController::class, 'forceChangePassword']);
+    Route::post('delete-employee', [AwsCognitoAuthController::class, 'deleteEmployee']);
 });

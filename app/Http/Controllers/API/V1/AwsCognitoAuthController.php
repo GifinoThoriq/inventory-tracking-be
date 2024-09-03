@@ -187,6 +187,58 @@ class AwsCognitoAuthController extends Controller
         }
     }
 
+    public function deleteEmployee(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'employee_id' => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'message' => $validator->errors()->all()[0],
+                'data' => ''
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $user = User::where('id', $request->employee_id)->first();
+        if ($user) {
+            $result = $this->adminDeleteUser($user);
+
+            if ($result) {
+                $deleteEmployee = Employee::where('user_id', $user->id)->delete();
+                $user->delete();
+
+                $response = [
+                    'data' => '',
+                    'meta' => [
+                        'message' => 'Employee deleted successfully',
+                        'status_code' => Response::HTTP_OK
+                    ]
+                ];
+                return response()->json($response, Response::HTTP_OK);
+            } else {
+                $response = [
+                    'data' => '',
+                    'meta' => [
+                        'message' => 'Failed to delete employee from cognito.',
+                        'status_code' => Response::HTTP_FORBIDDEN
+                    ]
+                ];
+                return response()->json($response, Response::HTTP_FORBIDDEN);
+            }
+        } else {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Employee not found.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
+    }
+
     public function forceChangePassword(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -247,6 +299,16 @@ class AwsCognitoAuthController extends Controller
 
                 return response()->json($response, Response::HTTP_BAD_REQUEST);
             }
+        } else {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to change password.',
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
     }
 

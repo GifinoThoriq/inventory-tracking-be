@@ -112,6 +112,27 @@ trait Cognito
         }
     }
 
+    public function adminDeleteUser($data)
+    {
+        $client = $this->getAWSCognitoClient();
+        $userPoolId = env('AWS_COGNITO_USER_POOL_ID');
+
+        try {
+            $result = $client->adminDeleteUser([
+                'UserPoolId' => $userPoolId,
+                'Username' => $data['email'],
+            ]);
+
+            return true;
+            
+        } catch (CognitoIdentityProviderException $e) {
+
+            Log::error($e->getAwsErrorMessage());
+
+            return false;
+        }
+    }
+
     public function respondToNewPasswordChallenge($username, $newPassword, $session)
     {
         $client = $this->getAWSCognitoClient();
