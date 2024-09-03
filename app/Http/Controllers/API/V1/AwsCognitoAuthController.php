@@ -113,13 +113,18 @@ class AwsCognitoAuthController extends Controller
         if ($result['status'] == 'NEW_PASSWORD_REQUIRED') {
 
             $data = [
-                'session_token' => $result['session_token'],
+                'id' => null,
+                'name' => null,
                 'email' => $request->email,
+                'email_verified_at' => null,
+                'role_id' => null,
                 'status' => 'NEW_PASSWORD_REQUIRED'
             ];
 
             $response = [
                 'data' => $data,
+                'auth_token' => null,
+                'session_token' => $result['session_token'],
                 'meta' => [
                     'message' => 'Please set new password.',
                     'status_code' => Response::HTTP_OK
@@ -136,9 +141,21 @@ class AwsCognitoAuthController extends Controller
                 $userData->auth_token = $result['access_token'];
                 $userData->refresh_token = $result['refresh_token'];
                 $userData->save();
+                $status = "LOGIN_SUCCESSFUL";
+
+                $data = [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'email_verified_at' => null,
+                    'role_id' => $user->role_id,
+                    'status' => $status
+                ];
+
                 $response = [
-                    'data' => $user,
+                    'data' => $data,
                     'auth_token' => $result['access_token'],
+                    'session_token' => null,
                     'meta' => [
                         'message' => 'Login successful',
                         'status_code' => Response::HTTP_OK
@@ -197,9 +214,21 @@ class AwsCognitoAuthController extends Controller
                 $userData->auth_token = $result['access_token'];
                 $userData->refresh_token = $result['refresh_token'];
                 $userData->save();
+                $status = "LOGIN_SUCCESSFUL";
+
+                $data = [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'email_verified_at' => null,
+                    'role_id' => $user->role_id,
+                    'status' => $status
+                ];
+
                 $response = [
-                    'data' => $user,
+                    'data' => $data,
                     'auth_token' => $result['access_token'],
+                    'session_token' => null,
                     'meta' => [
                         'message' => 'Login successful',
                         'status_code' => Response::HTTP_OK

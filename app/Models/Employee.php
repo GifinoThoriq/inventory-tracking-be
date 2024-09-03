@@ -23,6 +23,11 @@ class Employee extends Model
         'status'
     ];
 
+    protected $hidden = [
+        "created_at",
+        "updated_at"
+    ];
+
     protected static function boot()
     {
         parent::boot();
@@ -50,7 +55,7 @@ class Employee extends Model
         return 'E' . $datePrefix . $newNumber;
     }
 
-    public function employee()
+    public function user()
     {
         return $this->belongsTo(User::class, 'user_id', 'id');
     }

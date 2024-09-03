@@ -553,7 +553,7 @@ class UsersController extends Controller
 
     public function getEmployee(Request $request)
     {
-        $employee = Employee::orderBy('employee_pid', 'asc')->get();
+        $employee = Employee::with('user.role')->orderBy('employee_pid', 'asc')->get();
 
         if ($employee->isNotEmpty()) {
             $response = [
@@ -639,5 +639,50 @@ class UsersController extends Controller
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
+    }
+
+    public function filterEmployee(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'role_id' => 'nullable',
+            'status' => 'required',
+            'sort_by' => 'nullable|string'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'message' => $validator->errors()->all()[0],
+                'data' => ''
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $status = $request->input('status', 1);
+
+        $query = Employee::join('users', 'employee.user_id', '=', 'users.id')
+            ->select('employee.*', 'users.role_id');
+
+        if ($request->has('role_id') && !empty($request->input('role_id'))) {
+            $query->where('users.role_id', $request->input('role_id'));
+        }
+
+        $query->where('employee.status', $status);
+
+        if ($request->has('sort_by') && !empty($request->input('sort_by'))) {
+            $query->orderBy('employee.name', $request->input('sort_by'));
+        } else {
+            $query->orderBy('employee.name', 'asc');
+        }
+
+        $employees = $query->get();
+
+        $response = [
+            'data' => $employees,
+            'meta' => [
+                'message' => 'Successfully filter employee.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
     }
 }

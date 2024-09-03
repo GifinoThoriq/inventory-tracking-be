@@ -47,7 +47,9 @@ class User extends Authenticatable
         'password',
         'remember_token',
         'auth_token',
-        'refresh_token'
+        'refresh_token',
+        "created_at",
+        "updated_at"
     ];
 
     /**

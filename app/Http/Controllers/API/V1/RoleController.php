@@ -167,11 +167,20 @@ class RoleController extends Controller
         }
 
         $role_id = $request->id;
-        $role = Roles::with(['categories.subCategories.actions' => function ($query) use ($role_id) {
-            $query->whereHas('roles', function ($q) use ($role_id) {
-                $q->where('roles.id', $role_id);
-            });
-        }])->find($role_id);
+        $role = Roles::with([
+            'categories.subCategories' => function ($query) use ($role_id) {
+                $query->whereHas('actions', function ($q) use ($role_id) {
+                    $q->whereHas('roles', function ($r) use ($role_id) {
+                        $r->where('roles.id', $role_id);
+                    });
+                });
+            },
+            'categories.subCategories.actions' => function ($query) use ($role_id) {
+                $query->whereHas('roles', function ($q) use ($role_id) {
+                    $q->where('roles.id', $role_id);
+                });
+            }
+        ])->find($role_id);
 
         if (!$role) {
             $response = [

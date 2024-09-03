@@ -16,6 +16,11 @@ class Roles extends Model
         'slug'
     ];
 
+    protected $hidden = [
+        "created_at",
+        "updated_at"
+    ];
+
     public function actions()
     {
         return $this->belongsToMany(RoleAction::class, 'role_mapping', 'role_id', 'role_action_id');

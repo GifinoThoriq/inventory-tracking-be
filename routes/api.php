@@ -35,6 +35,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     
     Route::get('employee', [UsersController::class, 'getEmployee']);
     Route::post('update-employee', [UsersController::class, 'updateEmployee']);
+    Route::post('filter-employee', [UsersController::class, 'filterEmployee']);
 
     //Profile API
     Route::get('profile', [ProfileController::class, 'getProfile']);
