@@ -179,30 +179,34 @@ class UsersController extends Controller
 
     public function getCustomers(Request $request)
     {
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+
         if ($this->user->role_id == 1) {
-            $customers = Customer::with(['billingAddresses', 'pic', 'customerCategory', 'contactPerson'])->orderBy('customer_pid', 'asc')->get();
-
-            $response = [
-                'data' => $customers,
-                'meta' => [
-                    'message' => 'Customers data retrieved.',
-                    'status_code' => Response::HTTP_OK
-                ]
-            ];
-            return response()->json($response, Response::HTTP_OK);
+            $customers = Customer::with(['billingAddresses', 'pic', 'customerCategory', 'contactPerson'])
+                ->orderBy('customer_pid', 'asc')
+                ->paginate($perPage, ['*'], 'page', $page);
         } else {
-            $customers = Customer::where('pic', $this->user->id)->with(['billingAddresses', 'category','pic','contactPerson'])
-                ->orderBy('customer_pid', 'asc')->get();
-
-            $response = [
-                'data' => $customers,
-                'meta' => [
-                    'message' => 'Customers data retrieved.',
-                    'status_code' => Response::HTTP_OK
-                ]
-            ];
-            return response()->json($response, Response::HTTP_OK);
+            $customers = Customer::where('pic', $this->user->id)
+                ->with(['billingAddresses', 'category', 'pic', 'contactPerson'])
+                ->orderBy('customer_pid', 'asc')
+                ->paginate($perPage, ['*'], 'page', $page);
         }
+
+        $response = [
+            'data' => $customers->items(),
+            'pagination' => [
+                'current_page' => $customers->currentPage(),
+                'per_page' => $customers->perPage(),
+                'total' => $customers->total(),
+                'last_page' => $customers->lastPage(),
+            ],
+            'meta' => [
+                'message' => 'Customers data retrieved.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
     }
 
     public function updateCustomer(Request $request)
@@ -435,6 +439,60 @@ class UsersController extends Controller
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
+    }
+
+    public function filterCustomer(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'type' => 'nullable',
+            'status' => 'required',
+            'sort_by' => 'nullable|string'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'message' => $validator->errors()->all()[0],
+                'data' => ''
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+
+        $type = $request->input('type');
+        $status = $request->input('status');
+        
+        $query = Customer::with(['billingAddresses', 'pic', 'customerCategory', 'contactPerson'])
+        ->where('status', $status);
+
+        if ($type) {
+            $query->where('type', $type);
+        }
+
+        if ($request->has('sort_by') && !empty($request->input('sort_by'))) {
+            $query->orderBy('customer_pid', $request->input('sort_by'));
+        } else {
+            $query->orderBy('customer_pid', 'asc');
+        }
+
+        $customers = $query->paginate($perPage, ['*'], 'page', $page);
+
+        $response = [
+            'data' => $customers->items(),
+            'pagination' => [
+                'current_page' => $customers->currentPage(),
+                'per_page' => $customers->perPage(),
+                'total' => $customers->total(),
+                'last_page' => $customers->lastPage(),
+            ],
+            'meta' => [
+                'message' => 'Customers data retrieved.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+        
     }
 
     public function editCustomerContactPerson(Request $request)
@@ -873,11 +931,21 @@ class UsersController extends Controller
 
     public function getEmployee(Request $request)
     {
-        $employee = Employee::with('user.role')->orderBy('employee_pid', 'asc')->get();
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+
+        $employee = Employee::with('user.role')->orderBy('employee_pid', 'asc')
+            ->paginate($perPage, ['*'], 'page', $page);
 
         if ($employee->isNotEmpty()) {
             $response = [
-                'data' => $employee,
+                'data' => $employee->items(),
+                'pagination' => [
+                    'current_page' => $employee->currentPage(),
+                    'per_page' => $employee->perPage(),
+                    'total' => $employee->total(),
+                    'last_page' => $employee->lastPage(),
+                ],
                 'meta' => [
                     'message' => 'Employee data retrieved.',
                     'status_code' => Response::HTTP_OK
