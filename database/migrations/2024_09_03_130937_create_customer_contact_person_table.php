@@ -16,8 +16,8 @@ return new class extends Migration
             $table->string('name');
             $table->string('customer_id');
             $table->string('customer_category_id');
-            $table->string('email')->unique();
-            $table->string('nik')->unique()->nullable();
+            $table->string('email');
+            $table->string('nik');
             $table->string('phone')->nullable();
             $table->longText('address');
             $table->boolean('is_pic_company')->default(0);

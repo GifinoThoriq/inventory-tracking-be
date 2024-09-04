@@ -30,7 +30,6 @@ class UsersController extends Controller
         if (strpos($token, 'Bearer ') === 0) {
             $token = substr($token, 7);
             $user = User::where('auth_token', $token)->first();
-
             if (!$user) {
                 $response = [
                     'data' => '',
@@ -60,12 +59,35 @@ class UsersController extends Controller
             'billing_city' => 'nullable|string',
             'billing_postal_code' => 'nullable|regex:/^\d+$/|max:10',
             'billing_country' => 'nullable|string',
-            'cp_name' => 'nullable|string',
-            'cp_email' => 'nullable|unique:customer_contact_person,email',
-            'cp_nik' => 'nullable|max:20|string|regex:/^\d+$/',
-            'cp_category_id' => 'nullable|min:1|exists:customer_category,id',
-            'cp_phone' => 'nullable|string|regex:/^\d+$/',
-            'cp_address' => 'nullable|string',
+            'contactPerson' => 'nullable|array',
+            'contactPerson.*.cp_name' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_email' => [
+                'required_with:contactPerson',
+                'unique:customer_contact_person,email',
+                function ($attribute, $value, $fail) use ($request) {
+                    $emails = array_column($request->contactPerson, 'cp_email');
+                    if (count(array_filter($emails)) !== count(array_unique(array_filter($emails)))) {
+                        $fail('The ' . $attribute . ' has a duplicate email within the contactPerson array.');
+                    }
+                }
+            ],
+            'contactPerson.*.cp_nik' => [
+                'required_with:contactPerson',
+                'max:20',
+                'string',
+                'regex:/^\d+$/',
+                'unique:customer_contact_person,nik',
+                function ($attribute, $value, $fail) use ($request) {
+                    $niks = array_column($request->contactPerson, 'cp_nik');
+                    if (count(array_filter($niks)) !== count(array_unique(array_filter($niks)))) {
+                        $fail('The ' . $attribute . ' has a duplicate NIK within the contactPerson array.');
+                    }
+                }
+            ],
+            'contactPerson.*.cp_category_id' => 'required_with:contactPerson|min:1|exists:customer_category,id',
+            'contactPerson.*.cp_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
+            'contactPerson.*.cp_address' => 'required_with:contactPerson|string',
+            'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
         ]);
 
         if ($validator->fails()) {
@@ -102,16 +124,18 @@ class UsersController extends Controller
                     'is_pic_company' => 1
                 ]);
             } else {
-                $createContactPerson = CustomerContactPerson::create([
-                    'name' => $request->cp_name,
-                    'customer_id' => $createCustomer->id,
-                    'email' => $request->cp_email,
-                    'nik' => $request->cp_nik,
-                    'customer_category_id' => $request->cp_category_id,
-                    'phone' => $request->cp_phone,
-                    'address' => $request->cp_address,
-                    'is_pic_company' => 1
-                ]);
+                foreach ($request->contactPerson as $cp) {
+                    $createContactPerson = CustomerContactPerson::create([
+                        'name' => $cp['cp_name'],
+                        'customer_id' => $createCustomer->id,
+                        'email' => $cp['cp_email'],
+                        'nik' => $cp['cp_nik'],
+                        'customer_category_id' => $cp['cp_category_id'],
+                        'phone' => $cp['cp_phone'],
+                        'address' => $cp['cp_address'],
+                        'is_pic_company' => $cp['is_pic_company']
+                    ]);
+                }
             }
 
             if ($request->billing_address == null) {
@@ -167,7 +191,7 @@ class UsersController extends Controller
             ];
             return response()->json($response, Response::HTTP_OK);
         } else {
-            $customers = Customer::where('pic', $this->user->id)->with(['billingAddresses', 'category'])
+            $customers = Customer::where('pic', $this->user->id)->with(['billingAddresses', 'category','pic','contactPerson'])
                 ->orderBy('customer_pid', 'asc')->get();
 
             $response = [
@@ -196,6 +220,76 @@ class UsersController extends Controller
             'billing_city' => 'nullable|string',
             'billing_postal_code' => 'nullable|regex:/^\d+$/|max:10',
             'billing_country' => 'nullable|string',
+            'contactPerson' => 'required|array',
+            'contactPerson.*.cp_id' => 'nullable|exists:customer_contact_person,id',
+            'contactPerson.*.cp_name' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_email' => [
+                'required_with:contactPerson',
+                'string',
+                'email',
+                function ($attribute, $value, $fail) use ($request) {
+                    $contactPersonIds = array_column($request->contactPerson, 'cp_id');
+
+                    if (!empty($contactPersonIds)) {
+                        $existingEmails = CustomerContactPerson::where('email', $value)
+                            ->whereNotIn('id', $contactPersonIds)
+                            ->exists();
+
+                        if ($existingEmails) {
+                            $fail('The email address is already in use.');
+                        }
+                    } else {
+                        $uniqueForCustomer = CustomerContactPerson::where('email', $value)
+                            ->where('customer_id', $request->input('id'))
+                            ->exists();
+
+                        if ($uniqueForCustomer) {
+                            $fail('The email address is already in use.');
+                        }
+                    }
+
+                    $emails = array_column($request->contactPerson, 'cp_email');
+                    if (count(array_filter($emails)) !== count(array_unique(array_filter($emails)))) {
+                        $fail('The ' . $attribute . ' has a duplicate email within the contactPerson array.');
+                    }
+                }
+            ],
+            'contactPerson.*.cp_nik' => [
+                'required_with:contactPerson',
+                'max:20',
+                'string',
+                'regex:/^\d+$/',
+                function ($attribute, $value, $fail) use ($request) {
+                    $contactPersonIds = array_column($request->contactPerson, 'cp_id');
+
+                    if (!empty($contactPersonIds)) {
+                        $existingNIKs = CustomerContactPerson::where('nik', $value)
+                            ->whereNotIn('id', $contactPersonIds) // Exclude current contact person
+                            ->exists();
+
+                        if ($existingNIKs) {
+                            $fail('The NIK is already in use.');
+                        }
+                    } else {
+                        $uniqueForCustomer = CustomerContactPerson::where('nik', $value)
+                            ->where('customer_id', $request->input('id'))
+                            ->exists();
+
+                        if ($uniqueForCustomer) {
+                            $fail('The NIK is already in use.');
+                        }
+                    }
+
+                    $niks = array_column($request->contactPerson, 'cp_nik');
+                    if (count(array_filter($niks)) !== count(array_unique(array_filter($niks)))) {
+                        $fail('The ' . $attribute . ' has a duplicate NIK within the contactPerson array.');
+                    }
+                }
+            ],
+            'contactPerson.*.cp_category_id' => 'required_with:contactPerson|min:1|exists:customer_category,id',
+            'contactPerson.*.cp_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
+            'contactPerson.*.cp_address' => 'required_with:contactPerson|string',
+            'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
         ]);
 
         if ($validator->fails()) {
@@ -227,6 +321,34 @@ class UsersController extends Controller
         $customer->address = $request->address;
         $customer->status = $request->status;
         $customer->save();
+
+        foreach ($request->contactPerson as $cp) {
+            if (isset($cp['cp_id'])) {
+                // Update existing contact person
+                $contactPerson = CustomerContactPerson::find($cp['cp_id']);
+                if ($contactPerson) {
+                    $contactPerson->name = $cp['cp_name'];
+                    $contactPerson->email = $cp['cp_email'];
+                    $contactPerson->nik = $cp['cp_nik'];
+                    $contactPerson->customer_category_id = $cp['cp_category_id'];
+                    $contactPerson->phone = $cp['cp_phone'];
+                    $contactPerson->address = $cp['cp_address'];
+                    $contactPerson->is_pic_company = $cp['is_pic_company'];
+                    $contactPerson->save();
+                }
+            } else {
+                $createContactPerson = CustomerContactPerson::create([
+                    'name' => $cp['cp_name'],
+                    'customer_id' => $request->id,
+                    'email' => $cp['cp_email'],
+                    'nik' => $cp['cp_nik'],
+                    'customer_category_id' => $cp['cp_category_id'],
+                    'phone' => $cp['cp_phone'],
+                    'address' => $cp['cp_address'],
+                    'is_pic_company' => $cp['is_pic_company']
+                ]);
+            }
+        }
 
         if ($request->billing_address != null) {
             $custBilling = CustomerBillingAddress::where('customer_id', $customer->id)->first();
@@ -403,13 +525,35 @@ class UsersController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'customer_id' => 'required|string',
-            'name' => 'required|string',
-            'email' => 'required',
-            'nik' => 'required|max:20|string|regex:/^\d+$/|unique:customer_contact_person,nik',
-            'customer_category_id' => 'required|min:1|exists:customer_category,id',
-            'phone' => 'required|string|regex:/^\d+$/',
-            'address' => 'required|string',
-            'is_pic_company' => 'required|boolean'
+            'contactPerson' => 'required|array',
+            'contactPerson.*.cp_name' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_email' => [
+                'required_with:contactPerson',
+                'unique:customer_contact_person,email',
+                function ($attribute, $value, $fail) use ($request) {
+                    $emails = array_column($request->contactPerson, 'cp_email');
+                    if (count(array_filter($emails)) !== count(array_unique(array_filter($emails)))) {
+                        $fail('The ' . $attribute . ' has a duplicate email within the contactPerson array.');
+                    }
+                }
+            ],
+            'contactPerson.*.cp_nik' => [
+                'required_with:contactPerson',
+                'max:20',
+                'string',
+                'regex:/^\d+$/',
+                'unique:customer_contact_person,nik',
+                function ($attribute, $value, $fail) use ($request) {
+                    $niks = array_column($request->contactPerson, 'cp_nik');
+                    if (count(array_filter($niks)) !== count(array_unique(array_filter($niks)))) {
+                        $fail('The ' . $attribute . ' has a duplicate NIK within the contactPerson array.');
+                    }
+                }
+            ],
+            'contactPerson.*.cp_category_id' => 'required_with:contactPerson|min:1|exists:customer_category,id',
+            'contactPerson.*.cp_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
+            'contactPerson.*.cp_address' => 'required_with:contactPerson|string',
+            'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
         ]);
 
         if ($validator->fails()) {
@@ -420,24 +564,18 @@ class UsersController extends Controller
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
-        if ($request->is_pic_company == 1) {
-            $checkCP = CustomerContactPerson::where('is_pic_company', 1)->first();
-            if ($checkCP) {
-                $checkCP->is_pic_company = 0;
-                $checkCP->save();
-            }
+        foreach ($request->contactPerson as $cp) {
+            $createContactPerson = CustomerContactPerson::create([
+                'name' => $cp->cp_name,
+                'customer_id' => $request->customer_id,
+                'email' => $cp->cp_email,
+                'nik' => $cp->cp_nik,
+                'customer_category_id' => $cp->cp_category_id,
+                'phone' => $cp->cp_phone,
+                'address' => $cp->cp_address,
+                'is_pic_company' => 0
+            ]);
         }
-
-        $createContactPerson = CustomerContactPerson::create([
-            'name' => $request->name,
-            'customer_id' => $request->customer_id,
-            'customer_category_id' => $request->customer_category_id,
-            'email' => $request->email,
-            'nik' => $request->nik,
-            'phone' => $request->phone,
-            'address' => $request->address,
-            'is_pic_company' => $request->is_pic_company,
-        ]);
 
         if ($createContactPerson) {
             $response = [
