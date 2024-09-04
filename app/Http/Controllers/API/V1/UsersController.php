@@ -101,7 +101,6 @@ class UsersController extends Controller
                     'address' => $request->address,
                     'is_pic_company' => 1
                 ]);
-
             } else {
                 $createContactPerson = CustomerContactPerson::create([
                     'name' => $request->cp_name,
@@ -157,7 +156,7 @@ class UsersController extends Controller
     public function getCustomers(Request $request)
     {
         if ($this->user->role_id == 1) {
-            $customers = Customer::with(['billingAddresses', 'customerCategory', 'contactPerson'])->orderBy('customer_pid', 'asc')->get();
+            $customers = Customer::with(['billingAddresses', 'pic', 'customerCategory', 'contactPerson'])->orderBy('customer_pid', 'asc')->get();
 
             $response = [
                 'data' => $customers,
@@ -188,7 +187,7 @@ class UsersController extends Controller
             'id' => 'required|string',
             'name' => 'required|string',
             'customer_category_id' => 'required',
-            'email' => 'required|unique:customers,email',
+            'email' => 'required|email',
             'nik' => 'required|max:20|string|regex:/^\d+$/',
             'phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',
@@ -229,22 +228,24 @@ class UsersController extends Controller
         $customer->status = $request->status;
         $customer->save();
 
-        $custBilling = CustomerBillingAddress::where('customer_id', $customer->id)->first();
+        if ($request->billing_address != null) {
+            $custBilling = CustomerBillingAddress::where('customer_id', $customer->id)->first();
 
-        if ($custBilling != null) {
-            $custBilling->address = $request->billing_address;
-            $custBilling->city = $request->billing_city;
-            $custBilling->postal_code = $request->billing_postal_code;
-            $custBilling->country = $request->billing_country;
-            $custBilling->save();
-        } else {
-            $createBillingAddress = CustomerBillingAddress::create([
-                'customer_id' => $customer->id,
-                'address' => $request->billing_address,
-                'city' => $request->billing_city,
-                'postal_code' => $request->billing_postal_code,
-                'country' => $request->billing_country
-            ]);
+            if ($custBilling) {
+                $custBilling->address = $request->billing_address;
+                $custBilling->city = $request->billing_city;
+                $custBilling->postal_code = $request->billing_postal_code;
+                $custBilling->country = $request->billing_country;
+                $custBilling->save();
+            } else {
+                $createBillingAddress = CustomerBillingAddress::create([
+                    'customer_id' => $customer->id,
+                    'address' => $request->billing_address,
+                    'city' => $request->billing_city,
+                    'postal_code' => $request->billing_postal_code,
+                    'country' => $request->billing_country
+                ]);
+            }
         }
 
         $response = [
@@ -318,7 +319,7 @@ class UsersController extends Controller
             'id' => 'required|string',
             'customer_id' => 'required',
             'name' => 'required|string',
-            'email' => 'required',
+            'email' => 'required|email',
             'nik' => 'required|max:20|string|regex:/^\d+$/',
             'customer_category_id' => 'required|min:1|exists:customer_category,id',
             'phone' => 'required|string|regex:/^\d+$/',
@@ -339,7 +340,7 @@ class UsersController extends Controller
         if ($request->is_pic_company == 1) {
 
             if ($contactPerson->is_pic_company != 1) {
-                $checkCP = CustomerContactPerson::where(['customer_id' => $request->customer_id,'is_pic_company' => 1])->first();
+                $checkCP = CustomerContactPerson::where(['customer_id' => $request->customer_id, 'is_pic_company' => 1])->first();
                 if ($checkCP) {
                     $checkCP->is_pic_company = 0;
                     $checkCP->save();
@@ -633,7 +634,7 @@ class UsersController extends Controller
         $validator = Validator::make($request->all(), [
             'id' => 'required|string',
             'name' => 'required|string',
-            'email' => 'required|unique:suppliers,email',
+            'email' => 'required|email',
             'nik' => 'required|max:20|string|regex:/^\d+$/',
             'phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',

@@ -66,4 +66,9 @@ class Customer extends Model
     {
         return $this->belongsTo(CustomerCategory::class, 'customer_category_id', 'id');
     }
+
+    public function pic()
+    {
+        return $this->belongsTo(Employee::class, 'pic', 'user_id');
+    }
 }
