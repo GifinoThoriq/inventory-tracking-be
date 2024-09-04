@@ -288,9 +288,11 @@ class UsersController extends Controller
             }
 
             $custBilling = CustomerBillingAddress::where('customer_id', $customer->id)->first();
-            if ($custBilling != null) {
+            if ($custBilling) {
                 $custBilling->delete();
             }
+
+            $customerContactPerson = CustomerContactPerson::where('customer_id', $request->id)->delete();
             $customer->delete();
 
             $response = [
