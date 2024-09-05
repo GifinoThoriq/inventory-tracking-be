@@ -15,7 +15,6 @@ class Customer extends Model
     protected $fillable = [
         'name',
         'customer_pid',
-        'customer_category_id',
         'email',
         'nik',
         'phone',
@@ -60,11 +59,6 @@ class Customer extends Model
     public function contactPerson()
     {
         return $this->hasMany(CustomerContactPerson::class, 'customer_id', 'id');
-    }
-    
-    public function customerCategory()
-    {
-        return $this->belongsTo(CustomerCategory::class, 'customer_category_id', 'id');
     }
 
     public function pic()

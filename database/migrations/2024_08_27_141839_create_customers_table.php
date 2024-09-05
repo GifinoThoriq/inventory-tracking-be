@@ -14,7 +14,6 @@ return new class extends Migration
         Schema::create('customers', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('customer_pid')->unique();
-            $table->string('customer_category_id');
             $table->string('name');
             $table->string('email')->unique();
             $table->string('nik')->unique()->nullable();

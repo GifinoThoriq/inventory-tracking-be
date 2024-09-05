@@ -51,7 +51,6 @@ class UsersController extends Controller
             'name' => 'required|string',
             'email' => 'required|unique:customers,email',
             'nik' => 'required|max:20|string|regex:/^\d+$/|unique:customers,nik',
-            'customer_category_id' => 'required|min:1|exists:customer_category,id',
             'phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',
             'status' => 'required|boolean',
@@ -103,7 +102,6 @@ class UsersController extends Controller
             'name' => $request->name,
             'email' => $request->email,
             'nik' => $request->nik,
-            'customer_category_id' => $request->customer_category_id,
             'phone' => $request->phone,
             'pic' => $this->user->id,
             'type' => $request->type,
@@ -184,12 +182,12 @@ class UsersController extends Controller
         $page = $request->query('page', 1);
 
         if ($this->user->role_id == 1) {
-            $customers = Customer::with(['billingAddresses', 'pic', 'customerCategory', 'contactPerson'])
+            $customers = Customer::with(['billingAddresses', 'pic', 'contactPerson.customerCategory'])
                 ->orderBy('customer_pid', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         } else {
             $customers = Customer::where('pic', $this->user->id)
-                ->with(['billingAddresses', 'category', 'pic', 'contactPerson'])
+                ->with(['billingAddresses', 'pic', 'contactPerson.customerCategory'])
                 ->orderBy('customer_pid', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         }
@@ -215,7 +213,6 @@ class UsersController extends Controller
         $validator = Validator::make($request->all(), [
             'id' => 'required|string',
             'name' => 'required|string',
-            'customer_category_id' => 'required',
             'email' => 'required|email',
             'nik' => 'required|max:20|string|regex:/^\d+$/',
             'phone' => 'required|string|regex:/^\d+$/',
@@ -319,7 +316,6 @@ class UsersController extends Controller
         }
 
         $customer->name = $request->name;
-        $customer->customer_category_id = $request->customer_category_id;
         $customer->email = $request->email;
         $customer->nik = $request->nik;
         $customer->phone = $request->phone;
@@ -464,7 +460,7 @@ class UsersController extends Controller
         $type = $request->input('type');
         $status = $request->input('status');
 
-        $query = Customer::with(['billingAddresses', 'pic', 'customerCategory', 'contactPerson']);
+        $query = Customer::with(['billingAddresses', 'pic', 'contactPerson.customerCategory']);
 
         if ($status) {
             $query->where('status', $status);

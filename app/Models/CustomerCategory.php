@@ -18,6 +18,6 @@ class CustomerCategory extends Model
 
     public function customers()
     {
-        return $this->hasMany(Customer::class, 'customer_category_id');
+        return $this->hasMany(CustomerContactPerson::class, 'customer_category_id');
     }
 }
