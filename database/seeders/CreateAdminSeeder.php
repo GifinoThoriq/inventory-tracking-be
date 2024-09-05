@@ -19,28 +19,36 @@ class CreateAdminSeeder extends Seeder
     {
         $getRole = Roles::where('slug', 'super_admin')->first();
 
-        $data_user = [
-            'name' => 'Ramadian Arditama',
-            'email' => 'ramadianardtm@gmail.com',
-            'role_id' => $getRole->id
-        ];
-
-        $createUser = User::create($data_user);
-
-        if ($createUser) {
-            $data = [
+        $data_users = [
+            [
                 'name' => 'Ramadian Arditama',
                 'email' => 'ramadianardtm@gmail.com',
-                'user_id' => $createUser->id,
-                'nik' => '3173060912010301',
-                'phone' => '085894954900',
-                'address' => 'Jalan Duta Dharma 3 Ciputat',
-                'status' => 1
-            ];
+                'role_id' => $getRole->id
+            ],
+            [
+                'name' => 'Gifino Thoriq',
+                'email' => 'gifino92@gmail.com',
+                'role_id' => $getRole->id
+            ]
+        ];
 
-            $createEmployee = Employee::create($data);
+        foreach ($data_users as $user_data) {
+            $createUser = User::create($user_data);
 
-            // $createCognitoUser = $this->customCreateUser($data_user);
+            if ($createUser) {
+                $employee_data = [
+                    'name' => $user_data['name'],
+                    'email' => $user_data['email'],
+                    'user_id' => $createUser->id,
+                    'nik' => $user_data['name'] === 'Ramadian Arditama' ? '3173060912010301' : '1234567890123456', 
+                    'phone' => $user_data['name'] === 'Ramadian Arditama' ? '085894954900' : '081234567890',
+                    'address' => $user_data['name'] === 'Ramadian Arditama' ? 'Jalan Duta Dharma 3 Ciputat' : 'Jalan Kutilang',
+                    'status' => 1
+                ];
+
+                $createEmployee = Employee::create($employee_data);
+                // $createCognitoUser = $this->customCreateUser($data_user);
+            }
         }
     }
 }
