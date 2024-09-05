@@ -35,6 +35,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::get('suppliers', [UsersController::class, 'getSuppliers']);
     Route::post('update-supplier', [UsersController::class, 'updateSupplier']);
     Route::delete('delete-supplier', [UsersController::class, 'deleteSupplier']);
+    Route::post('filter-supplier', [UsersController::class, 'filterSupplier']);
     
     Route::get('employee', [UsersController::class, 'getEmployee']);
     Route::post('update-employee', [UsersController::class, 'updateEmployee']);

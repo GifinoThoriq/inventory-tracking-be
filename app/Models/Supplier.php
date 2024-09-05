@@ -49,4 +49,15 @@ class Supplier extends Model
 
         return 'S' . $datePrefix . $newNumber;
     }
+
+    public function contactPerson()
+    {
+        return $this->hasMany(SupplierContactPerson::class, 'supplier_id', 'id');
+    }
+
+    public function pic()
+    {
+        return $this->belongsTo(Employee::class, 'pic', 'user_id');
+    }
+    
 }

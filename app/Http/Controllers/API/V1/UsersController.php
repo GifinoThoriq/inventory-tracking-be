@@ -9,6 +9,7 @@ use App\Models\CustomerCategory;
 use App\Models\CustomerContactPerson;
 use App\Models\Employee;
 use App\Models\Supplier;
+use App\Models\SupplierContactPerson;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -462,9 +463,12 @@ class UsersController extends Controller
 
         $type = $request->input('type');
         $status = $request->input('status');
-        
-        $query = Customer::with(['billingAddresses', 'pic', 'customerCategory', 'contactPerson'])
-        ->where('status', $status);
+
+        $query = Customer::with(['billingAddresses', 'pic', 'customerCategory', 'contactPerson']);
+
+        if ($status) {
+            $query->where('status', $status);
+        }
 
         if ($type) {
             $query->where('type', $type);
@@ -492,7 +496,6 @@ class UsersController extends Controller
             ]
         ];
         return response()->json($response, Response::HTTP_OK);
-        
     }
 
     public function editCustomerContactPerson(Request $request)
@@ -755,10 +758,39 @@ class UsersController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'required|string',
             'email' => 'required|unique:suppliers,email',
-            'nik' => 'required|max:20|string|regex:/^\d+$/',
+            'nik' => 'required|max:20|string|regex:/^\d+$/|unique:suppliers,nik',
             'phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',
             'status' => 'required|boolean',
+            'type' => 'required|in:person,company',
+            'contactPerson' => 'nullable|array',
+            'contactPerson.*.cp_name' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_email' => [
+                'required_with:contactPerson',
+                'unique:supplier_contact_person,email',
+                function ($attribute, $value, $fail) use ($request) {
+                    $emails = array_column($request->contactPerson, 'cp_email');
+                    if (count(array_filter($emails)) !== count(array_unique(array_filter($emails)))) {
+                        $fail('The ' . $attribute . ' has a duplicate email within the contactPerson array.');
+                    }
+                }
+            ],
+            'contactPerson.*.cp_nik' => [
+                'required_with:contactPerson',
+                'max:20',
+                'string',
+                'regex:/^\d+$/',
+                'unique:supplier_contact_person,nik',
+                function ($attribute, $value, $fail) use ($request) {
+                    $niks = array_column($request->contactPerson, 'cp_nik');
+                    if (count(array_filter($niks)) !== count(array_unique(array_filter($niks)))) {
+                        $fail('The ' . $attribute . ' has a duplicate NIK within the contactPerson array.');
+                    }
+                }
+            ],
+            'contactPerson.*.cp_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
+            'contactPerson.*.cp_address' => 'required_with:contactPerson|string',
+            'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
         ]);
 
         if ($validator->fails()) {
@@ -775,15 +807,41 @@ class UsersController extends Controller
             'nik' => $request->nik,
             'phone' => $request->phone,
             'pic' => $this->user->id,
+            'type' => $request->type,
             'address' => $request->address,
             'status' => $request->status
         ]);
 
         if ($createSupplier) {
+
+            if ($request->type == 'person') {
+                $createContactPerson = SupplierContactPerson::create([
+                    'name' => $request->name,
+                    'supplier_id' => $createSupplier->id,
+                    'email' => $request->email,
+                    'nik' => $request->nik,
+                    'phone' => $request->phone,
+                    'address' => $request->address,
+                    'is_pic_company' => 1
+                ]);
+            } else {
+                foreach ($request->contactPerson as $cp) {
+                    $createContactPerson = SupplierContactPerson::create([
+                        'name' => $cp['cp_name'],
+                        'supplier_id' => $createSupplier->id,
+                        'email' => $cp['cp_email'],
+                        'nik' => $cp['cp_nik'],
+                        'phone' => $cp['cp_phone'],
+                        'address' => $cp['cp_address'],
+                        'is_pic_company' => $cp['is_pic_company']
+                    ]);
+                }
+            }
+
             $response = [
                 'data' => '',
                 'meta' => [
-                    'message' => 'Successfully create supplier.',
+                    'message' => 'Successfully create suppliers.',
                     'status_code' => Response::HTTP_OK
                 ]
             ];
@@ -792,7 +850,7 @@ class UsersController extends Controller
             $response = [
                 'data' => '',
                 'meta' => [
-                    'message' => 'Failed to create supplier.',
+                    'message' => 'Failed to create suppliers.',
                     'status_code' => Response::HTTP_FORBIDDEN
                 ]
             ];
@@ -802,29 +860,34 @@ class UsersController extends Controller
 
     public function getSuppliers(Request $request)
     {
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+
         if ($this->user->role_id == 1) {
-            $suppliers = Supplier::orderBy('supplier_pid', 'asc')->get();
-
-            $response = [
-                'data' => $suppliers,
-                'meta' => [
-                    'message' => 'Suppliers data retrieved.',
-                    'status_code' => Response::HTTP_OK
-                ]
-            ];
-            return response()->json($response, Response::HTTP_OK);
+            $suppliers = Supplier::with(['pic', 'contactPerson'])
+                ->orderBy('supplier_pid', 'asc')
+                ->paginate($perPage, ['*'], 'page', $page);
         } else {
-            $suppliers = Supplier::where('pic', $this->user->id)->orderBy('name', 'asc')->get();
-
-            $response = [
-                'data' => $suppliers,
-                'meta' => [
-                    'message' => 'Suppliers data retrieved.',
-                    'status_code' => Response::HTTP_OK
-                ]
-            ];
-            return response()->json($response, Response::HTTP_OK);
+            $suppliers = Supplier::where('pic', $this->user->id)
+                ->with(['pic', 'contactPerson'])
+                ->orderBy('supplier_pid', 'asc')
+                ->paginate($perPage, ['*'], 'page', $page);
         }
+
+        $response = [
+            'data' => $suppliers->items(),
+            'pagination' => [
+                'current_page' => $suppliers->currentPage(),
+                'per_page' => $suppliers->perPage(),
+                'total' => $suppliers->total(),
+                'last_page' => $suppliers->lastPage(),
+            ],
+            'meta' => [
+                'message' => 'Suppliers data retrieved.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
     }
 
     public function updateSupplier(Request $request)
@@ -837,6 +900,75 @@ class UsersController extends Controller
             'phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',
             'status' => 'required|boolean',
+            'contactPerson' => 'required|array',
+            'contactPerson.*.cp_id' => 'nullable|exists:supplier_contact_person,id',
+            'contactPerson.*.cp_name' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_email' => [
+                'required_with:contactPerson',
+                'string',
+                'email',
+                function ($attribute, $value, $fail) use ($request) {
+                    $contactPersonIds = array_column($request->contactPerson, 'cp_id');
+
+                    if (!empty($contactPersonIds)) {
+                        $existingEmails = SupplierContactPerson::where('email', $value)
+                            ->whereNotIn('id', $contactPersonIds)
+                            ->exists();
+
+                        if ($existingEmails) {
+                            $fail('The email address is already in use.');
+                        }
+                    } else {
+                        $uniqueForCustomer = SupplierContactPerson::where('email', $value)
+                            ->where('supplier_id', $request->input('id'))
+                            ->exists();
+
+                        if ($uniqueForCustomer) {
+                            $fail('The email address is already in use.');
+                        }
+                    }
+
+                    $emails = array_column($request->contactPerson, 'cp_email');
+                    if (count(array_filter($emails)) !== count(array_unique(array_filter($emails)))) {
+                        $fail('The ' . $attribute . ' has a duplicate email within the contactPerson array.');
+                    }
+                }
+            ],
+            'contactPerson.*.cp_nik' => [
+                'required_with:contactPerson',
+                'max:20',
+                'string',
+                'regex:/^\d+$/',
+                function ($attribute, $value, $fail) use ($request) {
+                    $contactPersonIds = array_column($request->contactPerson, 'cp_id');
+
+                    if (!empty($contactPersonIds)) {
+                        $existingNIKs = SupplierContactPerson::where('nik', $value)
+                            ->whereNotIn('id', $contactPersonIds) // Exclude current contact person
+                            ->exists();
+
+                        if ($existingNIKs) {
+                            $fail('The NIK is already in use.');
+                        }
+                    } else {
+                        $uniqueForCustomer = SupplierContactPerson::where('nik', $value)
+                            ->where('supplier_id', $request->input('id'))
+                            ->exists();
+
+                        if ($uniqueForCustomer) {
+                            $fail('The NIK is already in use.');
+                        }
+                    }
+
+                    $niks = array_column($request->contactPerson, 'cp_nik');
+                    if (count(array_filter($niks)) !== count(array_unique(array_filter($niks)))) {
+                        $fail('The ' . $attribute . ' has a duplicate NIK within the contactPerson array.');
+                    }
+                }
+            ],
+            'contactPerson.*.cp_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
+            'contactPerson.*.cp_address' => 'required_with:contactPerson|string',
+            'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
         ]);
 
         if ($validator->fails()) {
@@ -853,7 +985,7 @@ class UsersController extends Controller
             $response = [
                 'data' => '',
                 'meta' => [
-                    'message' => 'You are not authorized to delete this supplier.',
+                    'message' => 'You are not authorized to update this customer.',
                     'status_code' => Response::HTTP_UNAUTHORIZED
                 ]
             ];
@@ -868,10 +1000,92 @@ class UsersController extends Controller
         $supplier->status = $request->status;
         $supplier->save();
 
+        foreach ($request->contactPerson as $cp) {
+            if (isset($cp['cp_id'])) {
+                // Update existing contact person
+                $contactPerson = SupplierContactPerson::find($cp['cp_id']);
+                if ($contactPerson) {
+                    $contactPerson->name = $cp['cp_name'];
+                    $contactPerson->email = $cp['cp_email'];
+                    $contactPerson->nik = $cp['cp_nik'];
+                    $contactPerson->phone = $cp['cp_phone'];
+                    $contactPerson->address = $cp['cp_address'];
+                    $contactPerson->is_pic_company = $cp['is_pic_company'];
+                    $contactPerson->save();
+                }
+            } else {
+                $createContactPerson = SupplierContactPerson::create([
+                    'name' => $cp['cp_name'],
+                    'supplier_id' => $request->id,
+                    'email' => $cp['cp_email'],
+                    'nik' => $cp['cp_nik'],
+                    'phone' => $cp['cp_phone'],
+                    'address' => $cp['cp_address'],
+                    'is_pic_company' => $cp['is_pic_company']
+                ]);
+            }
+        }
+
         $response = [
             'data' => '',
             'meta' => [
-                'message' => 'Successfully update supplier.',
+                'message' => 'Update supplier successful.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function filterSupplier(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'type' => 'nullable',
+            'status' => 'nullable',
+            'sort_by' => 'nullable|string'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'message' => $validator->errors()->all()[0],
+                'data' => ''
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+
+        $type = $request->input('type');
+        $status = $request->input('status');
+
+        $query = Supplier::with(['pic', 'contactPerson']);
+
+        if ($status) {
+            $query->where('status', $status);
+        }
+
+        if ($type) {
+            $query->where('type', $type);
+        }
+
+        if ($request->has('sort_by') && !empty($request->input('sort_by'))) {
+            $query->orderBy('supplier_pid', $request->input('sort_by'));
+        } else {
+            $query->orderBy('supplier_pid', 'asc');
+        }
+
+        $suppliers = $query->paginate($perPage, ['*'], 'page', $page);
+
+        $response = [
+            'data' => $suppliers->items(),
+            'pagination' => [
+                'current_page' => $suppliers->currentPage(),
+                'per_page' => $suppliers->perPage(),
+                'total' => $suppliers->total(),
+                'last_page' => $suppliers->lastPage(),
+            ],
+            'meta' => [
+                'message' => 'Suppliers data retrieved.',
                 'status_code' => Response::HTTP_OK
             ]
         ];
@@ -907,6 +1121,7 @@ class UsersController extends Controller
                 return response()->json($response, Response::HTTP_UNAUTHORIZED);
             }
 
+            $supplierContactPerson = SupplierContactPerson::where('supplier_id', $request->id)->delete();
             $supplier->delete();
 
             $response = [
