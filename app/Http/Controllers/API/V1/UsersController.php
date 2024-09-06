@@ -306,7 +306,7 @@ class UsersController extends Controller
 
         $customer = Customer::where('id', $request->id)->first();
 
-        if ($customer->pic != $this->user->id) {
+        if ($customer->pic != $this->user->id && $this->user->role_id != 1) {
             $response = [
                 'data' => '',
                 'meta' => [
@@ -444,7 +444,7 @@ class UsersController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'type' => 'nullable',
-            'status' => 'required',
+            'status' => 'nullable',
             'sort_by' => 'nullable|string'
         ]);
 
@@ -461,21 +461,22 @@ class UsersController extends Controller
 
         $type = $request->input('type');
         $status = $request->input('status');
+        $sortBy = $request->input('sort_by');
 
         $query = Customer::with(['billingAddresses', 'pic', 'contactPerson.customerCategory']);
 
-        if ($status) {
+        if ($status != null) {
             $query->where('status', $status);
         }
 
-        if ($type) {
+        if ($type != null) {
             $query->where('type', $type);
         }
 
-        if ($request->has('sort_by') && !empty($request->input('sort_by'))) {
-            $query->orderBy('customer_pid', $request->input('sort_by'));
+        if ($sortBy != null) {
+            $query->orderBy('created_at', $sortBy);
         } else {
-            $query->orderBy('customer_pid', 'asc');
+            $query->orderBy('created_at', 'asc');
         }
 
         $customers = $query->paginate($perPage, ['*'], 'page', $page);
@@ -979,7 +980,7 @@ class UsersController extends Controller
 
         $supplier = Supplier::where('id', $request->id)->first();
 
-        if ($supplier->pic != $this->user->id) {
+        if ($supplier->pic != $this->user->id && $this->user->role_id != 1) {
             $response = [
                 'data' => '',
                 'meta' => [
@@ -1055,21 +1056,22 @@ class UsersController extends Controller
 
         $type = $request->input('type');
         $status = $request->input('status');
+        $sortBy = $request->input('sort_by');
 
         $query = Supplier::with(['pic', 'contactPerson']);
 
-        if ($status) {
+        if ($status != null) {
             $query->where('status', $status);
         }
 
-        if ($type) {
+        if ($type != null) {
             $query->where('type', $type);
         }
 
-        if ($request->has('sort_by') && !empty($request->input('sort_by'))) {
-            $query->orderBy('supplier_pid', $request->input('sort_by'));
+        if ($sortBy != null) {
+            $query->orderBy('created_at', $sortBy);
         } else {
-            $query->orderBy('supplier_pid', 'asc');
+            $query->orderBy('created_at', 'asc');
         }
 
         $suppliers = $query->paginate($perPage, ['*'], 'page', $page);
@@ -1246,7 +1248,7 @@ class UsersController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'role_id' => 'nullable',
-            'status' => 'required',
+            'status' => 'nullable',
             'sort_by' => 'nullable|string'
         ]);
 
@@ -1258,24 +1260,32 @@ class UsersController extends Controller
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
-        $status = $request->input('status', 1);
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+
+        $status = $request->input('status');
+        $role_id = $request->input('role_id');
+        $sortBy = $request->input('sort_by');
 
         $query = Employee::join('users', 'employee.user_id', '=', 'users.id')
             ->select('employee.*', 'users.role_id');
 
-        if ($request->has('role_id') && !empty($request->input('role_id'))) {
-            $query->where('users.role_id', $request->input('role_id'));
+        if ($role_id != null) {
+            $query->where('users.role_id', $role_id);
         }
 
-        $query->where('employee.status', $status);
+        if ($status != null) {
+            $query->where('employee.status', $status);
+        }
 
-        if ($request->has('sort_by') && !empty($request->input('sort_by'))) {
-            $query->orderBy('employee.name', $request->input('sort_by'));
+        if ($sortBy != null) {
+            $query->orderBy('employee.created_at', $sortBy);
         } else {
-            $query->orderBy('employee.name', 'asc');
+            $query->orderBy('employee.created_at', 'asc');
         }
 
-        $employees = $query->get();
+
+        $employees = $query->paginate($perPage, ['*'], 'page', $page);
 
         $response = [
             'data' => $employees,
