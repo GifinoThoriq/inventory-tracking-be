@@ -16,6 +16,7 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             CreateAdminSeeder::class,
             CustomerCategorySeeder::class,
+            CustomerSeeder::class,
         ]);
     }
 }

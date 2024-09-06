@@ -18,8 +18,9 @@ class Customer extends Model
         'email',
         'nik',
         'phone',
-        'pic',
         'address',
+        'website',
+        'maps_url',
         'status',
         'type'
     ];
@@ -63,6 +64,6 @@ class Customer extends Model
 
     public function pic()
     {
-        return $this->belongsTo(Employee::class, 'pic', 'user_id');
+        return $this->hasMany(CustomerPIC::class, 'customer_id', 'id');
     }
 }

@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\CustomerBillingAddress;
 use App\Models\CustomerCategory;
 use App\Models\CustomerContactPerson;
+use App\Models\CustomerPIC;
 use App\Models\Employee;
 use App\Models\Supplier;
 use App\Models\SupplierContactPerson;
@@ -45,6 +46,19 @@ class UsersController extends Controller
         }
     }
 
+    public function getPIC(Request $request) {
+        $users = Employee::where('status', 1)->get(['user_id as pic_id', 'name']);
+
+        $response = [
+            'data' => $users,
+            'meta' => [
+                'message' => 'PIC data retrieved.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
     public function addCustomer(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -55,10 +69,23 @@ class UsersController extends Controller
             'address' => 'required|string',
             'status' => 'required|boolean',
             'type' => 'required|in:person,company',
+            'website' => 'required|string',
+            'maps_url' => 'required|string',
             'billing_address' => 'nullable|string',
             'billing_city' => 'nullable|string',
             'billing_postal_code' => 'nullable|regex:/^\d+$/|max:10',
             'billing_country' => 'nullable|string',
+            'pic' => 'required|array',
+            'pic.*.pic_id' => [
+                'required_with:pic|string',
+                function ($attribute, $value, $fail) use ($request) {
+                    $pics = array_column($request->pic, 'pic_id');
+                    if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
+                        $fail('The ' . $attribute . ' has a duplicate pic within the PIC array.');
+                    }
+                }
+            ],
+            'pic.*.is_pic_internal' => 'required_with:pic|boolean',
             'contactPerson' => 'nullable|array',
             'contactPerson.*.cp_name' => 'required_with:contactPerson|string',
             'contactPerson.*.cp_email' => [
@@ -103,9 +130,10 @@ class UsersController extends Controller
             'email' => $request->email,
             'nik' => $request->nik,
             'phone' => $request->phone,
-            'pic' => $this->user->id,
             'type' => $request->type,
             'address' => $request->address,
+            'website' => $request->website,
+            'maps_url' => $request->maps_url,
             'status' => $request->status
         ]);
 
@@ -137,6 +165,14 @@ class UsersController extends Controller
                         'is_pic_company' => $cp['is_pic_company']
                     ]);
                 }
+            }
+
+            foreach ($request->pic as $p) {
+                $createPic = CustomerPIC::create([
+                    'pic_id' => $p['pic_id'],
+                    'customer_id' => $createCustomer->id,
+                    'is_pic_internal' => $p['is_pic_internal']
+                ]);
             }
 
             if ($request->billing_address == null) {
@@ -184,12 +220,12 @@ class UsersController extends Controller
         $page = $request->query('page', 1);
 
         if ($this->user->role_id == 1) {
-            $customers = Customer::with(['billingAddresses', 'pic', 'contactPerson.customerCategory'])
+            $customers = Customer::with(['billingAddresses', 'pic.employee', 'contactPerson.customerCategory'])
                 ->orderBy('customer_pid', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         } else {
             $customers = Customer::where('pic', $this->user->id)
-                ->with(['billingAddresses', 'pic', 'contactPerson.customerCategory'])
+                ->with(['billingAddresses', 'pic.employee', 'contactPerson.customerCategory'])
                 ->orderBy('customer_pid', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         }
@@ -219,11 +255,25 @@ class UsersController extends Controller
             'nik' => 'required|max:20|string|regex:/^\d+$/',
             'phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',
+            'website' => 'required|string',
+            'maps_url' => 'required|string',
             'status' => 'required|boolean',
             'billing_address' => 'nullable|string',
             'billing_city' => 'nullable|string',
             'billing_postal_code' => 'nullable|regex:/^\d+$/|max:10',
             'billing_country' => 'nullable|string',
+            'pic' => 'required|array',
+            'pic.*.id' => 'nullable|exists:customer_pic_internal,id',
+            'pic.*.pic_id' => [
+                'required_with:pic|string',
+                function ($attribute, $value, $fail) use ($request) {
+                    $pics = array_column($request->pic, 'pic_id');
+                    if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
+                        $fail('The ' . $attribute . ' has a duplicate PIC within the PIC array.');
+                    }
+                }
+            ],
+            'pic.*.is_pic_internal' => 'required_with:pic|boolean',
             'contactPerson' => 'required|array',
             'contactPerson.*.cp_id' => 'nullable|exists:customer_contact_person,id',
             'contactPerson.*.cp_name' => 'required_with:contactPerson|string',
@@ -353,6 +403,24 @@ class UsersController extends Controller
             }
         }
 
+        foreach ($request->pic as $p) {
+            if (isset($p['id'])) {
+                // Update existing contact person
+                $pic = CustomerPIC::find($p['id']);
+                if ($pic) {
+                    $pic->pic_id = $p['pic_id'];
+                    $pic->is_pic_internal = $p['is_pic_internal'];
+                    $pic->save();
+                }
+            } else {
+                $createCustPIC = CustomerPIC::create([
+                    'pic_id' => $p['pic_id'],
+                    'customer_id' => $request->id,
+                    'is_pic_internal' => $p['is_pic_internal']
+                ]);
+            }
+        }
+
         if ($request->billing_address != null) {
             $custBilling = CustomerBillingAddress::where('customer_id', $customer->id)->first();
 
@@ -418,6 +486,7 @@ class UsersController extends Controller
             }
 
             $customerContactPerson = CustomerContactPerson::where('customer_id', $request->id)->delete();
+            $customerPIC = CustomerPIC::where('customer_id', $request->id)->delete();
             $customer->delete();
 
             $response = [

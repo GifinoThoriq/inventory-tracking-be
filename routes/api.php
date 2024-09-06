@@ -26,6 +26,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::delete('delete-customer', [UsersController::class, 'deleteCustomer']);
     Route::post('create/customer-category', [UsersController::class, 'addCustomerCategory']);
     Route::get('customer-category', [UsersController::class, 'getCustomerCategory']);
+    Route::get('pic', [UsersController::class, 'getPIC']);
     Route::post('delete/customer-category', [UsersController::class, 'deleteCustomerCategory']);
     Route::post('filter-customer', [UsersController::class, 'filterCustomer']);
     Route::post('search-customer', [UsersController::class, 'searchCustomer']);

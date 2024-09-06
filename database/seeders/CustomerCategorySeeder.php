@@ -18,6 +18,10 @@ class CustomerCategorySeeder extends Seeder
                 'name' => 'Architect',
                 'description' => 'Architect of the Company',
             ],
+            [
+                'name' => 'Owner',
+                'description' => 'Owner of the Company',
+            ],
         ];
 
         $createCustCategory = DB::table('customer_category')->insert($category);

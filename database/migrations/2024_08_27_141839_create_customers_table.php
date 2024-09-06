@@ -18,9 +18,10 @@ return new class extends Migration
             $table->string('email')->unique();
             $table->string('nik')->unique()->nullable();
             $table->string('phone')->nullable();
-            $table->string('pic');
+            $table->string('website')->nullable();
             $table->enum('type', ['person', 'company']);
             $table->longText('address');
+            $table->string('maps_url')->nullable();
             $table->boolean('status');
             $table->timestamps();
         });
