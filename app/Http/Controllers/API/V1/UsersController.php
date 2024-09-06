@@ -11,6 +11,7 @@ use App\Models\CustomerPIC;
 use App\Models\Employee;
 use App\Models\Supplier;
 use App\Models\SupplierContactPerson;
+use App\Models\SupplierPIC;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -355,8 +356,9 @@ class UsersController extends Controller
         }
 
         $customer = Customer::where('id', $request->id)->first();
+        $authorized = $customer->pic()->where('pic_id', $this->user->id)->exists();
 
-        if ($customer->pic != $this->user->id && $this->user->role_id != 1) {
+        if (!$authorized && $this->user->role_id != 1) {
             $response = [
                 'data' => '',
                 'meta' => [
@@ -709,6 +711,17 @@ class UsersController extends Controller
             'address' => 'required|string',
             'status' => 'required|boolean',
             'type' => 'required|in:person,company',
+            'pic' => 'required|array',
+            'pic.*.pic_id' => [
+                'required_with:pic|string',
+                function ($attribute, $value, $fail) use ($request) {
+                    $pics = array_column($request->pic, 'pic_id');
+                    if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
+                        $fail('The ' . $attribute . ' has a duplicate pic within the PIC array.');
+                    }
+                }
+            ],
+            'pic.*.is_pic_internal' => 'required_with:pic|boolean',
             'contactPerson' => 'nullable|array',
             'contactPerson.*.cp_name' => 'required_with:contactPerson|string',
             'contactPerson.*.cp_email' => [
@@ -752,7 +765,6 @@ class UsersController extends Controller
             'email' => $request->email,
             'nik' => $request->nik,
             'phone' => $request->phone,
-            'pic' => $this->user->id,
             'type' => $request->type,
             'address' => $request->address,
             'status' => $request->status
@@ -784,6 +796,14 @@ class UsersController extends Controller
                 }
             }
 
+            foreach ($request->pic as $p) {
+                $createPic = SupplierPIC::create([
+                    'pic_id' => $p['pic_id'],
+                    'supplier_id' => $createSupplier->id,
+                    'is_pic_internal' => $p['is_pic_internal']
+                ]);
+            }
+
             $response = [
                 'data' => '',
                 'meta' => [
@@ -810,12 +830,12 @@ class UsersController extends Controller
         $page = $request->query('page', 1);
 
         if ($this->user->role_id == 1) {
-            $suppliers = Supplier::with(['pic', 'contactPerson'])
+            $suppliers = Supplier::with(['pic.employee', 'contactPerson'])
                 ->orderBy('supplier_pid', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         } else {
             $suppliers = Supplier::where('pic', $this->user->id)
-                ->with(['pic', 'contactPerson'])
+                ->with(['pic.employee', 'contactPerson'])
                 ->orderBy('supplier_pid', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         }
@@ -846,6 +866,18 @@ class UsersController extends Controller
             'phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',
             'status' => 'required|boolean',
+            'pic' => 'required|array',
+            'pic.*.id' => 'nullable|exists:supplier_pic,id',
+            'pic.*.pic_id' => [
+                'required_with:pic|string',
+                function ($attribute, $value, $fail) use ($request) {
+                    $pics = array_column($request->pic, 'pic_id');
+                    if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
+                        $fail('The ' . $attribute . ' has a duplicate PIC within the PIC array.');
+                    }
+                }
+            ],
+            'pic.*.is_pic_internal' => 'required_with:pic|boolean',
             'contactPerson' => 'required|array',
             'contactPerson.*.cp_id' => 'nullable|exists:supplier_contact_person,id',
             'contactPerson.*.cp_name' => 'required_with:contactPerson|string',
@@ -926,8 +958,9 @@ class UsersController extends Controller
         }
 
         $supplier = Supplier::where('id', $request->id)->first();
+        $authorized = $supplier->pic()->where('pic_id', $this->user->id)->exists();
 
-        if ($supplier->pic != $this->user->id && $this->user->role_id != 1) {
+        if (!$authorized && $this->user->role_id != 1) {
             $response = [
                 'data' => '',
                 'meta' => [
@@ -968,6 +1001,24 @@ class UsersController extends Controller
                     'phone' => $cp['cp_phone'],
                     'address' => $cp['cp_address'],
                     'is_pic_company' => $cp['is_pic_company']
+                ]);
+            }
+        }
+
+        foreach ($request->pic as $p) {
+            if (isset($p['id'])) {
+                // Update existing contact person
+                $pic = SupplierPIC::find($p['id']);
+                if ($pic) {
+                    $pic->pic_id = $p['pic_id'];
+                    $pic->is_pic_internal = $p['is_pic_internal'];
+                    $pic->save();
+                }
+            } else {
+                $createCustPIC = SupplierPIC::create([
+                    'pic_id' => $p['pic_id'],
+                    'supplier_id' => $request->id,
+                    'is_pic_internal' => $p['is_pic_internal']
                 ]);
             }
         }
@@ -1107,6 +1158,7 @@ class UsersController extends Controller
             }
 
             $supplierContactPerson = SupplierContactPerson::where('supplier_id', $request->id)->delete();
+            $deletePIC = SupplierPIC::where('supplier_id', $request->id)->delete();
             $supplier->delete();
 
             $response = [

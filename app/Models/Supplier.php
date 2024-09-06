@@ -18,7 +18,6 @@ class Supplier extends Model
         'email',
         'nik',
         'phone',
-        'pic',
         'address',
         'status'
     ];
@@ -57,7 +56,7 @@ class Supplier extends Model
 
     public function pic()
     {
-        return $this->belongsTo(Employee::class, 'pic', 'user_id');
+        return $this->hasMany(SupplierPIC::class, 'supplier_id', 'id');
     }
     
 }
