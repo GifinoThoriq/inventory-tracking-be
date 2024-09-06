@@ -112,12 +112,14 @@ class UsersController extends Controller
         if ($createCustomer) {
 
             if ($request->type == 'person') {
+                $custCategory = CustomerCategory::where('name', 'Owner')->first();
+
                 $createContactPerson = CustomerContactPerson::create([
                     'name' => $request->name,
                     'customer_id' => $createCustomer->id,
                     'email' => $request->email,
                     'nik' => $request->nik,
-                    'customer_category_id' => $request->customer_category_id,
+                    'customer_category_id' => $custCategory->id,
                     'phone' => $request->phone,
                     'address' => $request->address,
                     'is_pic_company' => 1
