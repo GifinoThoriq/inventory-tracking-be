@@ -28,18 +28,19 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::get('customer-category', [UsersController::class, 'getCustomerCategory']);
     Route::post('delete/customer-category', [UsersController::class, 'deleteCustomerCategory']);
     Route::post('filter-customer', [UsersController::class, 'filterCustomer']);
-    // Route::post('edit/contact-person', [UsersController::class, 'editCustomerContactPerson']);
-    // Route::post('create/contact-person', [UsersController::class, 'createCustomerContactPerson']);
+    Route::post('search-customer', [UsersController::class, 'searchCustomer']);
 
     Route::post('create-supplier', [UsersController::class, 'addSuppliers']);
     Route::get('suppliers', [UsersController::class, 'getSuppliers']);
     Route::post('update-supplier', [UsersController::class, 'updateSupplier']);
     Route::delete('delete-supplier', [UsersController::class, 'deleteSupplier']);
     Route::post('filter-supplier', [UsersController::class, 'filterSupplier']);
+    Route::post('search-supplier', [UsersController::class, 'searchSupplier']);
     
     Route::get('employee', [UsersController::class, 'getEmployee']);
     Route::post('update-employee', [UsersController::class, 'updateEmployee']);
     Route::post('filter-employee', [UsersController::class, 'filterEmployee']);
+    Route::post('search-employee', [UsersController::class, 'searchEmployee']);
 
     //Profile API
     Route::get('profile', [ProfileController::class, 'getProfile']);

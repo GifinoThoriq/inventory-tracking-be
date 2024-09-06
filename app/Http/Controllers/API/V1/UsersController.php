@@ -497,18 +497,10 @@ class UsersController extends Controller
         return response()->json($response, Response::HTTP_OK);
     }
 
-    public function editCustomerContactPerson(Request $request)
+    public function searchCustomer(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'id' => 'required|string',
-            'customer_id' => 'required',
-            'name' => 'required|string',
-            'email' => 'required|email',
-            'nik' => 'required|max:20|string|regex:/^\d+$/',
-            'customer_category_id' => 'required|min:1|exists:customer_category,id',
-            'phone' => 'required|string|regex:/^\d+$/',
-            'address' => 'required|string',
-            'is_pic_company' => 'required|boolean'
+            'search' => 'required|string',
         ]);
 
         if ($validator->fails()) {
@@ -519,143 +511,29 @@ class UsersController extends Controller
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
-        $contactPerson = CustomerContactPerson::where('id', $request->id)->first();
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
 
-        if ($request->is_pic_company == 1) {
+        $searchTerm = $request->input('search');
 
-            if ($contactPerson->is_pic_company != 1) {
-                $checkCP = CustomerContactPerson::where(['customer_id' => $request->customer_id, 'is_pic_company' => 1])->first();
-                if ($checkCP) {
-                    $checkCP->is_pic_company = 0;
-                    $checkCP->save();
-                }
-            }
+        $customers = Customer::with(['billingAddresses', 'pic', 'contactPerson.customerCategory'])
+            ->where('name', 'LIKE', "%{$searchTerm}%")
+            ->paginate($perPage, ['*'], 'page', $page);
 
-            $contactPerson->name = $request->name;
-            $contactPerson->email = $request->email;
-            $contactPerson->nik = $request->nik;
-            $contactPerson->customer_category_id = $request->customer_category_id;
-            $contactPerson->phone = $request->phone;
-            $contactPerson->address = $request->address;
-            $contactPerson->is_pic_company = $request->is_pic_company;
-            $contactPerson->save();
-
-            $response = [
-                'data' => '',
-                'meta' => [
-                    'message' => 'Update contact person successful.',
-                    'status_code' => Response::HTTP_OK
-                ]
-            ];
-            return response()->json($response, Response::HTTP_OK);
-        } else {
-
-            if ($contactPerson->is_pic_company == 1) {
-                $response = [
-                    'data' => '',
-                    'meta' => [
-                        'message' => 'Failed to disable default PIC. You need to have at least 1 active PIC.',
-                        'status_code' => Response::HTTP_BAD_REQUEST
-                    ]
-                ];
-                return response()->json($response, Response::HTTP_BAD_REQUEST);
-            }
-
-            $contactPerson->name = $request->name;
-            $contactPerson->email = $request->email;
-            $contactPerson->nik = $request->nik;
-            $contactPerson->customer_category_id = $request->customer_category_id;
-            $contactPerson->phone = $request->phone;
-            $contactPerson->address = $request->address;
-            $contactPerson->is_pic_company = $request->is_pic_company;
-            $contactPerson->save();
-
-            $response = [
-                'data' => '',
-                'meta' => [
-                    'message' => 'Update contact person successful.',
-                    'status_code' => Response::HTTP_OK
-                ]
-            ];
-            return response()->json($response, Response::HTTP_OK);
-        }
-    }
-
-    public function createCustomerContactPerson(Request $request)
-    {
-        $validator = Validator::make($request->all(), [
-            'customer_id' => 'required|string',
-            'contactPerson' => 'required|array',
-            'contactPerson.*.cp_name' => 'required_with:contactPerson|string',
-            'contactPerson.*.cp_email' => [
-                'required_with:contactPerson',
-                'unique:customer_contact_person,email',
-                function ($attribute, $value, $fail) use ($request) {
-                    $emails = array_column($request->contactPerson, 'cp_email');
-                    if (count(array_filter($emails)) !== count(array_unique(array_filter($emails)))) {
-                        $fail('The ' . $attribute . ' has a duplicate email within the contactPerson array.');
-                    }
-                }
+        $response = [
+            'data' => $customers->items(),
+            'pagination' => [
+                'current_page' => $customers->currentPage(),
+                'per_page' => $customers->perPage(),
+                'total' => $customers->total(),
+                'last_page' => $customers->lastPage(),
             ],
-            'contactPerson.*.cp_nik' => [
-                'required_with:contactPerson',
-                'max:20',
-                'string',
-                'regex:/^\d+$/',
-                'unique:customer_contact_person,nik',
-                function ($attribute, $value, $fail) use ($request) {
-                    $niks = array_column($request->contactPerson, 'cp_nik');
-                    if (count(array_filter($niks)) !== count(array_unique(array_filter($niks)))) {
-                        $fail('The ' . $attribute . ' has a duplicate NIK within the contactPerson array.');
-                    }
-                }
-            ],
-            'contactPerson.*.cp_category_id' => 'required_with:contactPerson|min:1|exists:customer_category,id',
-            'contactPerson.*.cp_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
-            'contactPerson.*.cp_address' => 'required_with:contactPerson|string',
-            'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
-        ]);
-
-        if ($validator->fails()) {
-            $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
-            ];
-            return response()->json($response, Response::HTTP_BAD_REQUEST);
-        }
-
-        foreach ($request->contactPerson as $cp) {
-            $createContactPerson = CustomerContactPerson::create([
-                'name' => $cp->cp_name,
-                'customer_id' => $request->customer_id,
-                'email' => $cp->cp_email,
-                'nik' => $cp->cp_nik,
-                'customer_category_id' => $cp->cp_category_id,
-                'phone' => $cp->cp_phone,
-                'address' => $cp->cp_address,
-                'is_pic_company' => 0
-            ]);
-        }
-
-        if ($createContactPerson) {
-            $response = [
-                'data' => '',
-                'meta' => [
-                    'message' => 'Create contact person successful.',
-                    'status_code' => Response::HTTP_OK
-                ]
-            ];
-            return response()->json($response, Response::HTTP_OK);
-        } else {
-            $response = [
-                'data' => '',
-                'meta' => [
-                    'message' => 'Failed to create contact person.',
-                    'status_code' => Response::HTTP_FORBIDDEN
-                ]
-            ];
-            return response()->json($response, Response::HTTP_FORBIDDEN);
-        }
+            'meta' => [
+                'message' => 'Customers data retrieved.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
     }
 
     public function addCustomerCategory(Request $request)
@@ -1092,6 +970,44 @@ class UsersController extends Controller
         return response()->json($response, Response::HTTP_OK);
     }
 
+    public function searchSupplier(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'search' => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'message' => $validator->errors()->all()[0],
+                'data' => ''
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+
+        $searchTerm = $request->input('search');
+
+        $suppliers = Supplier::with(['pic', 'contactPerson'])
+            ->where('name', 'LIKE', "%{$searchTerm}%")->paginate($perPage, ['*'], 'page', $page);
+
+        $response = [
+            'data' => $suppliers->items(),
+            'pagination' => [
+                'current_page' => $suppliers->currentPage(),
+                'per_page' => $suppliers->perPage(),
+                'total' => $suppliers->total(),
+                'last_page' => $suppliers->lastPage(),
+            ],
+            'meta' => [
+                'message' => 'Suppliers data retrieved.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
     public function deleteSupplier(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -1281,7 +1197,7 @@ class UsersController extends Controller
         if ($sortBy != null) {
             $query->orderBy('employee.created_at', $sortBy);
         } else {
-            $query->orderBy('employee.created_at', 'asc');
+            $query->orderBy('employee.name', 'asc');
         }
 
 
@@ -1291,6 +1207,45 @@ class UsersController extends Controller
             'data' => $employees,
             'meta' => [
                 'message' => 'Successfully filter employee.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function searchEmployee(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'search' => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'message' => $validator->errors()->all()[0],
+                'data' => ''
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+
+        $searchTerm = $request->input('search');
+
+        $employee = Employee::join('users', 'employee.user_id', '=', 'users.id')
+            ->select('employee.*', 'users.role_id')
+            ->where('name', 'LIKE', "%{$searchTerm}%")->paginate($perPage, ['*'], 'page', $page);
+
+        $response = [
+            'data' => $employee->items(),
+            'pagination' => [
+                'current_page' => $employee->currentPage(),
+                'per_page' => $employee->perPage(),
+                'total' => $employee->total(),
+                'last_page' => $employee->lastPage(),
+            ],
+            'meta' => [
+                'message' => 'Employee data retrieved.',
                 'status_code' => Response::HTTP_OK
             ]
         ];
