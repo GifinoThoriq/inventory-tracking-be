@@ -19,6 +19,7 @@ class Supplier extends Model
         'nik',
         'phone',
         'address',
+        'type',
         'status'
     ];
 

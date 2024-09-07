@@ -29,7 +29,6 @@ class UsersController extends Controller
 
     public function authenticateUser($token)
     {
-
         if (strpos($token, 'Bearer ') === 0) {
             $token = substr($token, 7);
             $user = User::where('auth_token', $token)->first();
@@ -47,7 +46,8 @@ class UsersController extends Controller
         }
     }
 
-    public function getPIC(Request $request) {
+    public function getPIC(Request $request)
+    {
         $users = Employee::where('status', 1)->get(['user_id as pic_id', 'name']);
 
         $response = [
@@ -78,7 +78,7 @@ class UsersController extends Controller
             'billing_country' => 'nullable|string',
             'pic' => 'required|array',
             'pic.*.pic_id' => [
-                'required_with:pic|string',
+                'required_with:pic|string|exists:employee,user_id',
                 function ($attribute, $value, $fail) use ($request) {
                     $pics = array_column($request->pic, 'pic_id');
                     if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
@@ -225,7 +225,9 @@ class UsersController extends Controller
                 ->orderBy('customer_pid', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         } else {
-            $customers = Customer::where('pic', $this->user->id)
+            $customers = Customer::whereHas('pic', function ($query) {
+                $query->where('pic_id', $this->user->id);
+            })
                 ->with(['billingAddresses', 'pic.employee', 'contactPerson.customerCategory'])
                 ->orderBy('customer_pid', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
@@ -713,7 +715,7 @@ class UsersController extends Controller
             'type' => 'required|in:person,company',
             'pic' => 'required|array',
             'pic.*.pic_id' => [
-                'required_with:pic|string',
+                'required_with:pic|string|exists:employee,user_id',
                 function ($attribute, $value, $fail) use ($request) {
                     $pics = array_column($request->pic, 'pic_id');
                     if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
@@ -834,7 +836,9 @@ class UsersController extends Controller
                 ->orderBy('supplier_pid', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         } else {
-            $suppliers = Supplier::where('pic', $this->user->id)
+            $suppliers = Supplier::whereHas('pic', function ($query) {
+                $query->where('pic_id', $this->user->id);
+            })
                 ->with(['pic.employee', 'contactPerson'])
                 ->orderBy('supplier_pid', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
