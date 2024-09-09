@@ -532,11 +532,13 @@ class UsersController extends Controller
 
         if ($customer) {
 
-            if ($customer->pic != $this->user->id) {
+            $authorized = $customer->pic()->where('pic_id', $this->user->id)->exists();
+
+            if (!$authorized && $this->user->role_id != 1) {
                 $response = [
                     'data' => '',
                     'meta' => [
-                        'message' => 'You are not authorized to delete this customer.',
+                        'message' => 'You are not authorized to update this customer.',
                         'status_code' => Response::HTTP_UNAUTHORIZED
                     ]
                 ];
@@ -1383,11 +1385,13 @@ class UsersController extends Controller
 
         if ($supplier) {
 
-            if ($supplier->pic != $this->user->id) {
+            $authorized = $supplier->pic()->where('pic_id', $this->user->id)->exists();
+
+            if (!$authorized && $this->user->role_id != 1) {
                 $response = [
                     'data' => '',
                     'meta' => [
-                        'message' => 'You are not authorized to delete this supplier.',
+                        'message' => 'You are not authorized to update this customer.',
                         'status_code' => Response::HTTP_UNAUTHORIZED
                     ]
                 ];
