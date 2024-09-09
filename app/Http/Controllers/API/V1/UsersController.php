@@ -660,7 +660,7 @@ class UsersController extends Controller
     public function searchCustomer(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'search' => 'required|string',
+            'search' => 'nullable|string',
         ]);
 
         if ($validator->fails()) {
@@ -676,9 +676,15 @@ class UsersController extends Controller
 
         $searchTerm = $request->input('search');
 
-        $customers = Customer::with(['billingAddresses', 'pic', 'contactPerson.customerCategory'])
-            ->where('name', 'LIKE', "%{$searchTerm}%")
-            ->paginate($perPage, ['*'], 'page', $page);
+        if ($request->filled('search')) {
+            $customers = Customer::with(['billingAddresses', 'pic', 'contactPerson.customerCategory'])
+                ->where('name', 'LIKE', "%{$searchTerm}%")
+                ->paginate($perPage, ['*'], 'page', $page);
+        } else {
+            $customers = Customer::with(['billingAddresses', 'pic', 'contactPerson.customerCategory'])
+                ->paginate($perPage, ['*'], 'page', $page);
+        }
+
 
         $data = $customers->map(function ($customer) {
             $pic = $customer->pic->map(function ($pic) {
@@ -1294,7 +1300,7 @@ class UsersController extends Controller
     public function searchSupplier(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'search' => 'required|string',
+            'search' => 'nullable|string',
         ]);
 
         if ($validator->fails()) {
@@ -1310,8 +1316,12 @@ class UsersController extends Controller
 
         $searchTerm = $request->input('search');
 
-        $suppliers = Supplier::with(['pic', 'contactPerson'])
-            ->where('name', 'LIKE', "%{$searchTerm}%")->paginate($perPage, ['*'], 'page', $page);
+        if ($request->filled('search')) {
+            $suppliers = Supplier::with(['pic', 'contactPerson'])
+                ->where('name', 'LIKE', "%{$searchTerm}%")->paginate($perPage, ['*'], 'page', $page);
+        } else {
+            $suppliers = Supplier::with(['pic', 'contactPerson'])->paginate($perPage, ['*'], 'page', $page);
+        }
 
         $data = $suppliers->map(function ($supplier) {
             $pic = $supplier->pic->map(function ($pic) {
@@ -1580,9 +1590,17 @@ class UsersController extends Controller
 
         $searchTerm = $request->input('search');
 
-        $employee = Employee::join('users', 'employee.user_id', '=', 'users.id')
-            ->select('employee.*', 'users.role_id')
-            ->where('name', 'LIKE', "%{$searchTerm}%")->paginate($perPage, ['*'], 'page', $page);
+        if ($request->filled('search')) {
+            $employee = Employee::join('users', 'employee.user_id', '=', 'users.id')
+                ->select('employee.*', 'users.role_id')
+                ->where('name', 'LIKE', "%{$searchTerm}%")->paginate($perPage, ['*'], 'page', $page);
+        } else {
+            $employee = Employee::join('users', 'employee.user_id', '=', 'users.id')
+                ->select('employee.*', 'users.role_id')
+                ->paginate($perPage, ['*'], 'page', $page);
+        }
+
+
 
         $response = [
             'data' => $employee->items(),
