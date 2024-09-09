@@ -52,6 +52,7 @@ class UsersController extends Controller
 
         $data = $users->map(function ($user) {
             return [
+                'id' => null,
                 'pic_id' => $user->user_id,
                 'is_pic_internal' => null,
                 'name' => $user->name
@@ -855,6 +856,7 @@ class UsersController extends Controller
         $data = $suppliers->map(function ($supplier) {
             $pic = $supplier->pic->map(function ($pic) {
                 return [
+                    'id' => $pic->id,
                     'pic_id' => $pic->employee->user_id,
                     'is_pic_internal' => $pic->is_pic_internal,
                     'name' => $pic->employee->name,
@@ -905,6 +907,7 @@ class UsersController extends Controller
             'address' => 'required|string',
             'status' => 'required|boolean',
             'pic' => 'required|array',
+            'pic.*.id' => 'nullable|exists:supplier_pic,id',
             'pic.*.pic_id' => [
                 'required_with:pic|string',
                 function ($attribute, $value, $fail) use ($request) {
@@ -1043,11 +1046,14 @@ class UsersController extends Controller
         }
 
         foreach ($request->pic as $p) {
-            $pic = SupplierPIC::find($p['pic_id']);
-            if ($pic) {
-                $pic->pic_id = $p['pic_id'];
-                $pic->is_pic_internal = $p['is_pic_internal'];
-                $pic->save();
+            if (isset($p['id'])) {
+                // Update existing contact person
+                $pic = SupplierPIC::find($p['id']);
+                if ($pic) {
+                    $pic->pic_id = $p['pic_id'];
+                    $pic->is_pic_internal = $p['is_pic_internal'];
+                    $pic->save();
+                }
             } else {
                 $createCustPIC = SupplierPIC::create([
                     'pic_id' => $p['pic_id'],
@@ -1111,6 +1117,7 @@ class UsersController extends Controller
         $data = $suppliers->map(function ($supplier) {
             $pic = $supplier->pic->map(function ($pic) {
                 return [
+                    'id' => $pic->id,
                     'pic_id' => $pic->employee->user_id,
                     'is_pic_internal' => $pic->is_pic_internal,
                     'name' => $pic->employee->name,
