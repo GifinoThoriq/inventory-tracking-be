@@ -48,10 +48,18 @@ class UsersController extends Controller
 
     public function getPIC(Request $request)
     {
-        $users = Employee::where('status', 1)->get(['user_id as pic_id', 'name']);
+        $users = Employee::where('status', 1)->get();
+
+        $data = $users->map(function ($user) {
+            return [
+                'pic_id' => $user->user_id,
+                'is_pic_internal' => null,
+                'name' => $user->name
+            ];
+        });
 
         $response = [
-            'data' => $users,
+            'data' => $data,
             'meta' => [
                 'message' => 'PIC data retrieved.',
                 'status_code' => Response::HTTP_OK
@@ -844,8 +852,34 @@ class UsersController extends Controller
                 ->paginate($perPage, ['*'], 'page', $page);
         }
 
+        $data = $suppliers->map(function ($supplier) {
+            $pic = $supplier->pic->map(function ($pic) {
+                return [
+                    'pic_id' => $pic->employee->user_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
+                ];
+            });
+
+            return [
+                'id' => $supplier->id,
+                'supplier_pid' => $supplier->supplier_pid,
+                'name' => $supplier->name,
+                'email' => $supplier->email,
+                'nik' => $supplier->nik,
+                'phone' => $supplier->phone,
+                'type' => $supplier->type,
+                'address' => $supplier->address,
+                'status' => $supplier->status,
+                'created_at' => $supplier->created_at,
+                'updated_at' => $supplier->updated_at,
+                'pic' => $pic,
+                'contactPerson' => $supplier->contactPerson,
+            ];
+        });
+
         $response = [
-            'data' => $suppliers->items(),
+            'data' => $data,
             'pagination' => [
                 'current_page' => $suppliers->currentPage(),
                 'per_page' => $suppliers->perPage(),
@@ -871,7 +905,6 @@ class UsersController extends Controller
             'address' => 'required|string',
             'status' => 'required|boolean',
             'pic' => 'required|array',
-            'pic.*.id' => 'nullable|exists:supplier_pic,id',
             'pic.*.pic_id' => [
                 'required_with:pic|string',
                 function ($attribute, $value, $fail) use ($request) {
@@ -1010,14 +1043,11 @@ class UsersController extends Controller
         }
 
         foreach ($request->pic as $p) {
-            if (isset($p['id'])) {
-                // Update existing contact person
-                $pic = SupplierPIC::find($p['id']);
-                if ($pic) {
-                    $pic->pic_id = $p['pic_id'];
-                    $pic->is_pic_internal = $p['is_pic_internal'];
-                    $pic->save();
-                }
+            $pic = SupplierPIC::find($p['pic_id']);
+            if ($pic) {
+                $pic->pic_id = $p['pic_id'];
+                $pic->is_pic_internal = $p['is_pic_internal'];
+                $pic->save();
             } else {
                 $createCustPIC = SupplierPIC::create([
                     'pic_id' => $p['pic_id'],
@@ -1078,8 +1108,34 @@ class UsersController extends Controller
 
         $suppliers = $query->paginate($perPage, ['*'], 'page', $page);
 
+        $data = $suppliers->map(function ($supplier) {
+            $pic = $supplier->pic->map(function ($pic) {
+                return [
+                    'pic_id' => $pic->employee->user_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
+                ];
+            });
+
+            return [
+                'id' => $supplier->id,
+                'supplier_pid' => $supplier->supplier_pid,
+                'name' => $supplier->name,
+                'email' => $supplier->email,
+                'nik' => $supplier->nik,
+                'phone' => $supplier->phone,
+                'type' => $supplier->type,
+                'address' => $supplier->address,
+                'status' => $supplier->status,
+                'created_at' => $supplier->created_at,
+                'updated_at' => $supplier->updated_at,
+                'pic' => $pic,
+                'contactPerson' => $supplier->contactPerson,
+            ];
+        });
+
         $response = [
-            'data' => $suppliers->items(),
+            'data' => $data,
             'pagination' => [
                 'current_page' => $suppliers->currentPage(),
                 'per_page' => $suppliers->perPage(),
