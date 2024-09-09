@@ -16,6 +16,11 @@ class CustomerCategory extends Model
         'description'
     ];
 
+    protected $hidden = [
+        "created_at",
+        "updated_at"
+    ];
+
     public function customers()
     {
         return $this->hasMany(CustomerContactPerson::class, 'customer_category_id');

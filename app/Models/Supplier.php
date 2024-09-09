@@ -19,6 +19,8 @@ class Supplier extends Model
         'nik',
         'phone',
         'address',
+        'website',
+        'maps_url',
         'type',
         'status'
     ];
@@ -59,5 +61,5 @@ class Supplier extends Model
     {
         return $this->hasMany(SupplierPIC::class, 'supplier_id', 'id');
     }
-    
+
 }

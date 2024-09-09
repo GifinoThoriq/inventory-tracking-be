@@ -241,8 +241,36 @@ class UsersController extends Controller
                 ->paginate($perPage, ['*'], 'page', $page);
         }
 
+        $data = $customers->map(function ($customer) {
+            $pic = $customer->pic->map(function ($pic) {
+                return [
+                    'pic_id' => $pic->employee->user_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
+                ];
+            });
+
+            return [
+                'id' => $customer->id,
+                'customer_pid' => $customer->customer_pid,
+                'name' => $customer->name,
+                'email' => $customer->email,
+                'nik' => $customer->nik,
+                'phone' => $customer->phone,
+                'type' => $customer->type,
+                'address' => $customer->address,
+                'website' => $customer->website,
+                'maps_url' => $customer->maps_url,
+                'status' => $customer->status,
+                'created_at' => $customer->created_at,
+                'updated_at' => $customer->updated_at,
+                'pic' => $pic,
+                'contactPerson' => $customer->contactPerson,
+            ];
+        });
+
         $response = [
-            'data' => $customers->items(),
+            'data' => $data,
             'pagination' => [
                 'current_page' => $customers->currentPage(),
                 'per_page' => $customers->perPage(),
@@ -285,6 +313,17 @@ class UsersController extends Controller
                 }
             ],
             'pic.*.is_pic_internal' => 'required_with:pic|boolean',
+            'pic_new' => 'required|array',
+            'pic_new.*.pic_id' => [
+                'required_with:pic_new|string',
+                function ($attribute, $value, $fail) use ($request) {
+                    $picsNew = array_column($request->pic_new, 'pic_id');
+                    if (count(array_filter($picsNew)) !== count(array_unique(array_filter($picsNew)))) {
+                        $fail('The ' . $attribute . ' has a duplicate PIC within the PIC_NEW array.');
+                    }
+                }
+            ],
+            'pic_new.*.is_pic_internal' => 'required_with:pic_new|boolean',
             'contactPerson' => 'required|array',
             'contactPerson.*.cp_id' => 'nullable|exists:customer_contact_person,id',
             'contactPerson.*.cp_name' => 'required_with:contactPerson|string',
@@ -415,23 +454,35 @@ class UsersController extends Controller
             }
         }
 
-        foreach ($request->pic as $p) {
-            if (isset($p['id'])) {
-                // Update existing contact person
-                $pic = CustomerPIC::find($p['id']);
-                if ($pic) {
-                    $pic->pic_id = $p['pic_id'];
-                    $pic->is_pic_internal = $p['is_pic_internal'];
-                    $pic->save();
-                }
+        // Get existing PICs for the supplier
+        $existingPics = CustomerPIC::where('customer_id', $request->id)->get()->keyBy('pic_id');
+
+        // Process PIC updates and creations
+        foreach ($request->pic_new as $pic) {
+            if ($existingPics->has($pic['pic_id'])) {
+                // Update existing PIC
+                $existingPic = $existingPics->get($pic['pic_id']);
+                $existingPic->update([
+                    'is_pic_internal' => $pic['is_pic_internal']
+                ]);
             } else {
-                $createCustPIC = CustomerPIC::create([
-                    'pic_id' => $p['pic_id'],
+                // Create new PIC
+                CustomerPIC::create([
+                    'pic_id' => $pic['pic_id'],
                     'customer_id' => $request->id,
-                    'is_pic_internal' => $p['is_pic_internal']
+                    'is_pic_internal' => $pic['is_pic_internal']
                 ]);
             }
         }
+
+        // Determine PICs to delete (those not in the `pic_new` array)
+        $picNewIds = array_column($request->pic_new, 'pic_id');
+        $picsToDelete = $existingPics->filter(function ($pic) use ($picNewIds) {
+            return !in_array($pic->pic_id, $picNewIds);
+        })->pluck('id');
+
+        // Delete obsolete PICs
+        CustomerPIC::whereIn('id', $picsToDelete)->delete();
 
         if ($request->billing_address != null) {
             $custBilling = CustomerBillingAddress::where('customer_id', $customer->id)->first();
@@ -562,8 +613,36 @@ class UsersController extends Controller
 
         $customers = $query->paginate($perPage, ['*'], 'page', $page);
 
+        $data = $customers->map(function ($customer) {
+            $pic = $customer->pic->map(function ($pic) {
+                return [
+                    'pic_id' => $pic->employee->user_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
+                ];
+            });
+
+            return [
+                'id' => $customer->id,
+                'customer_pid' => $customer->customer_pid,
+                'name' => $customer->name,
+                'email' => $customer->email,
+                'nik' => $customer->nik,
+                'phone' => $customer->phone,
+                'type' => $customer->type,
+                'address' => $customer->address,
+                'website' => $customer->website,
+                'maps_url' => $customer->maps_url,
+                'status' => $customer->status,
+                'created_at' => $customer->created_at,
+                'updated_at' => $customer->updated_at,
+                'pic' => $pic,
+                'contactPerson' => $customer->contactPerson,
+            ];
+        });
+
         $response = [
-            'data' => $customers->items(),
+            'data' => $data,
             'pagination' => [
                 'current_page' => $customers->currentPage(),
                 'per_page' => $customers->perPage(),
@@ -601,8 +680,36 @@ class UsersController extends Controller
             ->where('name', 'LIKE', "%{$searchTerm}%")
             ->paginate($perPage, ['*'], 'page', $page);
 
+        $data = $customers->map(function ($customer) {
+            $pic = $customer->pic->map(function ($pic) {
+                return [
+                    'pic_id' => $pic->employee->user_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
+                ];
+            });
+
+            return [
+                'id' => $customer->id,
+                'customer_pid' => $customer->customer_pid,
+                'name' => $customer->name,
+                'email' => $customer->email,
+                'nik' => $customer->nik,
+                'phone' => $customer->phone,
+                'type' => $customer->type,
+                'address' => $customer->address,
+                'website' => $customer->website,
+                'maps_url' => $customer->maps_url,
+                'status' => $customer->status,
+                'created_at' => $customer->created_at,
+                'updated_at' => $customer->updated_at,
+                'pic' => $pic,
+                'contactPerson' => $customer->contactPerson,
+            ];
+        });
+
         $response = [
-            'data' => $customers->items(),
+            'data' => $data,
             'pagination' => [
                 'current_page' => $customers->currentPage(),
                 'per_page' => $customers->perPage(),
@@ -719,6 +826,8 @@ class UsersController extends Controller
             'nik' => 'required|max:20|string|regex:/^\d+$/|unique:suppliers,nik',
             'phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',
+            'website' => 'nullable|string',
+            'maps_url' => 'nullable|string',
             'status' => 'required|boolean',
             'type' => 'required|in:person,company',
             'pic' => 'required|array',
@@ -777,6 +886,8 @@ class UsersController extends Controller
             'phone' => $request->phone,
             'type' => $request->type,
             'address' => $request->address,
+            'website' => $request->website,
+            'maps_url' => $request->maps_url,
             'status' => $request->status
         ]);
 
@@ -903,6 +1014,8 @@ class UsersController extends Controller
             'nik' => 'required|max:20|string|regex:/^\d+$/',
             'phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',
+            'website' => 'nullable|string',
+            'maps_url' => 'nullable|string',
             'status' => 'required|boolean',
             'pic' => 'required|array',
             'pic.*.pic_id' => [
@@ -1024,6 +1137,8 @@ class UsersController extends Controller
         $supplier->nik = $request->nik;
         $supplier->phone = $request->phone;
         $supplier->address = $request->address;
+        $supplier->website = $request->website;
+        $supplier->maps_url = $request->maps_url;
         $supplier->status = $request->status;
         $supplier->save();
 
