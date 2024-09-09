@@ -52,7 +52,6 @@ class UsersController extends Controller
 
         $data = $users->map(function ($user) {
             return [
-                'id' => null,
                 'pic_id' => $user->user_id,
                 'is_pic_internal' => null,
                 'name' => $user->name
@@ -856,7 +855,6 @@ class UsersController extends Controller
         $data = $suppliers->map(function ($supplier) {
             $pic = $supplier->pic->map(function ($pic) {
                 return [
-                    'id' => $pic->id,
                     'pic_id' => $pic->employee->user_id,
                     'is_pic_internal' => $pic->is_pic_internal,
                     'name' => $pic->employee->name,
@@ -907,7 +905,6 @@ class UsersController extends Controller
             'address' => 'required|string',
             'status' => 'required|boolean',
             'pic' => 'required|array',
-            'pic.*.id' => 'nullable|exists:supplier_pic,id',
             'pic.*.pic_id' => [
                 'required_with:pic|string',
                 function ($attribute, $value, $fail) use ($request) {
@@ -918,6 +915,17 @@ class UsersController extends Controller
                 }
             ],
             'pic.*.is_pic_internal' => 'required_with:pic|boolean',
+            'pic_new' => 'required|array',
+            'pic_new.*.pic_id' => [
+                'required_with:pic_new|string',
+                function ($attribute, $value, $fail) use ($request) {
+                    $picsNew = array_column($request->pic_new, 'pic_id');
+                    if (count(array_filter($picsNew)) !== count(array_unique(array_filter($picsNew)))) {
+                        $fail('The ' . $attribute . ' has a duplicate PIC within the PIC_NEW array.');
+                    }
+                }
+            ],
+            'pic_new.*.is_pic_internal' => 'required_with:pic_new|boolean',
             'contactPerson' => 'required|array',
             'contactPerson.*.cp_id' => 'nullable|exists:supplier_contact_person,id',
             'contactPerson.*.cp_name' => 'required_with:contactPerson|string',
@@ -1045,23 +1053,35 @@ class UsersController extends Controller
             }
         }
 
-        foreach ($request->pic as $p) {
-            if (isset($p['id'])) {
-                // Update existing contact person
-                $pic = SupplierPIC::find($p['id']);
-                if ($pic) {
-                    $pic->pic_id = $p['pic_id'];
-                    $pic->is_pic_internal = $p['is_pic_internal'];
-                    $pic->save();
-                }
+        // Get existing PICs for the supplier
+        $existingPics = SupplierPIC::where('supplier_id', $request->id)->get()->keyBy('pic_id');
+
+        // Process PIC updates and creations
+        foreach ($request->pic_new as $pic) {
+            if ($existingPics->has($pic['pic_id'])) {
+                // Update existing PIC
+                $existingPic = $existingPics->get($pic['pic_id']);
+                $existingPic->update([
+                    'is_pic_internal' => $pic['is_pic_internal']
+                ]);
             } else {
-                $createCustPIC = SupplierPIC::create([
-                    'pic_id' => $p['pic_id'],
+                // Create new PIC
+                SupplierPIC::create([
+                    'pic_id' => $pic['pic_id'],
                     'supplier_id' => $request->id,
-                    'is_pic_internal' => $p['is_pic_internal']
+                    'is_pic_internal' => $pic['is_pic_internal']
                 ]);
             }
         }
+
+        // Determine PICs to delete (those not in the `pic_new` array)
+        $picNewIds = array_column($request->pic_new, 'pic_id');
+        $picsToDelete = $existingPics->filter(function ($pic) use ($picNewIds) {
+            return !in_array($pic->pic_id, $picNewIds);
+        })->pluck('id');
+
+        // Delete obsolete PICs
+        SupplierPIC::whereIn('id', $picsToDelete)->delete();
 
         $response = [
             'data' => '',
@@ -1117,7 +1137,6 @@ class UsersController extends Controller
         $data = $suppliers->map(function ($supplier) {
             $pic = $supplier->pic->map(function ($pic) {
                 return [
-                    'id' => $pic->id,
                     'pic_id' => $pic->employee->user_id,
                     'is_pic_internal' => $pic->is_pic_internal,
                     'name' => $pic->employee->name,
@@ -1179,8 +1198,34 @@ class UsersController extends Controller
         $suppliers = Supplier::with(['pic', 'contactPerson'])
             ->where('name', 'LIKE', "%{$searchTerm}%")->paginate($perPage, ['*'], 'page', $page);
 
+        $data = $suppliers->map(function ($supplier) {
+            $pic = $supplier->pic->map(function ($pic) {
+                return [
+                    'pic_id' => $pic->employee->user_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
+                ];
+            });
+
+            return [
+                'id' => $supplier->id,
+                'supplier_pid' => $supplier->supplier_pid,
+                'name' => $supplier->name,
+                'email' => $supplier->email,
+                'nik' => $supplier->nik,
+                'phone' => $supplier->phone,
+                'type' => $supplier->type,
+                'address' => $supplier->address,
+                'status' => $supplier->status,
+                'created_at' => $supplier->created_at,
+                'updated_at' => $supplier->updated_at,
+                'pic' => $pic,
+                'contactPerson' => $supplier->contactPerson,
+            ];
+        });
+
         $response = [
-            'data' => $suppliers->items(),
+            'data' => $data,
             'pagination' => [
                 'current_page' => $suppliers->currentPage(),
                 'per_page' => $suppliers->perPage(),
