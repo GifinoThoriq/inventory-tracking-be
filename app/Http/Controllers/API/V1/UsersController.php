@@ -1545,7 +1545,9 @@ class UsersController extends Controller
         $role_id = $request->input('role_id');
         $sortBy = $request->input('sort_by');
 
-        $query = Employee::with('user.role');
+        $query = Employee::with('user.role')
+            ->join('users', 'employee.user_id', '=', 'users.id')
+            ->select('employee.*');
 
         if ($role_id != null) {
             $query->where('users.role_id', $role_id);
