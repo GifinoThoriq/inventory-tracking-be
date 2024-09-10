@@ -1545,8 +1545,7 @@ class UsersController extends Controller
         $role_id = $request->input('role_id');
         $sortBy = $request->input('sort_by');
 
-        $query = Employee::join('users', 'employee.user_id', '=', 'users.id')
-            ->select('employee.*', 'users.role_id');
+        $query = Employee::with('user.role');
 
         if ($role_id != null) {
             $query->where('users.role_id', $role_id);
@@ -1566,7 +1565,13 @@ class UsersController extends Controller
         $employees = $query->paginate($perPage, ['*'], 'page', $page);
 
         $response = [
-            'data' => $employees,
+            'data' => $employees->items(),
+            'pagination' => [
+                'current_page' => $employees->currentPage(),
+                'per_page' => $employees->perPage(),
+                'total' => $employees->total(),
+                'last_page' => $employees->lastPage(),
+            ],
             'meta' => [
                 'message' => 'Successfully filter employee.',
                 'status_code' => Response::HTTP_OK
@@ -1578,7 +1583,7 @@ class UsersController extends Controller
     public function searchEmployee(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'search' => 'required|string',
+            'search' => 'nullable|string',
         ]);
 
         if ($validator->fails()) {
@@ -1595,12 +1600,10 @@ class UsersController extends Controller
         $searchTerm = $request->input('search');
 
         if ($request->filled('search')) {
-            $employee = Employee::join('users', 'employee.user_id', '=', 'users.id')
-                ->select('employee.*', 'users.role_id')
+            $employee = Employee::with('user.role')
                 ->where('name', 'LIKE', "%{$searchTerm}%")->paginate($perPage, ['*'], 'page', $page);
         } else {
-            $employee = Employee::join('users', 'employee.user_id', '=', 'users.id')
-                ->select('employee.*', 'users.role_id')
+            $employee = Employee::with('user.role')
                 ->paginate($perPage, ['*'], 'page', $page);
         }
 
