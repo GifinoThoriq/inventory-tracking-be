@@ -31,4 +31,9 @@ class SupplierContactPerson extends Model
     {
         return $this->belongsTo(Supplier::class, 'supplier_id', 'id');
     }
+
+    public function pic()
+    {
+        return $this->hasMany(SupplierContactPersonPIC::class, 'contact_person_id', 'id');
+    }
 }

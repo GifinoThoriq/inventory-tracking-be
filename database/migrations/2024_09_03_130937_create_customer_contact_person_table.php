@@ -21,6 +21,7 @@ return new class extends Migration
             $table->string('phone')->nullable();
             $table->longText('address');
             $table->boolean('is_pic_company')->default(0);
+            $table->integer('loyal_customer_program_id');
             $table->timestamps();
         });
     }

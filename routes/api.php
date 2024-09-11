@@ -20,14 +20,24 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
+    //Customer API
     Route::post('create-customer', [UsersController::class, 'addCustomer']);
     Route::get('customers', [UsersController::class, 'getCustomers']);
     Route::post('update-customer', [UsersController::class, 'updateCustomer']);
     Route::delete('delete-customer', [UsersController::class, 'deleteCustomer']);
     Route::post('create/customer-category', [UsersController::class, 'addCustomerCategory']);
     Route::get('customer-category', [UsersController::class, 'getCustomerCategory']);
+    Route::post('create/loyal-customer', [UsersController::class, 'addLoyalCustomerProgram']);
+    Route::get('loyal-customer', [UsersController::class, 'getLoyalCustomerProgram']);
+    Route::delete('delete/loyal-customer', [UsersController::class, 'deleteLoyalCustomer']);
+    Route::post('create/customer-sector', [UsersController::class, 'addCustomerSector']);
+    Route::get('customer-sector', [UsersController::class, 'getCustomerSector']);
+    Route::delete('delete/customer-sector', [UsersController::class, 'deleteCustomerSector']);
+    Route::post('create/customer-firm', [UsersController::class, 'addCustomerFirm']);
+    Route::get('customer-firm', [UsersController::class, 'getCustomerFirm']);
+    Route::delete('delete/customer-firm', [UsersController::class, 'deleteCustomerFirm']);
     Route::get('pic', [UsersController::class, 'getPIC']);
-    Route::post('delete/customer-category', [UsersController::class, 'deleteCustomerCategory']);
+    Route::delete('delete/customer-category', [UsersController::class, 'deleteCustomerCategory']);
     Route::post('filter-customer', [UsersController::class, 'filterCustomer']);
     Route::post('search-customer', [UsersController::class, 'searchCustomer']);
 
@@ -37,7 +47,13 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::delete('delete-supplier', [UsersController::class, 'deleteSupplier']);
     Route::post('filter-supplier', [UsersController::class, 'filterSupplier']);
     Route::post('search-supplier', [UsersController::class, 'searchSupplier']);
-    
+    Route::post('create/supplier-product', [UsersController::class, 'addSupplierProduct']);
+    Route::get('supplier-product', [UsersController::class, 'getSupplierProduct']);
+    Route::delete('delete/supplier-product', [UsersController::class, 'deleteSupplierProduct']);
+    Route::post('create/supplier-source', [UsersController::class, 'addSupplierSource']);
+    Route::get('supplier-source', [UsersController::class, 'getSupplierSource']);
+    Route::delete('delete/supplier-source', [UsersController::class, 'deleteSupplierSource']);
+
     Route::get('employee', [UsersController::class, 'getEmployee']);
     Route::post('update-employee', [UsersController::class, 'updateEmployee']);
     Route::post('filter-employee', [UsersController::class, 'filterEmployee']);

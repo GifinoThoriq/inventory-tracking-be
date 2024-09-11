@@ -18,11 +18,19 @@ class Customer extends Model
         'email',
         'nik',
         'phone',
+        'wa_phone',
         'address',
+        'city',
+        'province',
+        'country',
+        'postal_code',
         'website',
         'maps_url',
         'status',
-        'type'
+        'type',
+        'customer_firm_id',
+        'loyal_customer_program_id',
+        'customer_sector_id'
     ];
 
     protected static function boot()
@@ -65,5 +73,20 @@ class Customer extends Model
     public function pic()
     {
         return $this->hasMany(CustomerPIC::class, 'customer_id', 'id');
+    }
+
+    public function loyalCustomer()
+    {
+        return $this->belongsTo(LoyalCustomerProgram::class, 'loyal_customer_program_id', 'id');
+    }
+
+    public function customerSector()
+    {
+        return $this->belongsTo(CustomerSector::class, 'customer_sector_id', 'id');
+    }
+
+    public function customerFirm()
+    {
+        return $this->belongsTo(CustomerFirm::class, 'customer_firm_id', 'id');
     }
 }

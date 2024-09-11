@@ -23,6 +23,8 @@ return new class extends Migration
             $table->string('website')->nullable();
             $table->string('maps_url')->nullable();
             $table->boolean('status');
+            $table->integer('supplier_product_id');
+            $table->integer('supplier_source_id');
             $table->timestamps();
         });
     }
