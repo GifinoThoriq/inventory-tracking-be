@@ -104,7 +104,9 @@ class UsersController extends Controller
             'billing_country' => 'nullable|string',
             'pic' => 'required|array',
             'pic.*.pic_id' => [
-                'required_with:pic|string|exists:employee,user_id',
+                'required_with:pic',
+                'string',
+                'exists:employee,user_id',
                 function ($attribute, $value, $fail) use ($request) {
                     $pics = array_column($request->pic, 'pic_id');
                     if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
@@ -143,7 +145,9 @@ class UsersController extends Controller
             'contactPerson.*.cp_loyal_customer_program_id' => 'required_with:contactPerson',
             'contactPerson.*.cp_pic' => 'nullable|array',
             'contactPerson.*.cp_pic.*.pic_id' => [
-                'required_with:contactPerson.*.cp_pic|string|exists:employee,user_id',
+                'required_with:contactPerson.*.cp_pic',
+                'string',
+                'exists:employee,user_id',
                 function ($attribute, $value, $fail) use ($request) {
                     $pics = array_column($request->contactPerson, 'cp_pic.pic_id'); // Adjusted to access nested cp_pic array
                     if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
@@ -423,7 +427,8 @@ class UsersController extends Controller
             'pic' => 'required|array',
             'pic.*.id' => 'nullable|exists:customer_pic_internal,id',
             'pic.*.pic_id' => [
-                'required_with:pic|string',
+                'required_with:pic',
+                'string',
                 function ($attribute, $value, $fail) use ($request) {
                     $pics = array_column($request->pic, 'pic_id');
                     if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
@@ -434,7 +439,8 @@ class UsersController extends Controller
             'pic.*.is_pic_internal' => 'required_with:pic|boolean',
             'pic_new' => 'required|array',
             'pic_new.*.pic_id' => [
-                'required_with:pic_new|string',
+                'required_with:pic_new',
+                'string',
                 function ($attribute, $value, $fail) use ($request) {
                     $picsNew = array_column($request->pic_new, 'pic_id');
                     if (count(array_filter($picsNew)) !== count(array_unique(array_filter($picsNew)))) {
@@ -516,7 +522,9 @@ class UsersController extends Controller
             'contactPerson.*.cp_loyal_customer_program_id' => 'required_with:contactPerson',
             'contactPerson.*.cp_pic' => 'required|array',
             'contactPerson.*.cp_pic.*.pic_id' => [
-                'required_with:contactPerson.*.cp_pic|string|exists:employee,user_id',
+                'required_with:contactPerson.*.cp_pic',
+                'string',
+                'exists:employee,user_id',
                 function ($attribute, $value, $fail) use ($request) {
                     $pics = array_column($request->contactPerson, 'cp_pic.pic_id'); // Adjusted to access nested cp_pic array
                     if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
@@ -527,7 +535,9 @@ class UsersController extends Controller
             'contactPerson.*.cp_pic.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic|boolean',
             'contactPerson.*.cp_pic_new' => 'required|array',
             'contactPerson.*.cp_pic_new.*.pic_id' => [
-                'required_with:contactPerson.*.cp_pic_new|string|exists:employee,user_id',
+                'required_with:contactPerson.*.cp_pic_new',
+                'string',
+                'exists:employee,user_id',
                 function ($attribute, $value, $fail) use ($request) {
                     $pics = array_column($request->contactPerson, 'cp_pic_new.pic_id'); // Adjusted to access nested cp_pic array
                     if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
@@ -1125,7 +1135,8 @@ class UsersController extends Controller
         $validator = Validator::make($request->all(), [
             'id' => 'required|exists:customer_category,id',
             'name' => [
-                'required|string',
+                'required',
+                'string',
                 Rule::unique('customer_category', 'name')->ignore($request->id),
             ],
             'description' => 'string|nullable'
@@ -1212,8 +1223,9 @@ class UsersController extends Controller
         $validator = Validator::make($request->all(), [
             'id' => 'required|exists:loyal_customer_program,id',
             'name' => [
-                'required|string',
-                Rule::unique('loyal_customer_programs', 'name')->ignore($request->id),
+                'required',
+                'string',
+                Rule::unique('loyal_customer_program', 'name')->ignore($request->id),
             ],
             'description' => 'string|nullable'
         ]);
@@ -1313,7 +1325,8 @@ class UsersController extends Controller
         $validator = Validator::make($request->all(), [
             'id' => 'required|exists:customer_sector,id',
             'name' => [
-                'required|string',
+                'required',
+                'string',
                 Rule::unique('customer_sector', 'name')->ignore($request->id),
             ],
             'description' => 'string|nullable'
@@ -1414,7 +1427,8 @@ class UsersController extends Controller
         $validator = Validator::make($request->all(), [
             'id' => 'required|exists:customer_firm,id',
             'name' => [
-                'required|string',
+                'required',
+                'string',
                 Rule::unique('customer_firm', 'name')->ignore($request->id),
             ],
             'description' => 'string|nullable'
@@ -1654,7 +1668,8 @@ class UsersController extends Controller
             'type' => 'required|in:person,company',
             'supplier_products' => 'required|array',
             'supplier_products.*.product_id' => [
-                'required_with:supplier_products|exists:supplier_product,id',
+                'required_with:supplier_products',
+                'exists:supplier_product,id',
                 function ($attribute, $value, $fail) use ($request) {
                     $supplier_products = array_column($request->supplier_products, 'product_id');
                     if (count(array_filter($supplier_products)) !== count(array_unique(array_filter($supplier_products)))) {
@@ -1664,7 +1679,9 @@ class UsersController extends Controller
             ],
             'pic' => 'required|array',
             'pic.*.pic_id' => [
-                'required_with:pic|string|exists:employee,user_id',
+                'required_with:pic',
+                'string',
+                'exists:employee,user_id',
                 function ($attribute, $value, $fail) use ($request) {
                     $pics = array_column($request->pic, 'pic_id');
                     if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
@@ -1703,7 +1720,9 @@ class UsersController extends Controller
             'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
             'contactPerson.*.cp_pic' => 'nullable|array',
             'contactPerson.*.cp_pic.*.pic_id' => [
-                'required_with:contactPerson.*.cp_pic|string|exists:employee,user_id',
+                'required_with:contactPerson.*.cp_pic',
+                'string',
+                'exists:employee,user_id',
                 function ($attribute, $value, $fail) use ($request) {
                     $pics = array_column($request->contactPerson, 'cp_pic.pic_id'); // Adjusted to access nested cp_pic array
                     if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
@@ -1912,7 +1931,8 @@ class UsersController extends Controller
             'status' => 'required|boolean',
             'pic' => 'required|array',
             'pic.*.pic_id' => [
-                'required_with:pic|string',
+                'required_with:pic',
+                'string',
                 function ($attribute, $value, $fail) use ($request) {
                     $pics = array_column($request->pic, 'pic_id');
                     if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
@@ -1923,7 +1943,8 @@ class UsersController extends Controller
             'pic.*.is_pic_internal' => 'required_with:pic|boolean',
             'pic_new' => 'required|array',
             'pic_new.*.pic_id' => [
-                'required_with:pic_new|string',
+                'required_with:pic_new',
+                'string',
                 function ($attribute, $value, $fail) use ($request) {
                     $picsNew = array_column($request->pic_new, 'pic_id');
                     if (count(array_filter($picsNew)) !== count(array_unique(array_filter($picsNew)))) {
@@ -2558,7 +2579,8 @@ class UsersController extends Controller
         $validator = Validator::make($request->all(), [
             'id' => 'required|exists:supplier_product,id',
             'name' => [
-                'required|string',
+                'required',
+                'string',
                 Rule::unique('supplier_product', 'name')->ignore($request->id),
             ],
             'description' => 'string|nullable'
@@ -2697,7 +2719,8 @@ class UsersController extends Controller
         $validator = Validator::make($request->all(), [
             'id' => 'required|exists:supplier_source,id',
             'name' => [
-                'required|string',
+                'required',
+                'string',
                 Rule::unique('supplier_source', 'name')->ignore($request->id),
             ],
             'description' => 'string|nullable'
