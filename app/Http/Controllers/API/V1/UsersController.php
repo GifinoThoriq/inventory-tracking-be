@@ -23,7 +23,9 @@ use App\Models\SupplierSource;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
 
 class UsersController extends Controller
@@ -776,7 +778,32 @@ class UsersController extends Controller
         $status = $request->input('status');
         $sortBy = $request->input('sort_by');
 
-        $query = Customer::with(['billingAddresses', 'pic', 'contactPerson.customerCategory', 'loyalCustomer', 'customerSector', 'customerFirm']);
+        if ($this->user->role_id == 1) {
+            $query = Customer::with([
+                'billingAddresses',
+                'pic.employee',
+                'contactPerson.customerCategory',
+                'contactPerson.pic.employee',
+                'contactPerson.loyalCustomer',
+                'loyalCustomer',
+                'customerSector',
+                'customerFirm'
+            ]);
+        } else {
+            $query = Customer::whereHas('pic', function ($query) {
+                $query->where('pic_id', $this->user->id);
+            })
+                ->with([
+                    'billingAddresses',
+                    'pic.employee',
+                    'contactPerson.customerCategory',
+                    'contactPerson.pic.employee',
+                    'contactPerson.loyalCustomer',
+                    'loyalCustomer',
+                    'customerSector',
+                    'customerFirm'
+                ]);
+        }
 
         if ($status != null) {
             $query->where('status', $status);
@@ -795,11 +822,47 @@ class UsersController extends Controller
         $customers = $query->paginate($perPage, ['*'], 'page', $page);
 
         $data = $customers->map(function ($customer) {
+            // Map the PIC information
             $pic = $customer->pic->map(function ($pic) {
                 return [
-                    'pic_id' => $pic->employee->user_id,
+                    'pic_id' => $pic->pic_id,
                     'is_pic_internal' => $pic->is_pic_internal,
                     'name' => $pic->employee->name,
+                ];
+            });
+
+            // Map contact person details including their PIC and related data
+            $contactPerson = $customer->contactPerson->map(function ($contactPerson) {
+                $pic = $contactPerson->pic->map(function ($pic) {
+                    return [
+                        'pic_id' => $pic->pic_id,
+                        'is_pic_head' => $pic->is_pic_head,
+                        'name' => $pic->employee->name,
+                    ];
+                });
+
+                return [
+                    'id' => $contactPerson->id,
+                    'name' => $contactPerson->name,
+                    'customer_id' => $contactPerson->customer_id,
+                    'customer_category_id' => $contactPerson->customer_category_id,
+                    'email' => $contactPerson->email,
+                    'nik' => $contactPerson->nik,
+                    'phone' => $contactPerson->phone,
+                    'address' => $contactPerson->address,
+                    'is_pic_company' => $contactPerson->is_pic_company,
+                    'loyal_customer_program_id' => $contactPerson->loyal_customer_program_id,
+                    'customer_category' => [
+                        'id' => $contactPerson->customerCategory->id,
+                        'name' => $contactPerson->customerCategory->name,
+                        'description' => $contactPerson->customerCategory->description,
+                    ],
+                    'cp_loyal_customer' => [
+                        'id' => $contactPerson->loyalCustomer->id,
+                        'name' => $contactPerson->loyalCustomer->name,
+                        'description' => $contactPerson->loyalCustomer->description,
+                    ],
+                    'pic' => $pic,
                 ];
             });
 
@@ -810,18 +873,24 @@ class UsersController extends Controller
                 'email' => $customer->email,
                 'nik' => $customer->nik,
                 'phone' => $customer->phone,
+                'wa_phone' => $customer->wa_phone,
                 'type' => $customer->type,
                 'address' => $customer->address,
+                'city' => $customer->city,
+                'province' => $customer->province,
+                'country' => $customer->country,
+                'postal_code' => $customer->postal_code,
                 'website' => $customer->website,
                 'maps_url' => $customer->maps_url,
                 'status' => $customer->status,
                 'created_at' => $customer->created_at,
                 'updated_at' => $customer->updated_at,
+                'billing_addresses' => $customer->billingAddresses,
                 'pic' => $pic,
-                'contactPerson' => $customer->contactPerson,
-                'loyalCustomer' => $customer->loyalCustomer,
-                'customerSector' => $customer->customerSector,
-                'customerFirm' => $customer->customerFirm,
+                'contactPerson' => $contactPerson, // Use the mapped contact person data
+                'loyal_customer' => $customer->loyalCustomer,
+                'customer_sector' => $customer->customerSector,
+                'customer_firm' => $customer->customerFirm,
             ];
         });
 
@@ -861,21 +930,108 @@ class UsersController extends Controller
         $searchTerm = $request->input('search');
 
         if ($request->filled('search')) {
-            $customers = Customer::with(['billingAddresses', 'pic', 'contactPerson.customerCategory', 'loyalCustomer', 'customerSector', 'customerFirm'])
-                ->where('name', 'LIKE', "%{$searchTerm}%")
-                ->paginate($perPage, ['*'], 'page', $page);
+
+            if ($this->user->role_id == 1) {
+                $customers = Customer::with([
+                    'billingAddresses',
+                    'pic.employee',
+                    'contactPerson.customerCategory',
+                    'contactPerson.pic.employee',
+                    'contactPerson.loyalCustomer',
+                    'loyalCustomer',
+                    'customerSector',
+                    'customerFirm'
+                ])
+                    ->where('name', 'LIKE', "%{$searchTerm}%")
+                    ->paginate($perPage, ['*'], 'page', $page);
+            } else {
+                $customers = Customer::whereHas('pic', function ($query) {
+                    $query->where('pic_id', $this->user->id);
+                })
+                    ->with([
+                        'billingAddresses',
+                        'pic.employee',
+                        'contactPerson.customerCategory',
+                        'contactPerson.pic.employee',
+                        'contactPerson.loyalCustomer',
+                        'loyalCustomer',
+                        'customerSector',
+                        'customerFirm'
+                    ])->where('name', 'LIKE', "%{$searchTerm}%")
+                    ->paginate($perPage, ['*'], 'page', $page);
+            }
         } else {
-            $customers = Customer::with(['billingAddresses', 'pic', 'contactPerson.customerCategory', 'loyalCustomer', 'customerSector', 'customerFirm'])
-                ->paginate($perPage, ['*'], 'page', $page);
+
+            if ($this->user->role_id == 1) {
+                $customers = Customer::with([
+                    'billingAddresses',
+                    'pic.employee',
+                    'contactPerson.customerCategory',
+                    'contactPerson.pic.employee',
+                    'contactPerson.loyalCustomer',
+                    'loyalCustomer',
+                    'customerSector',
+                    'customerFirm'
+                ])->paginate($perPage, ['*'], 'page', $page);
+            } else {
+                $customers = Customer::whereHas('pic', function ($query) {
+                    $query->where('pic_id', $this->user->id);
+                })
+                    ->with([
+                        'billingAddresses',
+                        'pic.employee',
+                        'contactPerson.customerCategory',
+                        'contactPerson.pic.employee',
+                        'contactPerson.loyalCustomer',
+                        'loyalCustomer',
+                        'customerSector',
+                        'customerFirm'
+                    ])->paginate($perPage, ['*'], 'page', $page);
+            }
         }
 
-
         $data = $customers->map(function ($customer) {
+            // Map the PIC information
             $pic = $customer->pic->map(function ($pic) {
                 return [
-                    'pic_id' => $pic->employee->user_id,
+                    'pic_id' => $pic->pic_id,
                     'is_pic_internal' => $pic->is_pic_internal,
                     'name' => $pic->employee->name,
+                ];
+            });
+
+            // Map contact person details including their PIC and related data
+            $contactPerson = $customer->contactPerson->map(function ($contactPerson) {
+                $pic = $contactPerson->pic->map(function ($pic) {
+                    return [
+                        'pic_id' => $pic->pic_id,
+                        'is_pic_head' => $pic->is_pic_head,
+                        'name' => $pic->employee->name,
+                    ];
+                });
+
+                return [
+                    'id' => $contactPerson->id,
+                    'name' => $contactPerson->name,
+                    'customer_id' => $contactPerson->customer_id,
+                    'customer_category_id' => $contactPerson->customer_category_id,
+                    'email' => $contactPerson->email,
+                    'nik' => $contactPerson->nik,
+                    'phone' => $contactPerson->phone,
+                    'address' => $contactPerson->address,
+                    'is_pic_company' => $contactPerson->is_pic_company,
+                    'loyal_customer_program_id' => $contactPerson->loyal_customer_program_id,
+                    'customer_category' => [
+                        'id' => $contactPerson->customerCategory->id,
+                        'name' => $contactPerson->customerCategory->name,
+                        'description' => $contactPerson->customerCategory->description,
+                    ],
+                    'cp_loyal_customer' => [
+                        'id' => $contactPerson->loyalCustomer->id,
+                        'name' => $contactPerson->loyalCustomer->name,
+                        'description' => $contactPerson->loyalCustomer->description,
+                    ],
+                    'pic' => $pic,
                 ];
             });
 
@@ -886,18 +1042,24 @@ class UsersController extends Controller
                 'email' => $customer->email,
                 'nik' => $customer->nik,
                 'phone' => $customer->phone,
+                'wa_phone' => $customer->wa_phone,
                 'type' => $customer->type,
                 'address' => $customer->address,
+                'city' => $customer->city,
+                'province' => $customer->province,
+                'country' => $customer->country,
+                'postal_code' => $customer->postal_code,
                 'website' => $customer->website,
                 'maps_url' => $customer->maps_url,
                 'status' => $customer->status,
                 'created_at' => $customer->created_at,
                 'updated_at' => $customer->updated_at,
+                'billing_addresses' => $customer->billingAddresses,
                 'pic' => $pic,
-                'contactPerson' => $customer->contactPerson,
-                'loyalCustomer' => $customer->loyalCustomer,
-                'customerSector' => $customer->customerSector,
-                'customerFirm' => $customer->customerFirm,
+                'contactPerson' => $contactPerson, // Use the mapped contact person data
+                'loyal_customer' => $customer->loyalCustomer,
+                'customer_sector' => $customer->customerSector,
+                'customer_firm' => $customer->customerFirm,
             ];
         });
 
@@ -958,6 +1120,52 @@ class UsersController extends Controller
         }
     }
 
+    public function editCustomerCategory(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:customer_category,id',
+            'name' => [
+                'required|string',
+                Rule::unique('customer_category', 'name')->ignore($request->id),
+            ],
+            'description' => 'string|nullable'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'message' => $validator->errors()->all()[0],
+                'data' => ''
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $data = CustomerCategory::find($request->id);
+
+        if (!$data) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Customer category not found.',
+                    'status_code' => Response::HTTP_NOT_FOUND
+                ]
+            ];
+            return response()->json($response, Response::HTTP_NOT_FOUND);
+        }
+
+        $data->name = $request->name;
+        $data->description = $request->description;
+        $data->save();
+
+        $response = [
+            'data' => '',
+            'meta' => [
+                'message' => 'Successfully update customer category.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
     public function addLoyalCustomerProgram(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -997,6 +1205,52 @@ class UsersController extends Controller
             ];
             return response()->json($response, Response::HTTP_FORBIDDEN);
         }
+    }
+
+    public function editLoyalCustomerProgram(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:loyal_customer_program,id',
+            'name' => [
+                'required|string',
+                Rule::unique('loyal_customer_programs', 'name')->ignore($request->id),
+            ],
+            'description' => 'string|nullable'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'message' => $validator->errors()->all()[0],
+                'data' => ''
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $data = LoyalCustomerProgram::find($request->id);
+
+        if (!$data) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Loyal customer program not found.',
+                    'status_code' => Response::HTTP_NOT_FOUND
+                ]
+            ];
+            return response()->json($response, Response::HTTP_NOT_FOUND);
+        }
+
+        $data->name = $request->name;
+        $data->description = $request->description;
+        $data->save();
+
+        $response = [
+            'data' => '',
+            'meta' => [
+                'message' => 'Successfully update loyal customer program.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
     }
 
     public function getLoyalCustomerProgram(Request $request)
@@ -1054,6 +1308,52 @@ class UsersController extends Controller
         }
     }
 
+    public function editCustomerSector(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:customer_sector,id',
+            'name' => [
+                'required|string',
+                Rule::unique('customer_sector', 'name')->ignore($request->id),
+            ],
+            'description' => 'string|nullable'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'message' => $validator->errors()->all()[0],
+                'data' => ''
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $data = CustomerSector::find($request->id);
+
+        if (!$data) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Customer sector not found.',
+                    'status_code' => Response::HTTP_NOT_FOUND
+                ]
+            ];
+            return response()->json($response, Response::HTTP_NOT_FOUND);
+        }
+
+        $data->name = $request->name;
+        $data->description = $request->description;
+        $data->save();
+
+        $response = [
+            'data' => '',
+            'meta' => [
+                'message' => 'Successfully update customer sector.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
     public function getCustomerSector()
     {
         $data = CustomerSector::orderBy('name', 'asc')->get();
@@ -1107,6 +1407,52 @@ class UsersController extends Controller
             ];
             return response()->json($response, Response::HTTP_FORBIDDEN);
         }
+    }
+
+    public function editCustomerFirm(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:customer_firm,id',
+            'name' => [
+                'required|string',
+                Rule::unique('customer_firm', 'name')->ignore($request->id),
+            ],
+            'description' => 'string|nullable'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'message' => $validator->errors()->all()[0],
+                'data' => ''
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $data = CustomerFirm::find($request->id);
+
+        if (!$data) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Customer firm not found.',
+                    'status_code' => Response::HTTP_NOT_FOUND
+                ]
+            ];
+            return response()->json($response, Response::HTTP_NOT_FOUND);
+        }
+
+        $data->name = $request->name;
+        $data->description = $request->description;
+        $data->save();
+
+        $response = [
+            'data' => '',
+            'meta' => [
+                'message' => 'Successfully update customer firm.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
     }
 
     public function getCustomerFirm()
@@ -1475,19 +1821,20 @@ class UsersController extends Controller
         $page = $request->query('page', 1);
 
         if ($this->user->role_id == 1) {
-            $suppliers = Supplier::with(['pic.employee', 'supplierSource', 'contactPerson.pic.employee'])
+            $suppliers = Supplier::with(['pic.employee', 'supplierSource', 'contactPerson.pic.employee', 'supplierProducts.product'])
                 ->orderBy('supplier_pid', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         } else {
             $suppliers = Supplier::whereHas('pic', function ($query) {
                 $query->where('pic_id', $this->user->id);
             })
-                ->with(['pic.employee', 'supplierSource', 'contactPerson.pic.employee'])
+                ->with(['pic.employee', 'supplierSource', 'contactPerson.pic.employee', 'supplierProducts.product'])
                 ->orderBy('supplier_pid', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         }
 
         $data = $suppliers->map(function ($supplier) {
+            // Map pic for the supplier
             $pic = $supplier->pic->map(function ($pic) {
                 return [
                     'pic_id' => $pic->employee->user_id,
@@ -1496,9 +1843,10 @@ class UsersController extends Controller
                 ];
             });
 
+            // Map contact person with cp_pic for each contact person
             $contactPerson = $supplier->contactPerson->map(function ($contactPerson) {
                 // Map cp_pic for each contactPerson
-                $pic = $contactPerson->pic->map(function ($pic) {
+                $cpPic = $contactPerson->pic->map(function ($pic) {
                     return [
                         'pic_id' => $pic->pic_id,
                         'name' => $pic->employee->name,
@@ -1511,8 +1859,7 @@ class UsersController extends Controller
                     'cp_name' => $contactPerson->name,
                     'cp_email' => $contactPerson->email,
                     'cp_phone' => $contactPerson->phone,
-                    'cp_pic' => $pic,
-                    'customer_category' => $contactPerson->customerCategory,
+                    'pic' => $cpPic,
                 ];
             });
 
@@ -1529,8 +1876,9 @@ class UsersController extends Controller
                 'created_at' => $supplier->created_at,
                 'updated_at' => $supplier->updated_at,
                 'pic' => $pic,
-                'contactPerson' => $supplier->contactPerson,
-                'supplierSource' => $supplier->supplierSource
+                'supplier_products' => $supplier->supplierProducts,
+                'supplier_source' => $supplier->supplierSource,
+                'contact_person' => $contactPerson
             ];
         });
 
@@ -2205,6 +2553,52 @@ class UsersController extends Controller
         }
     }
 
+    public function editSupplierProduct(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:supplier_product,id',
+            'name' => [
+                'required|string',
+                Rule::unique('supplier_product', 'name')->ignore($request->id),
+            ],
+            'description' => 'string|nullable'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'message' => $validator->errors()->all()[0],
+                'data' => ''
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $data = SupplierProduct::find($request->id);
+
+        if (!$data) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Supplier product not found.',
+                    'status_code' => Response::HTTP_NOT_FOUND
+                ]
+            ];
+            return response()->json($response, Response::HTTP_NOT_FOUND);
+        }
+
+        $data->name = $request->name;
+        $data->description = $request->description;
+        $data->save();
+
+        $response = [
+            'data' => '',
+            'meta' => [
+                'message' => 'Successfully update supplier product.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
     public function getSupplierProduct()
     {
         $data = SupplierProduct::orderBy('name', 'asc')->get();
@@ -2298,6 +2692,52 @@ class UsersController extends Controller
         }
     }
 
+    public function editSupplierSource(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:supplier_source,id',
+            'name' => [
+                'required|string',
+                Rule::unique('supplier_source', 'name')->ignore($request->id),
+            ],
+            'description' => 'string|nullable'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'message' => $validator->errors()->all()[0],
+                'data' => ''
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $data = SupplierSource::find($request->id);
+
+        if (!$data) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Supplier source not found.',
+                    'status_code' => Response::HTTP_NOT_FOUND
+                ]
+            ];
+            return response()->json($response, Response::HTTP_NOT_FOUND);
+        }
+
+        $data->name = $request->name;
+        $data->description = $request->description;
+        $data->save();
+
+        $response = [
+            'data' => '',
+            'meta' => [
+                'message' => 'Successfully update supplier source.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
     public function getSupplierSource()
     {
         $data = SupplierSource::orderBy('name', 'asc')->get();
@@ -2349,4 +2789,21 @@ class UsersController extends Controller
             return response()->json($response, Response::HTTP_OK);
         }
     }
+
+    // public function testUploadS3(Request $request)
+    // {
+    //     $filePath = 'test.txt';
+    //     $fileContent = 'Hello S3!';
+
+    //     // Storage::disk('s3')->put($filePath, $fileContent);
+
+    //     $response = [
+    //         'data' => '',
+    //         'meta' => [
+    //             'message' => 'Successfully upload.',
+    //             'status_code' => Response::HTTP_OK
+    //         ]
+    //     ];
+    //     return response()->json($response, Response::HTTP_OK);
+    // }
 }

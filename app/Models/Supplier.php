@@ -58,6 +58,11 @@ class Supplier extends Model
         return $this->hasMany(SupplierContactPerson::class, 'supplier_id', 'id');
     }
 
+    public function supplierProducts()
+    {
+        return $this->hasMany(SupplierProductMapping::class, 'supplier_id', 'id');
+    }
+
     public function supplierSource()
     {
         return $this->belongsTo(SupplierSource::class, 'supplier_source_id', 'id');

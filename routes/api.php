@@ -26,14 +26,18 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('update-customer', [UsersController::class, 'updateCustomer']);
     Route::delete('delete-customer', [UsersController::class, 'deleteCustomer']);
     Route::post('create/customer-category', [UsersController::class, 'addCustomerCategory']);
+    Route::post('edit/customer-category', [UsersController::class, 'editCustomerCategory']);
     Route::get('customer-category', [UsersController::class, 'getCustomerCategory']);
     Route::post('create/loyal-customer', [UsersController::class, 'addLoyalCustomerProgram']);
+    Route::post('edit/loyal-customer', [UsersController::class, 'editLoyalCustomerProgram']);
     Route::get('loyal-customer', [UsersController::class, 'getLoyalCustomerProgram']);
     Route::delete('delete/loyal-customer', [UsersController::class, 'deleteLoyalCustomer']);
     Route::post('create/customer-sector', [UsersController::class, 'addCustomerSector']);
+    Route::post('edit/customer-sector', [UsersController::class, 'editCustomerSector']);
     Route::get('customer-sector', [UsersController::class, 'getCustomerSector']);
     Route::delete('delete/customer-sector', [UsersController::class, 'deleteCustomerSector']);
     Route::post('create/customer-firm', [UsersController::class, 'addCustomerFirm']);
+    Route::post('edit/customer-firm', [UsersController::class, 'editCustomerFirm']);
     Route::get('customer-firm', [UsersController::class, 'getCustomerFirm']);
     Route::delete('delete/customer-firm', [UsersController::class, 'deleteCustomerFirm']);
     Route::get('pic', [UsersController::class, 'getPIC']);
@@ -48,9 +52,11 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('filter-supplier', [UsersController::class, 'filterSupplier']);
     Route::post('search-supplier', [UsersController::class, 'searchSupplier']);
     Route::post('create/supplier-product', [UsersController::class, 'addSupplierProduct']);
+    Route::post('edit/supplier-product', [UsersController::class, 'editSupplierProduct']);
     Route::get('supplier-product', [UsersController::class, 'getSupplierProduct']);
     Route::delete('delete/supplier-product', [UsersController::class, 'deleteSupplierProduct']);
     Route::post('create/supplier-source', [UsersController::class, 'addSupplierSource']);
+    Route::post('edit/supplier-source', [UsersController::class, 'editSupplierSource']);
     Route::get('supplier-source', [UsersController::class, 'getSupplierSource']);
     Route::delete('delete/supplier-source', [UsersController::class, 'deleteSupplierSource']);
 
@@ -58,6 +64,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('update-employee', [UsersController::class, 'updateEmployee']);
     Route::post('filter-employee', [UsersController::class, 'filterEmployee']);
     Route::post('search-employee', [UsersController::class, 'searchEmployee']);
+    // Route::get('uploads3', [UsersController::class, 'testUploadS3']);
 
     //Profile API
     Route::get('profile', [ProfileController::class, 'getProfile']);
