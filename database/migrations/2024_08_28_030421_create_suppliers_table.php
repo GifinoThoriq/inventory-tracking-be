@@ -20,6 +20,10 @@ return new class extends Migration
             $table->string('phone')->nullable();
             $table->enum('type', ['person', 'company']);
             $table->longText('address');
+            $table->string('city');
+            $table->string('province');
+            $table->string('country');
+            $table->string('postal_code');
             $table->string('website')->nullable();
             $table->string('maps_url')->nullable();
             $table->boolean('status');
