@@ -130,13 +130,7 @@ class UsersController extends Controller
                 'required_with:contactPerson',
                 'max:20',
                 'string',
-                'regex:/^\d+$/',
-                function ($attribute, $value, $fail) use ($request) {
-                    $niks = array_column($request->contactPerson, 'cp_nik');
-                    if (count(array_filter($niks)) !== count(array_unique(array_filter($niks)))) {
-                        $fail('The ' . $attribute . ' has a duplicate NIK within the contactPerson array.');
-                    }
-                }
+                'regex:/^\d+$/'
             ],
             'contactPerson.*.cp_category_id' => 'required_with:contactPerson|min:1|exists:customer_category,id',
             'contactPerson.*.cp_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
@@ -2033,33 +2027,7 @@ class UsersController extends Controller
                 'required_with:contactPerson',
                 'max:20',
                 'string',
-                'regex:/^\d+$/',
-                function ($attribute, $value, $fail) use ($request) {
-                    $contactPersonIds = array_column($request->contactPerson, 'cp_id');
-
-                    if (!empty($contactPersonIds)) {
-                        $existingNIKs = SupplierContactPerson::where('nik', $value)
-                            ->whereNotIn('id', $contactPersonIds) // Exclude current contact person
-                            ->exists();
-
-                        if ($existingNIKs) {
-                            $fail('The NIK is already in use.');
-                        }
-                    } else {
-                        $uniqueForCustomer = SupplierContactPerson::where('nik', $value)
-                            ->where('supplier_id', $request->input('id'))
-                            ->exists();
-
-                        if ($uniqueForCustomer) {
-                            $fail('The NIK is already in use.');
-                        }
-                    }
-
-                    $niks = array_column($request->contactPerson, 'cp_nik');
-                    if (count(array_filter($niks)) !== count(array_unique(array_filter($niks)))) {
-                        $fail('The ' . $attribute . ' has a duplicate NIK within the contactPerson array.');
-                    }
-                }
+                'regex:/^\d+$/'
             ],
             'contactPerson.*.cp_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
             'contactPerson.*.cp_wa_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
