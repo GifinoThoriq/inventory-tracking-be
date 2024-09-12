@@ -16,7 +16,7 @@ class Supplier extends Model
         'name',
         'supplier_pid',
         'email',
-        'nik',
+        'nib',
         'phone',
         'address',
         'website',

@@ -16,7 +16,7 @@ class Customer extends Model
         'name',
         'customer_pid',
         'email',
-        'nik',
+        'nib',
         'phone',
         'wa_phone',
         'address',

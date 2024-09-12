@@ -16,7 +16,7 @@ return new class extends Migration
             $table->string('supplier_pid')->unique();
             $table->string('name');
             $table->string('email')->unique();
-            $table->string('nik')->nullable();
+            $table->string('nib')->nullable();
             $table->string('phone')->nullable();
             $table->enum('type', ['person', 'company']);
             $table->longText('address');

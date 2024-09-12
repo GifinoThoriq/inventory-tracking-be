@@ -83,7 +83,7 @@ class UsersController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'required|string',
             'email' => 'required|unique:customers,email',
-            'nik' => 'required|max:20|string|regex:/^\d+$/',
+            'nib' => 'required|max:20|string|regex:/^\d+$/',
             'phone' => 'required|string|regex:/^\d+$/',
             'wa_phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',
@@ -170,7 +170,7 @@ class UsersController extends Controller
         $createCustomer = Customer::create([
             'name' => $request->name,
             'email' => $request->email,
-            'nik' => $request->nik,
+            'nib' => $request->nib,
             'phone' => $request->phone,
             'wa_phone' => $request->wa_phone,
             'type' => $request->type,
@@ -196,7 +196,7 @@ class UsersController extends Controller
                     'name' => $request->name,
                     'customer_id' => $createCustomer->id,
                     'email' => $request->email,
-                    'nik' => $request->nik,
+                    'nik' => $request->nib,
                     'customer_category_id' => $custCategory->id,
                     'phone' => $request->phone,
                     'wa_phone' => $request->wa_phone,
@@ -365,7 +365,7 @@ class UsersController extends Controller
                 'customer_pid' => $customer->customer_pid,
                 'name' => $customer->name,
                 'email' => $customer->email,
-                'nik' => $customer->nik,
+                'nib' => $customer->nib,
                 'phone' => $customer->phone,
                 'wa_phone' => $customer->wa_phone,
                 'type' => $customer->type,
@@ -410,7 +410,7 @@ class UsersController extends Controller
             'id' => 'required|string',
             'name' => 'required|string',
             'email' => 'required|email',
-            'nik' => 'required|max:20|string|regex:/^\d+$/',
+            'nib' => 'required|max:20|string|regex:/^\d+$/',
             'phone' => 'required|string|regex:/^\d+$/',
             'wa_phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',
@@ -551,7 +551,7 @@ class UsersController extends Controller
 
         $customer->name = $request->name;
         $customer->email = $request->email;
-        $customer->nik = $request->nik;
+        $customer->nib = $request->nib;
         $customer->phone = $request->phone;
         $customer->wa_phone = $request->wa_phone;
         $customer->address = $request->address;
@@ -863,7 +863,7 @@ class UsersController extends Controller
                 'customer_pid' => $customer->customer_pid,
                 'name' => $customer->name,
                 'email' => $customer->email,
-                'nik' => $customer->nik,
+                'nib' => $customer->nib,
                 'phone' => $customer->phone,
                 'wa_phone' => $customer->wa_phone,
                 'type' => $customer->type,
@@ -1033,7 +1033,7 @@ class UsersController extends Controller
                 'customer_pid' => $customer->customer_pid,
                 'name' => $customer->name,
                 'email' => $customer->email,
-                'nik' => $customer->nik,
+                'nib' => $customer->nib,
                 'phone' => $customer->phone,
                 'wa_phone' => $customer->wa_phone,
                 'type' => $customer->type,
@@ -1641,7 +1641,7 @@ class UsersController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'required|string',
             'email' => 'required|unique:suppliers,email',
-            'nik' => 'required|max:20|string|regex:/^\d+$/',
+            'nib' => 'required|max:20|string|regex:/^\d+$/',
             'phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',
             'website' => 'nullable|string',
@@ -1721,7 +1721,7 @@ class UsersController extends Controller
         $createSupplier = Supplier::create([
             'name' => $request->name,
             'email' => $request->email,
-            'nik' => $request->nik,
+            'nib' => $request->nib,
             'phone' => $request->phone,
             'type' => $request->type,
             'address' => $request->address,
@@ -1745,7 +1745,7 @@ class UsersController extends Controller
                     'name' => $request->name,
                     'supplier_id' => $createSupplier->id,
                     'email' => $request->email,
-                    'nik' => $request->nik,
+                    'nik' => $request->nib,
                     'phone' => $request->phone,
                     'wa_phone' => $request->wa_phone,
                     'address' => $request->address,
@@ -1870,7 +1870,7 @@ class UsersController extends Controller
                 'supplier_pid' => $supplier->supplier_pid,
                 'name' => $supplier->name,
                 'email' => $supplier->email,
-                'nik' => $supplier->nik,
+                'nib' => $supplier->nib,
                 'phone' => $supplier->phone,
                 'type' => $supplier->type,
                 'address' => $supplier->address,
@@ -1906,7 +1906,7 @@ class UsersController extends Controller
             'id' => 'required|string',
             'name' => 'required|string',
             'email' => 'required|email',
-            'nik' => 'required|max:20|string|regex:/^\d+$/',
+            'nib' => 'required|max:20|string|regex:/^\d+$/',
             'phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',
             'website' => 'nullable|string',
@@ -2081,7 +2081,7 @@ class UsersController extends Controller
 
         $supplier->name = $request->name;
         $supplier->email = $request->email;
-        $supplier->nik = $request->nik;
+        $supplier->nib = $request->nib;
         $supplier->phone = $request->phone;
         $supplier->address = $request->address;
         $supplier->website = $request->website;
@@ -2267,7 +2267,7 @@ class UsersController extends Controller
                 'supplier_pid' => $supplier->supplier_pid,
                 'name' => $supplier->name,
                 'email' => $supplier->email,
-                'nik' => $supplier->nik,
+                'nib' => $supplier->nib,
                 'phone' => $supplier->phone,
                 'type' => $supplier->type,
                 'address' => $supplier->address,
@@ -2335,7 +2335,7 @@ class UsersController extends Controller
                 'supplier_pid' => $supplier->supplier_pid,
                 'name' => $supplier->name,
                 'email' => $supplier->email,
-                'nik' => $supplier->nik,
+                'nib' => $supplier->nib,
                 'phone' => $supplier->phone,
                 'type' => $supplier->type,
                 'address' => $supplier->address,

@@ -16,7 +16,7 @@ return new class extends Migration
             $table->string('customer_pid')->unique();
             $table->string('name');
             $table->string('email')->unique();
-            $table->string('nik')->nullable();
+            $table->string('nib')->nullable();
             $table->string('phone')->nullable();
             $table->string('wa_phone')->nullable();
             $table->string('website')->nullable();

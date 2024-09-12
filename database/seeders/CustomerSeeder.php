@@ -21,7 +21,7 @@ class CustomerSeeder extends Seeder
         $customer = [
             'name' => "PT Pondok Indah Mall",
             'email' => "pim@gmail.com",
-            'nik' => "391030105931193",
+            'nib' => "391030105931193",
             'phone' => "081330729301",
             'wa_phone' => "081330729311",
             'type' => "company",
