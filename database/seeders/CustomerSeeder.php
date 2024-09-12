@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\Customer;
 use App\Models\CustomerCategory;
 use App\Models\CustomerContactPerson;
+use App\Models\CustomerContactPersonPIC;
 use App\Models\CustomerPIC;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
@@ -18,35 +19,65 @@ class CustomerSeeder extends Seeder
     public function run(): void
     {
         $customer = [
-            'name' => "Daffa Monkey",
-            'email' => "daffamonkey@gmail.com",
-            'nik' => "3919391029103",
+            'name' => "PT Pondok Indah Mall",
+            'email' => "pim@gmail.com",
+            'nik' => "391030105931193",
             'phone' => "081330729301",
-            'type' => "person",
-            'address' => "Villa bintaro regency",
+            'wa_phone' => "081330729311",
+            'type' => "company",
+            'address' => "Jalan Taman Pondok Indah",
+            'city' => "Jakarta",
+            'province' => "DKI Jakarta",
+            'country' => "Indonesia",
+            'postal_code' => "15419",
             'website' => "www.daffamonkey.com",
             'maps_url' => "https://maps.app.goo.gl/1XY3w6bveL6xmdsj7",
-            'status' => 1
+            'status' => 1,
+            'customer_firm_id' => 1,
+            'loyal_customer_program_id' => 1,
+            'customer_sector_id' => 1
         ];
 
         $customer = Customer::create($customer);
 
         if ($customer) {
-            $custCategory = CustomerCategory::where('name', 'Owner')->first();
-
-            $createContactPerson = CustomerContactPerson::create([
-                'name' => $customer['name'],
+            $users = User::take(2)->get();
+            $contactPerson = [
+                'name' => "John Doe",
+                'email' => "john.doe@gmail.com",
+                'nik' => "11202929201",
+                'customer_category_id' => 1,
                 'customer_id' => $customer->id,
-                'email' => $customer['email'],
-                'nik' => $customer['nik'],
-                'customer_category_id' => $custCategory->id,
-                'phone' => $customer['phone'],
-                'address' => $customer['address'],
-                'is_pic_company' => 1
-            ]);
+                'phone' => "081939029302",
+                'wa_phone' => "082139029302",
+                'address' => "Jalan Kutilang 5",
+                'loyal_customer_program_id' => 1,
+                'is_pic_company' => 1,
+            ];
+
+            $createContactPerson = CustomerContactPerson::create($contactPerson);
+
+            $contactPersonId = $createContactPerson->id;
+
+            $customerPIC = [
+                [
+                    'pic_id' => $users[0]->id,
+                    'contact_person_id' => $contactPersonId,
+                    'is_pic_head' => 1
+                ],
+                [
+                    'pic_id' => $users[1]->id,
+                    'contact_person_id' => $contactPersonId,
+                    'is_pic_head' => 0
+                ]
+            ];
+
+            foreach ($customerPIC as $pic) {
+                CustomerContactPersonPIC::create($pic);
+            }
 
             if ($createContactPerson) {
-                $users = User::take(2)->get();
+
                 $pics = [
                     [
                         'pic_id' => $users[0]->id,

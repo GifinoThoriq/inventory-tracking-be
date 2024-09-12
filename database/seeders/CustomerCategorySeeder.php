@@ -24,6 +24,50 @@ class CustomerCategorySeeder extends Seeder
             ],
         ];
 
-        $createCustCategory = DB::table('customer_category')->insert($category);
+        $loyaltyProgram = [
+            [
+                'name' => 'Potential Customer',
+                'description' => 'Potential customer for us.',
+            ]
+        ];
+
+        $customerFirm = [
+            [
+                'name' => 'Private Company',
+                'description' => 'Private company customer.',
+            ]
+        ];
+
+        $customerSector = [
+            [
+                'name' => 'Architect Company',
+                'description' => 'Architect company customer.',
+            ]
+        ];
+
+        $supplierProducts = [
+            [
+                'name' => 'Bracket Pipe',
+                'description' => 'Bracket Pipe for Rainwater.',
+            ],
+            [
+                'name' => 'Pipe 1M',
+                'description' => 'Pipe for Rainwater.',
+            ],
+        ];
+
+        $supplierSource = [
+            [
+                'name' => 'Glodok',
+                'description' => 'Nyolong di bangunan.',
+            ]
+        ];
+
+        $createCategory = DB::table('customer_category')->insert($category);
+        $createLoyalty = DB::table('loyal_customer_program')->insert($loyaltyProgram);
+        $createFirm = DB::table('customer_firm')->insert($customerFirm);
+        $createSector = DB::table('customer_sector')->insert($customerSector);
+        $createSupProducts = DB::table('supplier_product')->insert($supplierProducts);
+        $createSupSource = DB::table('supplier_source')->insert($supplierSource);
     }
 }
