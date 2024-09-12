@@ -51,6 +51,10 @@ class CustomerSeeder extends Seeder
                 'phone' => "081939029302",
                 'wa_phone' => "082139029302",
                 'address' => "Jalan Kutilang 5",
+                'city' => "Jakarta",
+                'province' => "DKI Jakarta",
+                'country' => "Indonesia",
+                'postal_code' => "15419",
                 'loyal_customer_program_id' => 1,
                 'is_pic_company' => 1,
             ];

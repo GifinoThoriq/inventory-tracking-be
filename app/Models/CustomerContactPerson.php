@@ -21,6 +21,10 @@ class CustomerContactPerson extends Model
         'phone',
         'wa_phone',
         'address',
+        'city',
+        'province',
+        'country',
+        'postal_code',
         'is_pic_company',
         'loyal_customer_program_id'
     ];

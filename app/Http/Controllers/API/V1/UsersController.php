@@ -142,6 +142,10 @@ class UsersController extends Controller
             'contactPerson.*.cp_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
             'contactPerson.*.cp_wa_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
             'contactPerson.*.cp_address' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_city' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_province' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_country' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_postal_code' => 'required_with:contactPerson|string',
             'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
             'contactPerson.*.cp_loyal_customer_program_id' => 'required_with:contactPerson',
             'contactPerson.*.cp_pic' => 'nullable|array',
@@ -201,6 +205,10 @@ class UsersController extends Controller
                     'phone' => $request->phone,
                     'wa_phone' => $request->wa_phone,
                     'address' => $request->address,
+                    'city' => $request->city,
+                    'province' => $request->province,
+                    'country' => $request->country,
+                    'postal_code' => $request->postal_code,
                     'is_pic_company' => 1,
                     'loyal_customer_program_id' => $request->loyal_customer_program_id
                 ]);
@@ -223,6 +231,10 @@ class UsersController extends Controller
                         'phone' => $cp['cp_phone'],
                         'wa_phone' => $cp['cp_wa_phone'],
                         'address' => $cp['cp_address'],
+                        'city' => $cp['cp_city'],
+                        'province' => $cp['cp_province'],
+                        'country' => $cp['cp_country'],
+                        'postal_code' => $cp['cp_postal_code'],
                         'is_pic_company' => $cp['is_pic_company'],
                         'loyal_customer_program_id' => $cp['cp_loyal_customer_program_id']
                     ]);
@@ -344,6 +356,10 @@ class UsersController extends Controller
                     'phone' => $contactPerson->phone,
                     'wa_phone' => $contactPerson->wa_phone,
                     'address' => $contactPerson->address,
+                    'city' => $contactPerson->city,
+                    'province' => $contactPerson->province,
+                    'country' => $contactPerson->country,
+                    'postal_code' => $contactPerson->postal_code,
                     'is_pic_company' => $contactPerson->is_pic_company,
                     'loyal_customer_program_id' => $contactPerson->loyal_customer_program_id,
                     'customer_category' => [
@@ -497,6 +513,10 @@ class UsersController extends Controller
             'contactPerson.*.cp_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
             'contactPerson.*.cp_wa_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
             'contactPerson.*.cp_address' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_city' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_province' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_country' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_postal_code' => 'required_with:contactPerson|string',
             'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
             'contactPerson.*.cp_loyal_customer_program_id' => 'required_with:contactPerson',
             'contactPerson.*.cp_pic' => 'required|array',
@@ -577,6 +597,10 @@ class UsersController extends Controller
                     $contactPerson->phone = $cp['cp_phone'];
                     $contactPerson->wa_phone = $cp['cp_wa_phone'];
                     $contactPerson->address = $cp['cp_address'];
+                    $contactPerson->city = $cp['cp_city'];
+                    $contactPerson->province = $cp['cp_province'];
+                    $contactPerson->country = $cp['cp_country'];
+                    $contactPerson->postal_code = $cp['cp_postal_code'];
                     $contactPerson->is_pic_company = $cp['is_pic_company'];
                     $contactPerson->loyal_customer_program_id = $cp['cp_loyal_customer_program_id'];
                     $contactPerson->save();
@@ -591,6 +615,10 @@ class UsersController extends Controller
                     'phone' => $cp['cp_phone'],
                     'wa_phone' => $cp['cp_wa_phone'],
                     'address' => $cp['cp_address'],
+                    'city' => $cp['cp_city'],
+                    'province' => $cp['cp_province'],
+                    'country' => $cp['cp_country'],
+                    'postal_code' => $cp['cp_postal_code'],
                     'is_pic_company' => $cp['is_pic_company'],
                     'loyal_customer_program_id' => $cp['cp_loyal_customer_program_id']
                 ]);
@@ -842,6 +870,10 @@ class UsersController extends Controller
                     'phone' => $contactPerson->phone,
                     'wa_phone' => $contactPerson->wa_phone,
                     'address' => $contactPerson->address,
+                    'city' => $contactPerson->city,
+                    'province' => $contactPerson->province,
+                    'country' => $contactPerson->country,
+                    'postal_code' => $contactPerson->postal_code,
                     'is_pic_company' => $contactPerson->is_pic_company,
                     'loyal_customer_program_id' => $contactPerson->loyal_customer_program_id,
                     'customer_category' => [
@@ -1012,6 +1044,10 @@ class UsersController extends Controller
                     'phone' => $contactPerson->phone,
                     'wa_phone' => $contactPerson->wa_phone,
                     'address' => $contactPerson->address,
+                    'city' => $contactPerson->city,
+                    'province' => $contactPerson->province,
+                    'country' => $contactPerson->country,
+                    'postal_code' => $contactPerson->postal_code,
                     'is_pic_company' => $contactPerson->is_pic_company,
                     'loyal_customer_program_id' => $contactPerson->loyal_customer_program_id,
                     'customer_category' => [
