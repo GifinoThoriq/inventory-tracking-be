@@ -83,7 +83,7 @@ class UsersController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'required|string',
             'email' => 'required|unique:customers,email',
-            'nik' => 'required|max:20|string|regex:/^\d+$/|unique:customers,nik',
+            'nik' => 'required|max:20|string|regex:/^\d+$/',
             'phone' => 'required|string|regex:/^\d+$/',
             'wa_phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',
@@ -140,6 +140,7 @@ class UsersController extends Controller
             ],
             'contactPerson.*.cp_category_id' => 'required_with:contactPerson|min:1|exists:customer_category,id',
             'contactPerson.*.cp_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
+            'contactPerson.*.cp_wa_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
             'contactPerson.*.cp_address' => 'required_with:contactPerson|string',
             'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
             'contactPerson.*.cp_loyal_customer_program_id' => 'required_with:contactPerson',
@@ -198,6 +199,7 @@ class UsersController extends Controller
                     'nik' => $request->nik,
                     'customer_category_id' => $custCategory->id,
                     'phone' => $request->phone,
+                    'wa_phone' => $request->wa_phone,
                     'address' => $request->address,
                     'is_pic_company' => 1,
                     'loyal_customer_program_id' => $request->loyal_customer_program_id
@@ -219,6 +221,7 @@ class UsersController extends Controller
                         'nik' => $cp['cp_nik'],
                         'customer_category_id' => $cp['cp_category_id'],
                         'phone' => $cp['cp_phone'],
+                        'wa_phone' => $cp['cp_wa_phone'],
                         'address' => $cp['cp_address'],
                         'is_pic_company' => $cp['is_pic_company'],
                         'loyal_customer_program_id' => $cp['cp_loyal_customer_program_id']
@@ -339,6 +342,7 @@ class UsersController extends Controller
                     'email' => $contactPerson->email,
                     'nik' => $contactPerson->nik,
                     'phone' => $contactPerson->phone,
+                    'wa_phone' => $contactPerson->wa_phone,
                     'address' => $contactPerson->address,
                     'is_pic_company' => $contactPerson->is_pic_company,
                     'loyal_customer_program_id' => $contactPerson->loyal_customer_program_id,
@@ -487,36 +491,11 @@ class UsersController extends Controller
                 'required_with:contactPerson',
                 'max:20',
                 'string',
-                'regex:/^\d+$/',
-                function ($attribute, $value, $fail) use ($request) {
-                    $contactPersonIds = array_column($request->contactPerson, 'cp_id');
-
-                    if (!empty($contactPersonIds)) {
-                        $existingNIKs = CustomerContactPerson::where('nik', $value)
-                            ->whereNotIn('id', $contactPersonIds) // Exclude current contact person
-                            ->exists();
-
-                        if ($existingNIKs) {
-                            $fail('The NIK is already in use.');
-                        }
-                    } else {
-                        $uniqueForCustomer = CustomerContactPerson::where('nik', $value)
-                            ->where('customer_id', $request->input('id'))
-                            ->exists();
-
-                        if ($uniqueForCustomer) {
-                            $fail('The NIK is already in use.');
-                        }
-                    }
-
-                    $niks = array_column($request->contactPerson, 'cp_nik');
-                    if (count(array_filter($niks)) !== count(array_unique(array_filter($niks)))) {
-                        $fail('The ' . $attribute . ' has a duplicate NIK within the contactPerson array.');
-                    }
-                }
+                'regex:/^\d+$/'
             ],
             'contactPerson.*.cp_category_id' => 'required_with:contactPerson|min:1|exists:customer_category,id',
             'contactPerson.*.cp_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
+            'contactPerson.*.cp_wa_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
             'contactPerson.*.cp_address' => 'required_with:contactPerson|string',
             'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
             'contactPerson.*.cp_loyal_customer_program_id' => 'required_with:contactPerson',
@@ -596,6 +575,7 @@ class UsersController extends Controller
                     $contactPerson->nik = $cp['cp_nik'];
                     $contactPerson->customer_category_id = $cp['cp_category_id'];
                     $contactPerson->phone = $cp['cp_phone'];
+                    $contactPerson->wa_phone = $cp['cp_wa_phone'];
                     $contactPerson->address = $cp['cp_address'];
                     $contactPerson->is_pic_company = $cp['is_pic_company'];
                     $contactPerson->loyal_customer_program_id = $cp['cp_loyal_customer_program_id'];
@@ -609,6 +589,7 @@ class UsersController extends Controller
                     'nik' => $cp['cp_nik'],
                     'customer_category_id' => $cp['cp_category_id'],
                     'phone' => $cp['cp_phone'],
+                    'wa_phone' => $cp['cp_wa_phone'],
                     'address' => $cp['cp_address'],
                     'is_pic_company' => $cp['is_pic_company'],
                     'loyal_customer_program_id' => $cp['cp_loyal_customer_program_id']
@@ -1658,7 +1639,7 @@ class UsersController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'required|string',
             'email' => 'required|unique:suppliers,email',
-            'nik' => 'required|max:20|string|regex:/^\d+$/|unique:suppliers,nik',
+            'nik' => 'required|max:20|string|regex:/^\d+$/',
             'phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',
             'website' => 'nullable|string',
@@ -1707,15 +1688,9 @@ class UsersController extends Controller
                 'max:20',
                 'string',
                 'regex:/^\d+$/',
-                'unique:supplier_contact_person,nik',
-                function ($attribute, $value, $fail) use ($request) {
-                    $niks = array_column($request->contactPerson, 'cp_nik');
-                    if (count(array_filter($niks)) !== count(array_unique(array_filter($niks)))) {
-                        $fail('The ' . $attribute . ' has a duplicate NIK within the contactPerson array.');
-                    }
-                }
             ],
             'contactPerson.*.cp_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
+            'contactPerson.*.cp_wa_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
             'contactPerson.*.cp_address' => 'required_with:contactPerson|string',
             'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
             'contactPerson.*.cp_pic' => 'nullable|array',
@@ -1770,6 +1745,7 @@ class UsersController extends Controller
                     'email' => $request->email,
                     'nik' => $request->nik,
                     'phone' => $request->phone,
+                    'wa_phone' => $request->wa_phone,
                     'address' => $request->address,
                     'is_pic_company' => 1
                 ]);
@@ -1789,6 +1765,7 @@ class UsersController extends Controller
                         'email' => $cp['cp_email'],
                         'nik' => $cp['cp_nik'],
                         'phone' => $cp['cp_phone'],
+                        'wa_phone' => $cp['cp_wa_phone'],
                         'address' => $cp['cp_address'],
                         'is_pic_company' => $cp['is_pic_company']
                     ]);
@@ -1877,8 +1854,12 @@ class UsersController extends Controller
                     'cp_id' => $contactPerson->id,
                     'cp_name' => $contactPerson->name,
                     'cp_email' => $contactPerson->email,
+                    'cp_nik' => $contactPerson->nik,
                     'cp_phone' => $contactPerson->phone,
+                    'cp_wa_phone' => $contactPerson->wa_phone,
+                    'cp_address' => $contactPerson->address,
                     'pic' => $cpPic,
+                    'is_pic_company' => $contactPerson->is_pic_company
                 ];
             });
 
@@ -1929,6 +1910,7 @@ class UsersController extends Controller
             'website' => 'nullable|string',
             'maps_url' => 'nullable|string',
             'status' => 'required|boolean',
+            'supplier_source_id' => 'required',
             'pic' => 'required|array',
             'pic.*.pic_id' => [
                 'required_with:pic',
@@ -1953,6 +1935,28 @@ class UsersController extends Controller
                 }
             ],
             'pic_new.*.is_pic_internal' => 'required_with:pic_new|boolean',
+            'supplier_products' => 'required|array',
+            'supplier_products.*' => [
+                'required_with:supplier_products',
+                'exists:supplier_product,id',  // Check if the product exists in the `supplier_product` table
+                function ($attribute, $value, $fail) use ($request) {
+                    $supplier_products = $request->supplier_products;
+                    if (count($supplier_products) !== count(array_unique($supplier_products))) {
+                        $fail('The ' . $attribute . ' has a duplicate supplier product.');
+                    }
+                }
+            ],
+            'supplier_products_new' => 'required|array',
+            'supplier_products_new.*' => [
+                'required_with:supplier_products',
+                'exists:supplier_product,id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $supplier_products_new = $request->supplier_products_new;
+                    if (count($supplier_products_new) !== count(array_unique($supplier_products_new))) {
+                        $fail('The ' . $attribute . ' has a duplicate supplier product.');
+                    }
+                }
+            ],
             'contactPerson' => 'required|array',
             'contactPerson.*.cp_id' => 'nullable|exists:supplier_contact_person,id',
             'contactPerson.*.cp_name' => 'required_with:contactPerson|string',
@@ -2020,8 +2024,35 @@ class UsersController extends Controller
                 }
             ],
             'contactPerson.*.cp_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
+            'contactPerson.*.cp_wa_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
             'contactPerson.*.cp_address' => 'required_with:contactPerson|string',
             'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
+            'contactPerson.*.cp_pic' => 'required|array',
+            'contactPerson.*.cp_pic.*.pic_id' => [
+                'required_with:contactPerson.*.cp_pic',
+                'string',
+                'exists:employee,user_id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $pics = array_column($request->contactPerson, 'cp_pic.pic_id'); // Adjusted to access nested cp_pic array
+                    if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
+                        $fail('The ' . $attribute . ' has a duplicate pic within the cp_pic array.');
+                    }
+                }
+            ],
+            'contactPerson.*.cp_pic.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic|boolean',
+            'contactPerson.*.cp_pic_new' => 'required|array',
+            'contactPerson.*.cp_pic_new.*.pic_id' => [
+                'required_with:contactPerson.*.cp_pic_new',
+                'string',
+                'exists:employee,user_id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $pics = array_column($request->contactPerson, 'cp_pic_new.pic_id'); // Adjusted to access nested cp_pic array
+                    if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
+                        $fail('The ' . $attribute . ' has a duplicate pic within the cp_pic_new array.');
+                    }
+                }
+            ],
+            'contactPerson.*.cp_pic_new.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic_new|boolean',
         ]);
 
         if ($validator->fails()) {
@@ -2054,7 +2085,33 @@ class UsersController extends Controller
         $supplier->website = $request->website;
         $supplier->maps_url = $request->maps_url;
         $supplier->status = $request->status;
+        $supplier->supplier_source_id = $request->supplier_source_id;
         $supplier->save();
+
+        // Get existing supplier products for the supplier
+        $existingProducts = SupplierProductMapping::where('supplier_id', $request->id)
+            ->get()
+            ->keyBy('product_id');
+
+        // Process new and existing supplier products
+        foreach ($request->supplier_products_new as $productId) {
+            if ($existingProducts->has($productId)) {
+                // Optionally, update logic here if you have fields to update.
+            } else {
+                // Create new product
+                SupplierProductMapping::create([
+                    'product_id' => $productId,
+                    'supplier_id' => $request->id,
+                ]);
+            }
+        }
+
+        $productsToDelete = array_diff($request->supplier_products, $request->supplier_products_new);
+
+        // Delete obsolete supplier products
+        SupplierProductMapping::where('supplier_id', $request->id)
+            ->whereIn('product_id', $productsToDelete)
+            ->delete();
 
         foreach ($request->contactPerson as $cp) {
             if (isset($cp['cp_id'])) {
@@ -2065,6 +2122,7 @@ class UsersController extends Controller
                     $contactPerson->email = $cp['cp_email'];
                     $contactPerson->nik = $cp['cp_nik'];
                     $contactPerson->phone = $cp['cp_phone'];
+                    $contactPerson->wa_phone = $cp['cp_wa_phone'];
                     $contactPerson->address = $cp['cp_address'];
                     $contactPerson->is_pic_company = $cp['is_pic_company'];
                     $contactPerson->save();
@@ -2076,10 +2134,40 @@ class UsersController extends Controller
                     'email' => $cp['cp_email'],
                     'nik' => $cp['cp_nik'],
                     'phone' => $cp['cp_phone'],
+                    'wa_phone' => $cp['cp_wa_phone'],
                     'address' => $cp['cp_address'],
                     'is_pic_company' => $cp['is_pic_company']
                 ]);
             }
+
+            // Process PICs for the contact person
+            $existingContactPersonPics = SupplierContactPersonPIC::where('contact_person_id', $contactPerson->id)
+                ->get()->keyBy('pic_id');
+
+            foreach ($cp['cp_pic_new'] as $cpPicNew) {
+                if ($existingContactPersonPics->has($cpPicNew['pic_id'])) {
+                    // Update existing contactPerson PIC
+                    $existingCpPic = $existingContactPersonPics->get($cpPicNew['pic_id']);
+                    $existingCpPic->update([
+                        'is_pic_head' => $cpPicNew['is_pic_head']
+                    ]);
+                } else {
+                    // Create new contactPerson PIC
+                    SupplierContactPersonPIC::create([
+                        'contact_person_id' => $contactPerson->id,
+                        'pic_id' => $cpPicNew['pic_id'],
+                        'is_pic_head' => $cpPicNew['is_pic_head']
+                    ]);
+                }
+            }
+
+            $cpPicNewIds = array_column($cp['cp_pic_new'], 'pic_id');
+            $cpPicsToDelete = $existingContactPersonPics->filter(function ($cpPic) use ($cpPicNewIds) {
+                return !in_array($cpPic->pic_id, $cpPicNewIds);
+            })->pluck('id');
+
+            // Delete obsolete PICs for the contactPerson
+            SupplierContactPersonPIC::whereIn('id', $cpPicsToDelete)->delete();
         }
 
         // Get existing PICs for the supplier
@@ -2649,7 +2737,7 @@ class UsersController extends Controller
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
-        $check = Supplier::where('supplier_product_id', $request->id)->first();
+        $check = SupplierProductMapping::where('product_id', $request->id)->first();
 
         if ($check) {
             $response = [

@@ -17,7 +17,7 @@ return new class extends Migration
             $table->string('employee_pid')->unique();
             $table->string('name');
             $table->string('email')->unique();
-            $table->string('nik')->unique()->nullable();
+            $table->string('nik')->nullable();
             $table->string('phone')->nullable();
             $table->longText('address');
             $table->boolean('status');

@@ -19,6 +19,7 @@ class CustomerContactPerson extends Model
         'email',
         'nik',
         'phone',
+        'wa_phone',
         'address',
         'is_pic_company',
         'loyal_customer_program_id'

@@ -18,6 +18,7 @@ return new class extends Migration
             $table->string('email');
             $table->string('nik');
             $table->string('phone')->nullable();
+            $table->string('wa_phone')->nullable();
             $table->longText('address');
             $table->boolean('is_pic_company')->default(0);
             $table->timestamps();
