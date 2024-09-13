@@ -772,6 +772,11 @@ class UsersController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'type' => 'nullable',
+            'loyal_customer' => 'nullable',
+            'customer_sector' => 'nullable',
+            'customer_firm' => 'nullable',
+            'province' => 'nullable',
+            'city' => 'nullable',
             'status' => 'nullable',
             'sort_by' => 'nullable|string'
         ]);
@@ -790,6 +795,11 @@ class UsersController extends Controller
         $type = $request->input('type');
         $status = $request->input('status');
         $sortBy = $request->input('sort_by');
+        $loyal_customer = $request->input('loyal_customer');
+        $customer_sector = $request->input('customer_sector');
+        $customer_firm = $request->input('customer_firm');
+        $province = $request->input('province');
+        $city = $request->input('city');
 
         if ($this->user->role_id == 1) {
             $query = Customer::with([
@@ -824,6 +834,26 @@ class UsersController extends Controller
 
         if ($type != null) {
             $query->where('type', $type);
+        }
+
+        if ($loyal_customer != null) {
+            $query->where('loyal_customer_program_id', $loyal_customer);
+        }
+
+        if ($customer_sector != null) {
+            $query->where('customer_sector_id', $customer_sector);
+        }
+
+        if ($customer_firm != null) {
+            $query->where('customer_firm_id', $customer_firm);
+        }
+
+        if ($province != null) {
+            $query->where('province', $province);
+        }
+
+        if ($city != null) {
+            $query->where('city', $city);
         }
 
         if ($sortBy != null) {
@@ -1673,7 +1703,12 @@ class UsersController extends Controller
             'email' => 'required|unique:suppliers,email',
             'nib' => 'required|max:20|string|regex:/^\d+$/',
             'phone' => 'required|string|regex:/^\d+$/',
+            'wa_phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',
+            'city' => 'required|string',
+            'province' => 'required|string',
+            'country' => 'required|string',
+            'postal_code' => 'required|string',
             'website' => 'nullable|string',
             'maps_url' => 'nullable|string',
             'status' => 'required|boolean',
@@ -1724,6 +1759,10 @@ class UsersController extends Controller
             'contactPerson.*.cp_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
             'contactPerson.*.cp_wa_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
             'contactPerson.*.cp_address' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_city' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_province' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_country' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_postal_code' => 'required_with:contactPerson|string',
             'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
             'contactPerson.*.cp_pic' => 'nullable|array',
             'contactPerson.*.cp_pic.*.pic_id' => [
@@ -1753,8 +1792,13 @@ class UsersController extends Controller
             'email' => $request->email,
             'nib' => $request->nib,
             'phone' => $request->phone,
+            'wa_phone' => $request->wa_phone,
             'type' => $request->type,
             'address' => $request->address,
+            'city' => $request->city,
+            'province' => $request->province,
+            'country' => $request->country,
+            'postal_code' => $request->postal_code,
             'website' => $request->website,
             'maps_url' => $request->maps_url,
             'status' => $request->status,
@@ -1779,6 +1823,10 @@ class UsersController extends Controller
                     'phone' => $request->phone,
                     'wa_phone' => $request->wa_phone,
                     'address' => $request->address,
+                    'city' => $request->city,
+                    'province' => $request->province,
+                    'country' => $request->country,
+                    'postal_code' => $request->postal_code,
                     'is_pic_company' => 1
                 ]);
 
@@ -1799,6 +1847,10 @@ class UsersController extends Controller
                         'phone' => $cp['cp_phone'],
                         'wa_phone' => $cp['cp_wa_phone'],
                         'address' => $cp['cp_address'],
+                        'city' => $cp['cp_city'],
+                        'province' => $cp['cp_province'],
+                        'country' => $cp['cp_country'],
+                        'postal_code' => $cp['cp_postal_code'],
                         'is_pic_company' => $cp['is_pic_company']
                     ]);
 
@@ -1871,6 +1923,15 @@ class UsersController extends Controller
                 ];
             });
 
+            $supplierProducts = $supplier->supplierProducts->map(function ($supplierProduct) {
+                return [
+                    'supplier_product_mapping_id' => $supplierProduct->id,
+                    'product_id' => $supplierProduct->product_id,
+                    'product_name' => $supplierProduct->product->name ?? null,
+                    'product_description' => $supplierProduct->product->description ?? null,
+                ];
+            });
+
             // Map contact person with cp_pic for each contact person
             $contactPerson = $supplier->contactPerson->map(function ($contactPerson) {
                 // Map cp_pic for each contactPerson
@@ -1890,6 +1951,10 @@ class UsersController extends Controller
                     'cp_phone' => $contactPerson->phone,
                     'cp_wa_phone' => $contactPerson->wa_phone,
                     'cp_address' => $contactPerson->address,
+                    'cp_city' => $contactPerson->city,
+                    'cp_province' => $contactPerson->province,
+                    'cp_country' => $contactPerson->country,
+                    'cp_postal_code' => $contactPerson->postal_code,
                     'pic' => $cpPic,
                     'is_pic_company' => $contactPerson->is_pic_company
                 ];
@@ -1902,13 +1967,18 @@ class UsersController extends Controller
                 'email' => $supplier->email,
                 'nib' => $supplier->nib,
                 'phone' => $supplier->phone,
+                'wa_phone' => $supplier->wa_phone,
                 'type' => $supplier->type,
                 'address' => $supplier->address,
+                'city' => $supplier->city,
+                'province' => $supplier->province,
+                'country' => $supplier->country,
+                'postal_code' => $supplier->postal_code,
                 'status' => $supplier->status,
                 'created_at' => $supplier->created_at,
                 'updated_at' => $supplier->updated_at,
                 'pic' => $pic,
-                'supplier_products' => $supplier->supplierProducts,
+                'supplier_products' => $supplierProducts,
                 'supplier_source' => $supplier->supplierSource,
                 'contact_person' => $contactPerson
             ];
@@ -1938,7 +2008,12 @@ class UsersController extends Controller
             'email' => 'required|email',
             'nib' => 'required|max:20|string|regex:/^\d+$/',
             'phone' => 'required|string|regex:/^\d+$/',
+            'wa_phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',
+            'city' => 'required|string',
+            'province' => 'required|string',
+            'country' => 'required|string',
+            'postal_code' => 'required|string',
             'website' => 'nullable|string',
             'maps_url' => 'nullable|string',
             'status' => 'required|boolean',
@@ -2032,6 +2107,10 @@ class UsersController extends Controller
             'contactPerson.*.cp_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
             'contactPerson.*.cp_wa_phone' => 'required_with:contactPerson|string|regex:/^\d+$/',
             'contactPerson.*.cp_address' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_city' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_province' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_country' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_postal_code' => 'required_with:contactPerson|string',
             'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
             'contactPerson.*.cp_pic' => 'required|array',
             'contactPerson.*.cp_pic.*.pic_id' => [
@@ -2087,7 +2166,12 @@ class UsersController extends Controller
         $supplier->email = $request->email;
         $supplier->nib = $request->nib;
         $supplier->phone = $request->phone;
+        $supplier->wa_phone = $request->wa_phone;
         $supplier->address = $request->address;
+        $supplier->city = $request->city;
+        $supplier->province = $request->province;
+        $supplier->country = $request->country;
+        $supplier->postal_code = $request->postal_code;
         $supplier->website = $request->website;
         $supplier->maps_url = $request->maps_url;
         $supplier->status = $request->status;
@@ -2130,6 +2214,10 @@ class UsersController extends Controller
                     $contactPerson->phone = $cp['cp_phone'];
                     $contactPerson->wa_phone = $cp['cp_wa_phone'];
                     $contactPerson->address = $cp['cp_address'];
+                    $contactPerson->city = $cp['cp_city'];
+                    $contactPerson->province = $cp['cp_province'];
+                    $contactPerson->country = $cp['cp_country'];
+                    $contactPerson->postal_code = $cp['cp_postal_code'];
                     $contactPerson->is_pic_company = $cp['is_pic_company'];
                     $contactPerson->save();
                 }
@@ -2142,6 +2230,10 @@ class UsersController extends Controller
                     'phone' => $cp['cp_phone'],
                     'wa_phone' => $cp['cp_wa_phone'],
                     'address' => $cp['cp_address'],
+                    'city' => $cp['cp_city'],
+                    'province' => $cp['cp_province'],
+                    'country' => $cp['cp_country'],
+                    'postal_code' => $cp['cp_postal_code'],
                     'is_pic_company' => $cp['is_pic_company']
                 ]);
             }
@@ -2239,7 +2331,7 @@ class UsersController extends Controller
         $status = $request->input('status');
         $sortBy = $request->input('sort_by');
 
-        $query = Supplier::with(['pic', 'contactPerson']);
+        $query = Supplier::with(['pic.employee', 'supplierSource', 'contactPerson.pic.employee', 'supplierProducts.product']);
 
         if ($status != null) {
             $query->where('status', $status);
@@ -2258,11 +2350,49 @@ class UsersController extends Controller
         $suppliers = $query->paginate($perPage, ['*'], 'page', $page);
 
         $data = $suppliers->map(function ($supplier) {
+            // Map pic for the supplier
             $pic = $supplier->pic->map(function ($pic) {
                 return [
                     'pic_id' => $pic->employee->user_id,
                     'is_pic_internal' => $pic->is_pic_internal,
                     'name' => $pic->employee->name,
+                ];
+            });
+
+            $supplierProducts = $supplier->supplierProducts->map(function ($supplierProduct) {
+                return [
+                    'supplier_product_mapping_id' => $supplierProduct->id,
+                    'product_id' => $supplierProduct->product_id,
+                    'product_name' => $supplierProduct->product->name ?? null,
+                    'product_description' => $supplierProduct->product->description ?? null,
+                ];
+            });
+
+            // Map contact person with cp_pic for each contact person
+            $contactPerson = $supplier->contactPerson->map(function ($contactPerson) {
+                // Map cp_pic for each contactPerson
+                $cpPic = $contactPerson->pic->map(function ($pic) {
+                    return [
+                        'pic_id' => $pic->pic_id,
+                        'name' => $pic->employee->name,
+                        'is_pic_head' => $pic->is_pic_head,
+                    ];
+                });
+
+                return [
+                    'cp_id' => $contactPerson->id,
+                    'cp_name' => $contactPerson->name,
+                    'cp_email' => $contactPerson->email,
+                    'cp_nik' => $contactPerson->nik,
+                    'cp_phone' => $contactPerson->phone,
+                    'cp_wa_phone' => $contactPerson->wa_phone,
+                    'cp_address' => $contactPerson->address,
+                    'cp_city' => $contactPerson->city,
+                    'cp_province' => $contactPerson->province,
+                    'cp_country' => $contactPerson->country,
+                    'cp_postal_code' => $contactPerson->postal_code,
+                    'pic' => $cpPic,
+                    'is_pic_company' => $contactPerson->is_pic_company
                 ];
             });
 
@@ -2273,13 +2403,20 @@ class UsersController extends Controller
                 'email' => $supplier->email,
                 'nib' => $supplier->nib,
                 'phone' => $supplier->phone,
+                'wa_phone' => $supplier->wa_phone,
                 'type' => $supplier->type,
                 'address' => $supplier->address,
+                'city' => $supplier->city,
+                'province' => $supplier->province,
+                'country' => $supplier->country,
+                'postal_code' => $supplier->postal_code,
                 'status' => $supplier->status,
                 'created_at' => $supplier->created_at,
                 'updated_at' => $supplier->updated_at,
                 'pic' => $pic,
-                'contactPerson' => $supplier->contactPerson,
+                'supplier_products' => $supplierProducts,
+                'supplier_source' => $supplier->supplierSource,
+                'contact_person' => $contactPerson
             ];
         });
 
@@ -2319,18 +2456,56 @@ class UsersController extends Controller
         $searchTerm = $request->input('search');
 
         if ($request->filled('search')) {
-            $suppliers = Supplier::with(['pic', 'contactPerson'])
+            $suppliers = Supplier::with(['pic.employee', 'supplierSource', 'contactPerson.pic.employee', 'supplierProducts.product'])
                 ->where('name', 'LIKE', "%{$searchTerm}%")->paginate($perPage, ['*'], 'page', $page);
         } else {
-            $suppliers = Supplier::with(['pic', 'contactPerson'])->paginate($perPage, ['*'], 'page', $page);
+            $suppliers = Supplier::with(['pic.employee', 'supplierSource', 'contactPerson.pic.employee', 'supplierProducts.product'])->paginate($perPage, ['*'], 'page', $page);
         }
 
         $data = $suppliers->map(function ($supplier) {
+            // Map pic for the supplier
             $pic = $supplier->pic->map(function ($pic) {
                 return [
                     'pic_id' => $pic->employee->user_id,
                     'is_pic_internal' => $pic->is_pic_internal,
                     'name' => $pic->employee->name,
+                ];
+            });
+
+            $supplierProducts = $supplier->supplierProducts->map(function ($supplierProduct) {
+                return [
+                    'supplier_product_mapping_id' => $supplierProduct->id,
+                    'product_id' => $supplierProduct->product_id,
+                    'product_name' => $supplierProduct->product->name ?? null,
+                    'product_description' => $supplierProduct->product->description ?? null,
+                ];
+            });
+
+            // Map contact person with cp_pic for each contact person
+            $contactPerson = $supplier->contactPerson->map(function ($contactPerson) {
+                // Map cp_pic for each contactPerson
+                $cpPic = $contactPerson->pic->map(function ($pic) {
+                    return [
+                        'pic_id' => $pic->pic_id,
+                        'name' => $pic->employee->name,
+                        'is_pic_head' => $pic->is_pic_head,
+                    ];
+                });
+
+                return [
+                    'cp_id' => $contactPerson->id,
+                    'cp_name' => $contactPerson->name,
+                    'cp_email' => $contactPerson->email,
+                    'cp_nik' => $contactPerson->nik,
+                    'cp_phone' => $contactPerson->phone,
+                    'cp_wa_phone' => $contactPerson->wa_phone,
+                    'cp_address' => $contactPerson->address,
+                    'cp_city' => $contactPerson->city,
+                    'cp_province' => $contactPerson->province,
+                    'cp_country' => $contactPerson->country,
+                    'cp_postal_code' => $contactPerson->postal_code,
+                    'pic' => $cpPic,
+                    'is_pic_company' => $contactPerson->is_pic_company
                 ];
             });
 
@@ -2341,13 +2516,20 @@ class UsersController extends Controller
                 'email' => $supplier->email,
                 'nib' => $supplier->nib,
                 'phone' => $supplier->phone,
+                'wa_phone' => $supplier->wa_phone,
                 'type' => $supplier->type,
                 'address' => $supplier->address,
+                'city' => $supplier->city,
+                'province' => $supplier->province,
+                'country' => $supplier->country,
+                'postal_code' => $supplier->postal_code,
                 'status' => $supplier->status,
                 'created_at' => $supplier->created_at,
                 'updated_at' => $supplier->updated_at,
                 'pic' => $pic,
-                'contactPerson' => $supplier->contactPerson,
+                'supplier_products' => $supplierProducts,
+                'supplier_source' => $supplier->supplierSource,
+                'contact_person' => $contactPerson
             ];
         });
 

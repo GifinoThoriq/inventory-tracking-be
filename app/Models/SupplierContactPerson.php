@@ -20,6 +20,10 @@ class SupplierContactPerson extends Model
         'phone',
         'wa_phone',
         'address',
+        'city',
+        'province',
+        'country',
+        'postal_code',
         'is_pic_company'
     ];
 
