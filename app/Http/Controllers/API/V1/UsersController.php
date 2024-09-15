@@ -21,7 +21,9 @@ use App\Models\SupplierProduct;
 use App\Models\SupplierProductMapping;
 use App\Models\SupplierSource;
 use App\Models\User;
+use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -103,7 +105,7 @@ class UsersController extends Controller
             'billing_postal_code' => 'nullable|regex:/^\d+$/|max:10',
             'billing_country' => 'nullable|string',
             'attachments.*' => 'nullable|file|mimes:pdf,jpg,png|max:10240',
-            'profile_picture' => 'nullable|file|mimes:jpg,png|max:5120',
+            'profile_picture.*' => 'nullable|file|mimes:jpg,png|max:5120',
             'pic' => 'required',
             'pic.*.pic_id' => [
                 'required_with:pic',
@@ -163,58 +165,61 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
         Log::info($request->all());
+        DB::beginTransaction();
 
-        $createCustomer = Customer::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'nib' => $request->nib,
-            'phone' => $request->phone,
-            'wa_phone' => $request->wa_phone,
-            'type' => $request->type,
-            'address' => $request->address,
-            'city' => $request->city,
-            'province' => $request->province,
-            'country' => $request->country,
-            'postal_code' => $request->postal_code,
-            'website' => $request->website,
-            'maps_url' => $request->maps_url,
-            'status' => $request->status,
-            'customer_firm_id' => $request->customer_firm_id,
-            'loyal_customer_program_id' => $request->loyal_customer_program_id,
-            'customer_sector_id' => $request->customer_sector_id,
-        ]);
+        try {
+            $createCustomer = Customer::create([
+                'name' => $request->name,
+                'email' => $request->email,
+                'nib' => $request->nib,
+                'phone' => $request->phone,
+                'wa_phone' => $request->wa_phone,
+                'type' => $request->type,
+                'address' => $request->address,
+                'city' => $request->city,
+                'province' => $request->province,
+                'country' => $request->country,
+                'postal_code' => $request->postal_code,
+                'website' => $request->website,
+                'maps_url' => $request->maps_url,
+                'status' => $request->status,
+                'customer_firm_id' => $request->customer_firm_id,
+                'loyal_customer_program_id' => $request->loyal_customer_program_id,
+                'customer_sector_id' => $request->customer_sector_id,
+            ]);
 
-        $picData = json_decode($request->input('pic'), true);
+            $picData = json_decode($request->input('pic'), true);
 
-        if ($request->hasFile('attachments')) {
-            foreach ($request->file('attachments') as $attachment) {
-                if ($attachment->isValid()) {
-                    $fileName = $attachment->getClientOriginalName();
-                    $path = $attachment->storeAs(
-                        "customers/{$createCustomer->customer_pid}/attachments",
-                        $fileName,
-                        's3'
-                    );
+            if ($request->hasFile('attachments')) {
+                foreach ($request->file('attachments') as $attachment) {
+                    if ($attachment->isValid()) {
+                        $fileName = $attachment->getClientOriginalName();
+                        $path = $attachment->storeAs(
+                            "customers/{$createCustomer->customer_pid}/attachments",
+                            $fileName,
+                            's3'
+                        );
 
-                    $createCustomer->attachments()->create([
-                        'attachment_path' => $path,
-                        'type' => 'identity_document'
-                    ]);
-                } else {
-                    Log::error('Invalid File:', ['file' => $attachment]);
+                        $createCustomer->attachments()->create([
+                            'attachment_path' => $path,
+                            'type' => 'identity_document'
+                        ]);
+                    } else {
+                        Log::error('Invalid File:', ['file' => $attachment]);
+                    }
                 }
             }
-        }
 
-        if ($createCustomer) {
-
-            if ($request->type == 'person') {
+            if ($createCustomer && $request->type == 'person') {
                 $custCategory = CustomerCategory::where('name', 'Owner')->first();
 
                 $createContactPerson = CustomerContactPerson::create([
@@ -259,17 +264,23 @@ class UsersController extends Controller
                         Log::error('Invalid File:', ['file' => $attachment]);
                     }
                 }
+                if ($request->hasFile('profile_picture')) {
+                    foreach ($request->file('profile_picture') as $profilePict) {
+                        if ($profilePict->isValid()) {
+                            $fileName = $profilePict->getClientOriginalName();
+                            $path = $profilePict->storeAs(
+                                "customers/{$createCustomer->customer_pid}/contact-person/{$createContactPerson->cp_pid}/profile-pictures",
+                                $fileName,
+                                's3'
+                            );
 
-                $contactPersons = json_decode($request->input('contactPerson'), true);
-                foreach ($contactPersons as $cp) {
-                    if (isset($cp['cp_profile_picture'])) {
-                        $profilePicture = $cp['cp_profile_picture'];
-                        $originalName = $profilePicture->getClientOriginalName(); // Get original file name
-                        $path = $profilePicture->storeAs("customers/{$createCustomer->customer_pid}/contact-person/{$createContactPerson->cp_pid}/profile-pictures", $originalName, 's3');
-                        $createContactPerson->profilePicture()->create([
-                            'attachment_path' => $path,
-                            'type' => 'profile_picture'
-                        ]);
+                            $createContactPerson->profilePicture()->create([
+                                'attachment_path' => $path,
+                                'type' => 'profile_picture'
+                            ]);
+                        } else {
+                            Log::error('Invalid File:', ['file' => $profilePict]);
+                        }
                     }
                 }
             } else {
@@ -344,7 +355,6 @@ class UsersController extends Controller
                             } else {
                                 Log::error('Invalid File:', ['file' => $attachment]);
                             }
-
                         }
                     }
                 }
@@ -368,6 +378,8 @@ class UsersController extends Controller
                 ]);
             }
 
+            DB::commit();
+
             $response = [
                 'data' => '',
                 'meta' => [
@@ -376,7 +388,9 @@ class UsersController extends Controller
                 ]
             ];
             return response()->json($response, Response::HTTP_OK);
-        } else {
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error('Error in customer creation:', ['exception' => $e]);
             $response = [
                 'data' => '',
                 'meta' => [
@@ -404,7 +418,8 @@ class UsersController extends Controller
                 'customerSector',
                 'customerFirm',
                 'attachments',
-                'contactPerson.attachments'
+                'contactPerson.attachments',
+                'contactPerson.profilePicture'
             ])
                 ->orderBy('customer_pid', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
@@ -422,7 +437,8 @@ class UsersController extends Controller
                     'customerSector',
                     'customerFirm',
                     'attachments',
-                    'contactPerson.attachments'
+                    'contactPerson.attachments',
+                    'contactPerson.profilePicture'
                 ])
                 ->orderBy('customer_pid', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
@@ -458,6 +474,16 @@ class UsersController extends Controller
                     ];
                 });
 
+                $profilePictures = $contactPerson->profilePicture->map(function ($profilePicture) {
+                    return [
+                        'id' => $profilePicture->id,
+                        'attachment_path' => $profilePicture->attachment_path,
+                        'type' => $profilePicture->type,
+                        'file_name' => basename($profilePicture->attachment_path), // Extract file name from path
+                        'file_url' => Storage::disk('s3')->url($profilePicture->attachment_path), // Generate URL for S3 storage
+                    ];
+                });
+
                 return [
                     'id' => $contactPerson->id,
                     'name' => $contactPerson->name,
@@ -485,7 +511,8 @@ class UsersController extends Controller
                         'description' => $contactPerson->loyalCustomer->description,
                     ],
                     'pic' => $pic,
-                    'cp_attachments' => $attachments
+                    'cp_attachments' => $attachments,
+                    'cp_profile_picture' => $profilePictures
                 ];
             });
 
@@ -673,8 +700,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -846,8 +876,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -913,8 +946,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -1096,8 +1132,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -1271,8 +1310,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -1317,8 +1359,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -1359,8 +1404,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -1405,8 +1453,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -1461,8 +1512,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -1507,8 +1561,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -1563,8 +1620,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -1609,8 +1669,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -1678,8 +1741,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -1717,8 +1783,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -1756,8 +1825,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -1795,8 +1867,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -1911,8 +1986,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -2272,8 +2350,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -2448,8 +2529,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -2574,8 +2658,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -2687,8 +2774,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -2783,8 +2873,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -2844,8 +2937,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -2902,8 +2998,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -2948,8 +3047,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -2994,8 +3096,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -3049,8 +3154,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -3088,8 +3196,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -3134,8 +3245,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -3189,8 +3303,11 @@ class UsersController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }

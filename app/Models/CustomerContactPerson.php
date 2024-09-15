@@ -84,11 +84,11 @@ class CustomerContactPerson extends Model
 
     public function attachments()
     {
-        return $this->morphMany(CustomerAttachment::class, 'attachable');
+        return $this->morphMany(CustomerAttachment::class, 'attachable')->where('type', 'identity_document');
     }
 
     public function profilePicture()
     {
-        return $this->morphOne(CustomerAttachment::class, 'attachable')->where('type', 'profile_picture');
+        return $this->morphMany(CustomerAttachment::class, 'attachable')->where('type', 'profile_picture');
     }
 }
