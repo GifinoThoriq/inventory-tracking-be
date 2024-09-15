@@ -83,7 +83,7 @@ class UsersController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'required|string',
             'email' => 'required|unique:customers,email',
-            'nib' => 'required|max:20|string|regex:/^\d+$/',
+            'nib' => 'required|max:20|regex:/^\d+$/',
             'phone' => 'required|string|regex:/^\d+$/',
             'wa_phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',
@@ -102,7 +102,9 @@ class UsersController extends Controller
             'billing_city' => 'nullable|string',
             'billing_postal_code' => 'nullable|regex:/^\d+$/|max:10',
             'billing_country' => 'nullable|string',
-            'pic' => 'required|array',
+            'attachments.*' => 'nullable|file|mimes:pdf,jpg,png|max:10240',
+            'profile_picture' => 'nullable|file|mimes:jpg,png|max:5120',
+            'pic' => 'required',
             'pic.*.pic_id' => [
                 'required_with:pic',
                 'string',
@@ -115,7 +117,7 @@ class UsersController extends Controller
                 }
             ],
             'pic.*.is_pic_internal' => 'required_with:pic|boolean',
-            'contactPerson' => 'nullable|array',
+            'contactPerson' => 'nullable',
             'contactPerson.*.cp_name' => 'required_with:contactPerson|string',
             'contactPerson.*.cp_email' => [
                 'required_with:contactPerson',
@@ -140,9 +142,9 @@ class UsersController extends Controller
             'contactPerson.*.cp_province' => 'required_with:contactPerson|string',
             'contactPerson.*.cp_country' => 'required_with:contactPerson|string',
             'contactPerson.*.cp_postal_code' => 'required_with:contactPerson|string',
-            'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
+            'contactPerson.*.is_pic_company' => 'required_with:contactPerson',
             'contactPerson.*.cp_loyal_customer_program_id' => 'required_with:contactPerson',
-            'contactPerson.*.cp_pic' => 'nullable|array',
+            'contactPerson.*.cp_pic' => 'nullable',
             'contactPerson.*.cp_pic.*.pic_id' => [
                 'required_with:contactPerson.*.cp_pic',
                 'string',
@@ -154,7 +156,9 @@ class UsersController extends Controller
                     }
                 }
             ],
-            'contactPerson.*.cp_pic.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic|boolean',
+            'contactPerson.*.cp_pic.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic',
+            'contactPerson.*.cp_attachments.*' => 'nullable|file|mimes:pdf,jpg,png|max:10240',
+            'contactPerson.*.cp_profile_picture.*' => 'nullable|file|mimes:jpg,png|max:5120'
         ]);
 
         if ($validator->fails()) {
@@ -164,6 +168,7 @@ class UsersController extends Controller
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
+        Log::info($request->all());
 
         $createCustomer = Customer::create([
             'name' => $request->name,
@@ -184,6 +189,28 @@ class UsersController extends Controller
             'loyal_customer_program_id' => $request->loyal_customer_program_id,
             'customer_sector_id' => $request->customer_sector_id,
         ]);
+
+        $picData = json_decode($request->input('pic'), true);
+
+        if ($request->hasFile('attachments')) {
+            foreach ($request->file('attachments') as $attachment) {
+                if ($attachment->isValid()) {
+                    $fileName = $attachment->getClientOriginalName();
+                    $path = $attachment->storeAs(
+                        "customers/{$createCustomer->customer_pid}/attachments",
+                        $fileName,
+                        's3'
+                    );
+
+                    $createCustomer->attachments()->create([
+                        'attachment_path' => $path,
+                        'type' => 'identity_document'
+                    ]);
+                } else {
+                    Log::error('Invalid File:', ['file' => $attachment]);
+                }
+            }
+        }
 
         if ($createCustomer) {
 
@@ -207,15 +234,47 @@ class UsersController extends Controller
                     'loyal_customer_program_id' => $request->loyal_customer_program_id
                 ]);
 
-                foreach ($request->pic as $p) {
+                foreach ($picData as $p) {
+                    Log::info('test PIC');
                     $createPic = CustomerContactPersonPIC::create([
                         'pic_id' => $p['pic_id'],
                         'contact_person_id' => $createContactPerson->id,
                         'is_pic_head' => $p['is_pic_internal']
                     ]);
                 }
+
+                foreach ($request->file('attachments') as $attachment) {
+                    if ($attachment->isValid()) {
+                        $fileName = $attachment->getClientOriginalName();
+                        $path = $attachment->storeAs(
+                            "customers/{$createCustomer->customer_pid}/contact-person/{$createContactPerson->cp_pid}/attachments",
+                            $fileName,
+                            's3'
+                        );
+                        $createContactPerson->attachments()->create([
+                            'attachment_path' => $path,
+                            'type' => 'identity_document'
+                        ]);
+                    } else {
+                        Log::error('Invalid File:', ['file' => $attachment]);
+                    }
+                }
+
+                $contactPersons = json_decode($request->input('contactPerson'), true);
+                foreach ($contactPersons as $cp) {
+                    if (isset($cp['cp_profile_picture'])) {
+                        $profilePicture = $cp['cp_profile_picture'];
+                        $originalName = $profilePicture->getClientOriginalName(); // Get original file name
+                        $path = $profilePicture->storeAs("customers/{$createCustomer->customer_pid}/contact-person/{$createContactPerson->cp_pid}/profile-pictures", $originalName, 's3');
+                        $createContactPerson->profilePicture()->create([
+                            'attachment_path' => $path,
+                            'type' => 'profile_picture'
+                        ]);
+                    }
+                }
             } else {
                 foreach ($request->contactPerson as $cp) {
+                    Log::info($cp);
                     $createContactPerson = CustomerContactPerson::create([
                         'name' => $cp['cp_name'],
                         'customer_id' => $createCustomer->id,
@@ -229,28 +288,73 @@ class UsersController extends Controller
                         'province' => $cp['cp_province'],
                         'country' => $cp['cp_country'],
                         'postal_code' => $cp['cp_postal_code'],
-                        'is_pic_company' => $cp['is_pic_company'],
+                        'is_pic_company' => 1,
                         'loyal_customer_program_id' => $cp['cp_loyal_customer_program_id']
                     ]);
 
-                    if (isset($cp['cp_pic']) && is_array($cp['cp_pic'])) {
-                        foreach ($cp['cp_pic'] as $pic) {
-                            // Create the pic record associated with the contact person
-                            $create_pic = CustomerContactPersonPIC::create([
-                                'contact_person_id' => $createContactPerson->id,
-                                'pic_id' => $pic['pic_id'],
-                                'is_pic_head' => $pic['is_pic_head'],
-                            ]);
+                    $cp_pic_data = json_decode($cp['cp_pic'], true);
+                    foreach ($cp_pic_data as $pic) {
+                        // Create the pic record associated with the contact person
+                        $create_pic = CustomerContactPersonPIC::create([
+                            'contact_person_id' => $createContactPerson->id,
+                            'pic_id' => $pic['pic_id'],
+                            'is_pic_head' => 1,
+                        ]);
+                    }
+                    if (isset($cp['cp_attachments']) && is_array($cp['cp_attachments'])) {
+                        foreach ($cp['cp_attachments'] as $attachment) {
+                            if ($attachment->isValid()) {
+                                $fileName = $attachment->getClientOriginalName();
+                                $path = $attachment->storeAs(
+                                    "customers/{$createCustomer->customer_pid}/contact-person/{$createContactPerson->cp_pid}/attachments",
+                                    $fileName,
+                                    's3'
+                                );
+                                $createContactPerson->attachments()->create([
+                                    'attachment_path' => $path,
+                                    'type' => 'identity_document'
+                                ]);
+                            } else {
+                                Log::error('Invalid File:', ['file' => $attachment]);
+                            }
+                        }
+                    }
+                    Log::info('File Input Name:', ['name' => $cp['cp_profile_picture']]);
+
+                    if (isset($cp['cp_profile_picture'])) {
+                        foreach ($cp['cp_profile_picture'] as $profilePicture) {
+                            if ($profilePicture->isValid()) {
+                                Log::info('Profile Picture Details:', [
+                                    'originalName' => $profilePicture->getClientOriginalName(),
+                                    'mimeType' => $profilePicture->getMimeType(),
+                                    'size' => $profilePicture->getSize(),
+                                    'error' => $profilePicture->getError(),
+                                    'isValid' => $profilePicture->isValid(),
+                                ]);
+                                $fileName = $profilePicture->getClientOriginalName();
+                                $path = $profilePicture->storeAs(
+                                    "customers/{$createCustomer->customer_pid}/contact-person/{$createContactPerson->cp_pid}/profile-pictures",
+                                    $fileName,
+                                    's3'
+                                );
+                                $createContactPerson->profilePicture()->create([
+                                    'attachment_path' => $path,
+                                    'type' => 'profile_picture'
+                                ]);
+                            } else {
+                                Log::error('Invalid File:', ['file' => $attachment]);
+                            }
+
                         }
                     }
                 }
             }
 
-            foreach ($request->pic as $p) {
+            foreach ($picData as $p) {
                 $createPic = CustomerPIC::create([
                     'pic_id' => $p['pic_id'],
                     'customer_id' => $createCustomer->id,
-                    'is_pic_internal' => $p['is_pic_internal']
+                    'is_pic_internal' => 1
                 ]);
             }
 
@@ -298,7 +402,9 @@ class UsersController extends Controller
                 'contactPerson.loyalCustomer',
                 'loyalCustomer',
                 'customerSector',
-                'customerFirm'
+                'customerFirm',
+                'attachments',
+                'contactPerson.attachments'
             ])
                 ->orderBy('customer_pid', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
@@ -314,7 +420,9 @@ class UsersController extends Controller
                     'contactPerson.loyalCustomer',
                     'loyalCustomer',
                     'customerSector',
-                    'customerFirm'
+                    'customerFirm',
+                    'attachments',
+                    'contactPerson.attachments'
                 ])
                 ->orderBy('customer_pid', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
@@ -337,6 +445,16 @@ class UsersController extends Controller
                         'pic_id' => $pic->pic_id,
                         'is_pic_head' => $pic->is_pic_head,
                         'name' => $pic->employee->name,
+                    ];
+                });
+
+                $attachments = $contactPerson->attachments->map(function ($attachment) {
+                    return [
+                        'id' => $attachment->id,
+                        'attachment_path' => $attachment->attachment_path,
+                        'type' => $attachment->type,
+                        'file_name' => basename($attachment->attachment_path), // Extract file name from path
+                        'file_url' => Storage::disk('s3')->url($attachment->attachment_path), // Generate URL for S3 storage
                     ];
                 });
 
@@ -367,6 +485,17 @@ class UsersController extends Controller
                         'description' => $contactPerson->loyalCustomer->description,
                     ],
                     'pic' => $pic,
+                    'cp_attachments' => $attachments
+                ];
+            });
+
+            $attachments = $customer->attachments->map(function ($attachment) {
+                return [
+                    'id' => $attachment->id,
+                    'attachment_path' => $attachment->attachment_path,
+                    'type' => $attachment->type,
+                    'file_name' => basename($attachment->attachment_path), // Extract file name from path
+                    'file_url' => Storage::disk('s3')->url($attachment->attachment_path), // Generate URL for S3 storage
                 ];
             });
 
@@ -395,6 +524,7 @@ class UsersController extends Controller
                 'loyal_customer' => $customer->loyalCustomer,
                 'customer_sector' => $customer->customerSector,
                 'customer_firm' => $customer->customerFirm,
+                'attachments' => $attachments,
             ];
         });
 

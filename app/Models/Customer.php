@@ -89,4 +89,8 @@ class Customer extends Model
     {
         return $this->belongsTo(CustomerFirm::class, 'customer_firm_id', 'id');
     }
+
+    public function attachments() {
+        return $this->morphMany(CustomerAttachment::class, 'attachable');
+    }
 }

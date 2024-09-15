@@ -15,6 +15,7 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->string('name');
             $table->string('customer_id');
+            $table->string('cp_pid');
             $table->string('customer_category_id');
             $table->string('email');
             $table->string('nik');
