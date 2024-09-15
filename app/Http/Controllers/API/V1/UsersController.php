@@ -4,6 +4,7 @@ namespace App\Http\Controllers\API\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
+use App\Models\CustomerAttachment;
 use App\Models\CustomerBillingAddress;
 use App\Models\CustomerCategory;
 use App\Models\CustomerContactPerson;
@@ -244,7 +245,7 @@ class UsersController extends Controller
                     $createPic = CustomerContactPersonPIC::create([
                         'pic_id' => $p['pic_id'],
                         'contact_person_id' => $createContactPerson->id,
-                        'is_pic_head' => $p['is_pic_internal']
+                        'is_pic_head' => 1
                     ]);
                 }
 
@@ -330,18 +331,10 @@ class UsersController extends Controller
                             }
                         }
                     }
-                    Log::info('File Input Name:', ['name' => $cp['cp_profile_picture']]);
 
                     if (isset($cp['cp_profile_picture'])) {
                         foreach ($cp['cp_profile_picture'] as $profilePicture) {
                             if ($profilePicture->isValid()) {
-                                Log::info('Profile Picture Details:', [
-                                    'originalName' => $profilePicture->getClientOriginalName(),
-                                    'mimeType' => $profilePicture->getMimeType(),
-                                    'size' => $profilePicture->getSize(),
-                                    'error' => $profilePicture->getError(),
-                                    'isValid' => $profilePicture->isValid(),
-                                ]);
                                 $fileName = $profilePicture->getClientOriginalName();
                                 $path = $profilePicture->storeAs(
                                     "customers/{$createCustomer->customer_pid}/contact-person/{$createContactPerson->cp_pid}/profile-pictures",
@@ -587,15 +580,20 @@ class UsersController extends Controller
             'postal_code' => 'required|string',
             'website' => 'required|string',
             'maps_url' => 'required|string',
-            'status' => 'required|boolean',
+            'status' => 'required',
             'customer_firm_id' => 'required',
             'loyal_customer_program_id' => 'required',
             'customer_sector_id' => 'required',
+            'deletedCpIds' => 'nullable',
+            'attachmentDeleteIds' => 'nullable',
+            'attachments.*' => 'nullable',
+            'attachments.*.id' => 'nullable|string',
+            'attachments.*.attachment_file' => 'required_with:attachments',
             'billing_address' => 'nullable|string',
             'billing_city' => 'nullable|string',
             'billing_postal_code' => 'nullable|regex:/^\d+$/|max:10',
             'billing_country' => 'nullable|string',
-            'pic' => 'required|array',
+            'pic' => 'required',
             'pic.*.id' => 'nullable|exists:customer_pic_internal,id',
             'pic.*.pic_id' => [
                 'required_with:pic',
@@ -607,8 +605,8 @@ class UsersController extends Controller
                     }
                 }
             ],
-            'pic.*.is_pic_internal' => 'required_with:pic|boolean',
-            'pic_new' => 'required|array',
+            'pic.*.is_pic_internal' => 'required_with:pic',
+            'pic_new' => 'required',
             'pic_new.*.pic_id' => [
                 'required_with:pic_new',
                 'string',
@@ -619,8 +617,8 @@ class UsersController extends Controller
                     }
                 }
             ],
-            'pic_new.*.is_pic_internal' => 'required_with:pic_new|boolean',
-            'contactPerson' => 'required|array',
+            'pic_new.*.is_pic_internal' => 'required_with:pic_new',
+            'contactPerson' => 'required',
             'contactPerson.*.cp_id' => 'nullable|exists:customer_contact_person,id',
             'contactPerson.*.cp_name' => 'required_with:contactPerson|string',
             'contactPerson.*.cp_email' => [
@@ -668,9 +666,9 @@ class UsersController extends Controller
             'contactPerson.*.cp_province' => 'required_with:contactPerson|string',
             'contactPerson.*.cp_country' => 'required_with:contactPerson|string',
             'contactPerson.*.cp_postal_code' => 'required_with:contactPerson|string',
-            'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
+            'contactPerson.*.is_pic_company' => 'required_with:contactPerson',
             'contactPerson.*.cp_loyal_customer_program_id' => 'required_with:contactPerson',
-            'contactPerson.*.cp_pic' => 'required|array',
+            'contactPerson.*.cp_pic' => 'required',
             'contactPerson.*.cp_pic.*.pic_id' => [
                 'required_with:contactPerson.*.cp_pic',
                 'string',
@@ -682,8 +680,8 @@ class UsersController extends Controller
                     }
                 }
             ],
-            'contactPerson.*.cp_pic.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic|boolean',
-            'contactPerson.*.cp_pic_new' => 'required|array',
+            'contactPerson.*.cp_pic.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic',
+            'contactPerson.*.cp_pic_new' => 'required',
             'contactPerson.*.cp_pic_new.*.pic_id' => [
                 'required_with:contactPerson.*.cp_pic_new',
                 'string',
@@ -695,7 +693,15 @@ class UsersController extends Controller
                     }
                 }
             ],
-            'contactPerson.*.cp_pic_new.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic_new|boolean',
+            'contactPerson.*.cp_pic_new.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic_new',
+            'contactPerson.*.cp_attachments.*' => 'nullable',
+            'contactPerson.*.cp_attachments.*.id' => 'nullable|string',
+            'contactPerson.*.cp_attachments.*.attachment_file' => 'required_with:cp_attachments',
+            'contactPerson.*.cp_attachmentDeleteIds' => 'nullable',
+            'contactPerson.*.cp_profile_picture' => 'nullable',
+            'contactPerson.*.cp_profile_picture.*.id' => 'nullable|string',
+            'contactPerson.*.cp_profile_picture.*.profile_picturefile' => 'required_with:cp_profile_picture',
+            'contactPerson.*.cp_profile_pictureDeleteIds' => 'nullable'
         ]);
 
         if ($validator->fails()) {
@@ -708,164 +714,335 @@ class UsersController extends Controller
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
+        DB::beginTransaction();
 
-        $customer = Customer::where('id', $request->id)->first();
-        $authorized = $customer->pic()->where('pic_id', $this->user->id)->exists();
+        try {
+            $customer = Customer::where('id', $request->id)->first();
+            $authorized = $customer->pic()->where('pic_id', $this->user->id)->exists();
 
-        if (!$authorized && $this->user->role_id != 1) {
+            if (!$authorized && $this->user->role_id != 1) {
+                $response = [
+                    'data' => '',
+                    'meta' => [
+                        'message' => 'You are not authorized to update this customer.',
+                        'status_code' => Response::HTTP_UNAUTHORIZED
+                    ]
+                ];
+                return response()->json($response, Response::HTTP_UNAUTHORIZED);
+            }
+
+            $customer->name = $request->name;
+            $customer->email = $request->email;
+            $customer->nib = $request->nib;
+            $customer->phone = $request->phone;
+            $customer->wa_phone = $request->wa_phone;
+            $customer->maps_url = $request->maps_url;
+            $customer->website = $request->website;
+            $customer->address = $request->address;
+            $customer->city = $request->city;
+            $customer->province = $request->province;
+            $customer->country = $request->country;
+            $customer->postal_code = $request->postal_code;
+            $customer->status = $request->status;
+            $customer->customer_firm_id = $request->customer_firm_id;
+            $customer->loyal_customer_program_id = $request->loyal_customer_program_id;
+            $customer->customer_sector_id = $request->customer_sector_id;
+            $customer->save();
+
+            foreach ($request->attachments as $attachment) {
+                if (empty($attachment['id'])) {
+                    if (isset($attachment['attachment_file']) && $attachment['attachment_file']->isValid()) {
+                        $file = $attachment['attachment_file'];
+                        $fileName = $file->getClientOriginalName();
+                        $path = $file->storeAs(
+                            "customers/{$customer->customer_pid}/attachments",
+                            $fileName,
+                            's3'
+                        );
+
+                        // Create a new attachment record in the database
+                        $customer->attachments()->create([
+                            'attachment_path' => $path,
+                            'type' => 'identity_document'
+                        ]);
+                    } else {
+                        Log::error('Invalid File:', ['file' => $attachment['attachment_file']]);
+                    }
+                }
+            }
+
+            $attachmentPaths = [];
+
+            //Delete attachment
+            $idsToDeleteAttachment = json_decode($request->attachmentDeleteIds, true);
+            foreach ($idsToDeleteAttachment as $attachment_id) {
+                $existingAttachment = $customer->attachments()->find($attachment_id);
+                $oldFilePath = $existingAttachment->attachment_path;
+                $attachmentPaths[] = $oldFilePath;
+                Storage::disk('s3')->delete($oldFilePath);
+                $existingAttachment->delete();
+            }
+
+            //Remove contact person
+            $idsToDeleteCpIds = json_decode($request->deletedCpIds, true);
+            if (isset($idsToDeleteCpIds)) {
+                foreach ($idsToDeleteCpIds as $cp_id) {
+                    $contactPersonToDelete = CustomerContactPerson::where('id', $cp_id)->first();
+                    CustomerContactPersonPIC::where('contact_person_id', $cp_id)->delete();
+                    $cp_attachment = CustomerAttachment::where('attachable_id', $cp_id)->get();
+
+                    foreach ($cp_attachment as $attachment) {
+                        $path = $attachment->attachment_path;
+                        Storage::disk('s3')->delete($path);
+                        $attachment->delete();
+                    }
+                    $contactPersonToDelete->delete();
+                }
+            }
+
+            foreach ($request->contactPerson as $cp) {
+                if (isset($cp['cp_id'])) {
+                    // Update existing contact person
+                    $contactPerson = CustomerContactPerson::find($cp['cp_id']);
+                    if ($contactPerson) {
+                        $contactPerson->name = $cp['cp_name'];
+                        $contactPerson->email = $cp['cp_email'];
+                        $contactPerson->nik = $cp['cp_nik'];
+                        $contactPerson->customer_category_id = $cp['cp_category_id'];
+                        $contactPerson->phone = $cp['cp_phone'];
+                        $contactPerson->wa_phone = $cp['cp_wa_phone'];
+                        $contactPerson->address = $cp['cp_address'];
+                        $contactPerson->city = $cp['cp_city'];
+                        $contactPerson->province = $cp['cp_province'];
+                        $contactPerson->country = $cp['cp_country'];
+                        $contactPerson->postal_code = $cp['cp_postal_code'];
+                        $contactPerson->is_pic_company = 1;
+                        $contactPerson->loyal_customer_program_id = $cp['cp_loyal_customer_program_id'];
+                        $contactPerson->save();
+
+                        if ($customer->type == 'person') {
+                            foreach ($request->attachments as $attachment) {
+                                if (empty($attachment['id'])) {
+                                    if (isset($attachment['attachment_file']) && $attachment['attachment_file']->isValid()) {
+                                        $file = $attachment['attachment_file'];
+                                        $fileName = $file->getClientOriginalName();
+                                        $path = $file->storeAs(
+                                            "customers/{$customer->customer_pid}/contact-person/{$contactPerson->cp_pid}/attachments",
+                                            $fileName,
+                                            's3'
+                                        );
+
+                                        // Create a new attachment record in the database
+                                        $contactPerson->attachments()->create([
+                                            'attachment_path' => $path,
+                                            'type' => 'identity_document'
+                                        ]);
+                                    } else {
+                                        Log::error('Invalid File:', ['file' => $attachment['attachment_file']]);
+                                    }
+                                }
+                            }
+
+                            //Delete attachment
+                            foreach ($attachmentPaths as $attachment_path) {
+                                $customer_pid = $customer->customer_pid;
+                                $contact_person_pid = $contactPerson->cp_pid;
+                                $pathParts = explode('attachments/', $attachment_path);
+                                $filename = $pathParts[1];
+                                $path = "customers/" . $customer_pid . "/contact-person/" . $contact_person_pid . "/attachments/" . $filename;
+                                $existingAttachment = $contactPerson->attachments()->where('attachment_path', $path)->first();
+                                $oldFilePath = $existingAttachment->attachment_path;
+                                Storage::disk('s3')->delete($oldFilePath);
+                                $existingAttachment->delete();
+                            }
+                        }
+                    }
+                } else {
+                    $contactPerson = CustomerContactPerson::create([
+                        'name' => $cp['cp_name'],
+                        'customer_id' => $request->id,
+                        'email' => $cp['cp_email'],
+                        'nik' => $cp['cp_nik'],
+                        'customer_category_id' => $cp['cp_category_id'],
+                        'phone' => $cp['cp_phone'],
+                        'wa_phone' => $cp['cp_wa_phone'],
+                        'address' => $cp['cp_address'],
+                        'city' => $cp['cp_city'],
+                        'province' => $cp['cp_province'],
+                        'country' => $cp['cp_country'],
+                        'postal_code' => $cp['cp_postal_code'],
+                        'is_pic_company' => 1,
+                        'loyal_customer_program_id' => $cp['cp_loyal_customer_program_id']
+                    ]);
+                }
+
+                // Process PICs for the contact person
+                $existingContactPersonPics = CustomerContactPersonPIC::where('contact_person_id', $contactPerson->id)
+                    ->get()->keyBy('pic_id');
+
+                $cp_pic_new = json_decode($cp['cp_pic_new'], true);
+                foreach ($cp_pic_new as $cpPicNew) {
+                    if ($existingContactPersonPics->has($cpPicNew['pic_id'])) {
+                        // Update existing contactPerson PIC
+                        $existingCpPic = $existingContactPersonPics->get($cpPicNew['pic_id']);
+                        $existingCpPic->update([
+                            'is_pic_head' => $cpPicNew['is_pic_head']
+                        ]);
+                    } else {
+                        // Create new contactPerson PIC
+                        CustomerContactPersonPIC::create([
+                            'contact_person_id' => $contactPerson->id,
+                            'pic_id' => $cpPicNew['pic_id'],
+                            'is_pic_head' => $cpPicNew['is_pic_head']
+                        ]);
+                    }
+                }
+
+                $cpPicNewIds = array_column($cp_pic_new, 'pic_id');
+                $cpPicsToDelete = $existingContactPersonPics->filter(function ($cpPic) use ($cpPicNewIds) {
+                    return !in_array($cpPic->pic_id, $cpPicNewIds);
+                })->pluck('id');
+
+                // Delete obsolete PICs for the contactPerson
+                CustomerContactPersonPIC::whereIn('id', $cpPicsToDelete)->delete();
+
+                //Handle attachment
+                foreach ($cp['cp_attachments'] as $attachment) {
+                    if (empty($attachment['id'])) {
+                        if (isset($attachment['attachment_file']) && $attachment['attachment_file']->isValid()) {
+                            $file = $attachment['attachment_file'];
+                            $fileName = $file->getClientOriginalName();
+                            $path = $file->storeAs(
+                                "customers/{$customer->customer_pid}/contact-person/{$contactPerson->cp_pid}/attachments",
+                                $fileName,
+                                's3'
+                            );
+
+                            // Create a new attachment record in the database
+                            $contactPerson->attachments()->create([
+                                'attachment_path' => $path,
+                                'type' => 'identity_document'
+                            ]);
+                        } else {
+                            Log::error('Invalid File:', ['file' => $attachment['attachment_file']]);
+                        }
+                    }
+                }
+
+                //Delete CP attachment
+                $cpIdsToDeleteAttachment = json_decode($cp['cp_attachmentDeleteIds'], true);
+                foreach ($cpIdsToDeleteAttachment as $attachment_id) {
+                    $existingAttachment = $contactPerson->attachments()->find($attachment_id);
+                    $oldFilePath = $existingAttachment->attachment_path;
+                    Storage::disk('s3')->delete($oldFilePath);
+                    $existingAttachment->delete();
+                }
+
+                //Handle profile pict
+                foreach ($cp['cp_profile_picture'] as $profilePicture) {
+                    if (empty($profilePicture['id'])) {
+                        if (isset($profilePicture['profile_picturefile']) && $profilePicture['profile_picturefile']->isValid()) {
+                            $file = $profilePicture['profile_picturefile'];
+                            $fileName = $file->getClientOriginalName();
+                            $path = $file->storeAs(
+                                "customers/{$customer->customer_pid}/contact-person/{$contactPerson->cp_pid}/profile_pictures",
+                                $fileName,
+                                's3'
+                            );
+
+                            // Create a new profilePicture record in the database
+                            $contactPerson->profilePicture()->create([
+                                'attachment_path' => $path,
+                                'type' => 'profile_picture'
+                            ]);
+                        } else {
+                            Log::error('Invalid File:', ['file' => $profilePicture['profile_picturefile']]);
+                        }
+                    }
+                }
+
+                //Delete CP profile picture
+                $cpIdsToDeleteProfilePicture = json_decode($cp['cp_profile_pictureDeleteIds'], true);
+                foreach ($cpIdsToDeleteProfilePicture as $pp_id) {
+                    $existingAttachment = $contactPerson->profilePicture()->find($pp_id);
+                    $oldFilePath = $existingAttachment->attachment_path;
+                    Storage::disk('s3')->delete($oldFilePath);
+                    $existingAttachment->delete();
+                }
+            }
+
+            // Get existing PICs for the supplier
+            $existingPics = CustomerPIC::where('customer_id', $request->id)->get()->keyBy('pic_id');
+
+            // Process PIC updates and creations
+            $pic_new = json_decode($request->pic_new, true);
+            foreach ($pic_new as $pic) {
+                if ($existingPics->has($pic['pic_id'])) {
+                    // Update existing PIC
+                    $existingPic = $existingPics->get($pic['pic_id']);
+                    $existingPic->update([
+                        'is_pic_internal' => $pic['is_pic_internal']
+                    ]);
+                } else {
+                    // Create new PIC
+                    CustomerPIC::create([
+                        'pic_id' => $pic['pic_id'],
+                        'customer_id' => $request->id,
+                        'is_pic_internal' => $pic['is_pic_internal']
+                    ]);
+                }
+            }
+
+            // Determine PICs to delete (those not in the `pic_new` array)
+            $picNewIds = array_column($pic_new, 'pic_id');
+            $picsToDelete = $existingPics->filter(function ($pic) use ($picNewIds) {
+                return !in_array($pic->pic_id, $picNewIds);
+            })->pluck('id');
+
+            // Delete obsolete PICs
+            CustomerPIC::whereIn('id', $picsToDelete)->delete();
+
+            if ($request->billing_address != null) {
+                $custBilling = CustomerBillingAddress::where('customer_id', $customer->id)->first();
+
+                if ($custBilling) {
+                    $custBilling->address = $request->billing_address;
+                    $custBilling->city = $request->billing_city;
+                    $custBilling->postal_code = $request->billing_postal_code;
+                    $custBilling->country = $request->billing_country;
+                    $custBilling->save();
+                } else {
+                    $createBillingAddress = CustomerBillingAddress::create([
+                        'customer_id' => $customer->id,
+                        'address' => $request->billing_address,
+                        'city' => $request->billing_city,
+                        'postal_code' => $request->billing_postal_code,
+                        'country' => $request->billing_country
+                    ]);
+                }
+            }
+
+            DB::commit();
             $response = [
                 'data' => '',
                 'meta' => [
-                    'message' => 'You are not authorized to update this customer.',
-                    'status_code' => Response::HTTP_UNAUTHORIZED
+                    'message' => 'Update customer successful.',
+                    'status_code' => Response::HTTP_OK
                 ]
             ];
-            return response()->json($response, Response::HTTP_UNAUTHORIZED);
+            return response()->json($response, Response::HTTP_OK);
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error('Error in customer update:', ['exception' => $e]);
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to update customer.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
         }
-
-        $customer->name = $request->name;
-        $customer->email = $request->email;
-        $customer->nib = $request->nib;
-        $customer->phone = $request->phone;
-        $customer->wa_phone = $request->wa_phone;
-        $customer->address = $request->address;
-        $customer->city = $request->city;
-        $customer->province = $request->province;
-        $customer->country = $request->country;
-        $customer->postal_code = $request->postal_code;
-        $customer->status = $request->status;
-        $customer->customer_firm_id = $request->customer_firm_id;
-        $customer->loyal_customer_program_id = $request->loyal_customer_program_id;
-        $customer->customer_sector_id = $request->customer_sector_id;
-        $customer->save();
-
-        foreach ($request->contactPerson as $cp) {
-            if (isset($cp['cp_id'])) {
-                // Update existing contact person
-                $contactPerson = CustomerContactPerson::find($cp['cp_id']);
-                if ($contactPerson) {
-                    $contactPerson->name = $cp['cp_name'];
-                    $contactPerson->email = $cp['cp_email'];
-                    $contactPerson->nik = $cp['cp_nik'];
-                    $contactPerson->customer_category_id = $cp['cp_category_id'];
-                    $contactPerson->phone = $cp['cp_phone'];
-                    $contactPerson->wa_phone = $cp['cp_wa_phone'];
-                    $contactPerson->address = $cp['cp_address'];
-                    $contactPerson->city = $cp['cp_city'];
-                    $contactPerson->province = $cp['cp_province'];
-                    $contactPerson->country = $cp['cp_country'];
-                    $contactPerson->postal_code = $cp['cp_postal_code'];
-                    $contactPerson->is_pic_company = $cp['is_pic_company'];
-                    $contactPerson->loyal_customer_program_id = $cp['cp_loyal_customer_program_id'];
-                    $contactPerson->save();
-                }
-            } else {
-                $contactPerson = CustomerContactPerson::create([
-                    'name' => $cp['cp_name'],
-                    'customer_id' => $request->id,
-                    'email' => $cp['cp_email'],
-                    'nik' => $cp['cp_nik'],
-                    'customer_category_id' => $cp['cp_category_id'],
-                    'phone' => $cp['cp_phone'],
-                    'wa_phone' => $cp['cp_wa_phone'],
-                    'address' => $cp['cp_address'],
-                    'city' => $cp['cp_city'],
-                    'province' => $cp['cp_province'],
-                    'country' => $cp['cp_country'],
-                    'postal_code' => $cp['cp_postal_code'],
-                    'is_pic_company' => $cp['is_pic_company'],
-                    'loyal_customer_program_id' => $cp['cp_loyal_customer_program_id']
-                ]);
-            }
-
-            // Process PICs for the contact person
-            $existingContactPersonPics = CustomerContactPersonPIC::where('contact_person_id', $contactPerson->id)
-                ->get()->keyBy('pic_id');
-
-            foreach ($cp['cp_pic_new'] as $cpPicNew) {
-                if ($existingContactPersonPics->has($cpPicNew['pic_id'])) {
-                    // Update existing contactPerson PIC
-                    $existingCpPic = $existingContactPersonPics->get($cpPicNew['pic_id']);
-                    $existingCpPic->update([
-                        'is_pic_head' => $cpPicNew['is_pic_head']
-                    ]);
-                } else {
-                    // Create new contactPerson PIC
-                    CustomerContactPersonPIC::create([
-                        'contact_person_id' => $contactPerson->id,
-                        'pic_id' => $cpPicNew['pic_id'],
-                        'is_pic_head' => $cpPicNew['is_pic_head']
-                    ]);
-                }
-            }
-
-            $cpPicNewIds = array_column($cp['cp_pic_new'], 'pic_id');
-            $cpPicsToDelete = $existingContactPersonPics->filter(function ($cpPic) use ($cpPicNewIds) {
-                return !in_array($cpPic->pic_id, $cpPicNewIds);
-            })->pluck('id');
-
-            // Delete obsolete PICs for the contactPerson
-            CustomerContactPersonPIC::whereIn('id', $cpPicsToDelete)->delete();
-        }
-
-        // Get existing PICs for the supplier
-        $existingPics = CustomerPIC::where('customer_id', $request->id)->get()->keyBy('pic_id');
-
-        // Process PIC updates and creations
-        foreach ($request->pic_new as $pic) {
-            if ($existingPics->has($pic['pic_id'])) {
-                // Update existing PIC
-                $existingPic = $existingPics->get($pic['pic_id']);
-                $existingPic->update([
-                    'is_pic_internal' => $pic['is_pic_internal']
-                ]);
-            } else {
-                // Create new PIC
-                CustomerPIC::create([
-                    'pic_id' => $pic['pic_id'],
-                    'customer_id' => $request->id,
-                    'is_pic_internal' => $pic['is_pic_internal']
-                ]);
-            }
-        }
-
-        // Determine PICs to delete (those not in the `pic_new` array)
-        $picNewIds = array_column($request->pic_new, 'pic_id');
-        $picsToDelete = $existingPics->filter(function ($pic) use ($picNewIds) {
-            return !in_array($pic->pic_id, $picNewIds);
-        })->pluck('id');
-
-        // Delete obsolete PICs
-        CustomerPIC::whereIn('id', $picsToDelete)->delete();
-
-        if ($request->billing_address != null) {
-            $custBilling = CustomerBillingAddress::where('customer_id', $customer->id)->first();
-
-            if ($custBilling) {
-                $custBilling->address = $request->billing_address;
-                $custBilling->city = $request->billing_city;
-                $custBilling->postal_code = $request->billing_postal_code;
-                $custBilling->country = $request->billing_country;
-                $custBilling->save();
-            } else {
-                $createBillingAddress = CustomerBillingAddress::create([
-                    'customer_id' => $customer->id,
-                    'address' => $request->billing_address,
-                    'city' => $request->billing_city,
-                    'postal_code' => $request->billing_postal_code,
-                    'country' => $request->billing_country
-                ]);
-            }
-        }
-
-        $response = [
-            'data' => '',
-            'meta' => [
-                'message' => 'Update customer successful.',
-                'status_code' => Response::HTTP_OK
-            ]
-        ];
-        return response()->json($response, Response::HTTP_OK);
     }
 
     public function deleteCustomer(Request $request)
