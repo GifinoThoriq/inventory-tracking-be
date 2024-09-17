@@ -236,7 +236,7 @@ class UsersController extends Controller
                     'province' => $request->province,
                     'country' => $request->country,
                     'postal_code' => $request->postal_code,
-                    'is_pic_company' => $request->is_pic_company,
+                    'is_pic_company' => 1,
                     'loyal_customer_program_id' => $request->loyal_customer_program_id
                 ]);
 
@@ -2353,7 +2353,7 @@ class UsersController extends Controller
                         'province' => $request->province,
                         'country' => $request->country,
                         'postal_code' => $request->postal_code,
-                        'is_pic_company' => $request->is_pic_company
+                        'is_pic_company' => 1
                     ]);
 
                     foreach ($picData as $p) {
@@ -2633,6 +2633,8 @@ class UsersController extends Controller
                 'province' => $supplier->province,
                 'country' => $supplier->country,
                 'postal_code' => $supplier->postal_code,
+                'website' => $supplier->website,
+                'maps_url' => $supplier->maps_url,
                 'status' => $supplier->status,
                 'created_at' => $supplier->created_at,
                 'updated_at' => $supplier->updated_at,
@@ -2683,7 +2685,7 @@ class UsersController extends Controller
             'attachments.*' => 'nullable',
             'attachments.*.id' => 'nullable|string',
             'attachments.*.attachment_file' => 'required_with:attachments',
-            'pic' => 'required|array',
+            'pic' => 'required',
             'pic.*.pic_id' => [
                 'required_with:pic',
                 'string',
@@ -2695,7 +2697,7 @@ class UsersController extends Controller
                 }
             ],
             'pic.*.is_pic_internal' => 'required_with:pic|boolean',
-            'pic_new' => 'required|array',
+            'pic_new' => 'required',
             'pic_new.*.pic_id' => [
                 'required_with:pic_new',
                 'string',
@@ -2715,15 +2717,15 @@ class UsersController extends Controller
                 'distinct', // Ensure all the IDs in the array are distinct
                 'exists:supplier_product,id', // Optionally, you can check if the product IDs exist in the database
             ],
-            'supplier_product_id_new' => [
+            'supplier_products_new' => [
                 'required',
                 'min:1',
             ],
-            'supplier_product_id_new.*' => [
+            'supplier_products_new.*' => [
                 'distinct', // Ensure all the IDs in the array are distinct
                 'exists:supplier_product,id', // Optionally, you can check if the product IDs exist in the database
             ],
-            'contactPerson' => 'required|array',
+            'contactPerson' => 'required',
             'contactPerson.*.cp_id' => 'nullable|exists:supplier_contact_person,id',
             'contactPerson.*.cp_name' => 'required_with:contactPerson|string',
             'contactPerson.*.cp_email' => [
@@ -2857,7 +2859,7 @@ class UsersController extends Controller
                 ->keyBy('product_id');
 
             // Process new and existing supplier products
-            $supplierProductIdNew = json_decode($request->input('supplier_product_id_new'), true);
+            $supplierProductIdNew = json_decode($request->input('supplier_products_new'), true);
             foreach ($supplierProductIdNew as $productIdNew) {
                 if (!$existingProducts->has($productIdNew)) {
                     // Create new mapping if the product does not exist in current supplier mappings
@@ -3022,7 +3024,7 @@ class UsersController extends Controller
                     }
                 }
 
-                $cpPicNewIds = array_column($cp['cp_pic_new'], 'pic_id');
+                $cpPicNewIds = array_column($cp_pic_new, 'pic_id');
                 $cpPicsToDelete = $existingContactPersonPics->filter(function ($cpPic) use ($cpPicNewIds) {
                     return !in_array($cpPic->pic_id, $cpPicNewIds);
                 })->pluck('id');
@@ -3035,7 +3037,8 @@ class UsersController extends Controller
             $existingPics = SupplierPIC::where('supplier_id', $request->id)->get()->keyBy('pic_id');
 
             // Process PIC updates and creations
-            foreach ($request->pic_new as $pic) {
+            $pic_new = json_decode($request->pic_new, true);
+            foreach ($pic_new as $pic) {
                 if ($existingPics->has($pic['pic_id'])) {
                     // Update existing PIC
                     $existingPic = $existingPics->get($pic['pic_id']);
@@ -3053,7 +3056,7 @@ class UsersController extends Controller
             }
 
             // Determine PICs to delete (those not in the `pic_new` array)
-            $picNewIds = array_column($request->pic_new, 'pic_id');
+            $picNewIds = array_column($pic_new, 'pic_id');
             $picsToDelete = $existingPics->filter(function ($pic) use ($picNewIds) {
                 return !in_array($pic->pic_id, $picNewIds);
             })->pluck('id');
@@ -3152,7 +3155,9 @@ class UsersController extends Controller
         $validator = Validator::make($request->all(), [
             'type' => 'nullable',
             'status' => 'nullable',
-            'sort_by' => 'nullable|string'
+            'sort_by' => 'nullable|string',
+            'supplier_product' => 'nullable',
+            'supplier_source' => 'nullable',
         ]);
 
         if ($validator->fails()) {
@@ -3172,6 +3177,8 @@ class UsersController extends Controller
         $type = $request->input('type');
         $status = $request->input('status');
         $sortBy = $request->input('sort_by');
+        $supplierProduct = $request->input('supplier_product');
+        $supplierSource = $request->input('supplier_source');
 
         $query = Supplier::with([
             'pic.employee',
@@ -3189,6 +3196,16 @@ class UsersController extends Controller
 
         if ($type != null) {
             $query->where('type', $type);
+        }
+
+        if ($supplierSource != null) {
+            $query->where('supplier_source_id', $supplierSource);
+        }
+
+        if ($supplierProduct != null) {
+            $query->whereHas('supplierProducts', function ($query) use ($supplierProduct) {
+                $query->where('product_id', $supplierProduct);
+            });
         }
 
         if ($sortBy != null) {
@@ -3292,6 +3309,8 @@ class UsersController extends Controller
                 'province' => $supplier->province,
                 'country' => $supplier->country,
                 'postal_code' => $supplier->postal_code,
+                'website' => $supplier->website,
+                'maps_url' => $supplier->maps_url,
                 'status' => $supplier->status,
                 'created_at' => $supplier->created_at,
                 'updated_at' => $supplier->updated_at,
@@ -3457,6 +3476,8 @@ class UsersController extends Controller
                 'province' => $supplier->province,
                 'country' => $supplier->country,
                 'postal_code' => $supplier->postal_code,
+                'website' => $supplier->website,
+                'maps_url' => $supplier->maps_url,
                 'status' => $supplier->status,
                 'created_at' => $supplier->created_at,
                 'updated_at' => $supplier->updated_at,
