@@ -3158,6 +3158,8 @@ class UsersController extends Controller
             'sort_by' => 'nullable|string',
             'supplier_product' => 'nullable',
             'supplier_source' => 'nullable',
+            'province' => 'nullable',
+            'city' => 'nullable'
         ]);
 
         if ($validator->fails()) {
@@ -3179,6 +3181,8 @@ class UsersController extends Controller
         $sortBy = $request->input('sort_by');
         $supplierProduct = $request->input('supplier_product');
         $supplierSource = $request->input('supplier_source');
+        $province = $request->input('province');
+        $city = $request->input('city');
 
         $query = Supplier::with([
             'pic.employee',
@@ -3206,6 +3210,14 @@ class UsersController extends Controller
             $query->whereHas('supplierProducts', function ($query) use ($supplierProduct) {
                 $query->where('product_id', $supplierProduct);
             });
+        }
+
+        if ($province != null) {
+            $query->where('province', $province);
+        }
+
+        if ($city != null) {
+            $query->where('city', $city);
         }
 
         if ($sortBy != null) {
