@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\API\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\RoleAction;
 use App\Models\RoleCategory;
 use App\Models\RoleMapping;
 use App\Models\Roles;
@@ -14,12 +15,23 @@ use Symfony\Component\HttpFoundation\Response;
 
 class RoleController extends Controller
 {
-    public function getAllRoles()
+    public function getAllRoles(Request $request)
     {
-        $roles = Roles::orderBy('id', 'asc')->get();
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+
+        $roles = Roles::with('actions')
+            ->orderBy('id', 'asc')
+            ->paginate($perPage, ['*'], 'page', $page);
 
         $response = [
-            'data' => $roles,
+            'data' => $roles->items(),
+            'pagination' => [
+                'current_page' => $roles->currentPage(),
+                'per_page' => $roles->perPage(),
+                'total' => $roles->total(),
+                'last_page' => $roles->lastPage(),
+            ],
             'meta' => [
                 'message' => 'Roles data retrieved.',
                 'status_code' => Response::HTTP_OK
@@ -32,23 +44,51 @@ class RoleController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'title' => 'required|string',
-            'slug' => 'required|string|unique:roles,slug|regex:/^[a-z_]+$/',
+            'action_slug' => 'required|array'
         ]);
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
+
+        $slug = strtolower(str_replace(' ', '_', $request->title));
+
+        $checkRole = Roles::where('slug', $slug)->first();
+        if ($checkRole) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to create role. Duplicate role found.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
+
         $result = Roles::create([
             'title' => $request->title,
-            'slug' => $request->slug
+            'slug' => $slug
         ]);
 
         if ($result) {
+
+            $action_slugs = $request->action_slug;
+
+            foreach ($action_slugs as $slug) {
+                $role_mapping = RoleMapping::create([
+                    'role_id' => $request->role_id,
+                    'action_slug' => $slug
+                ]);
+            }
+
             $response = [
                 'data' => '',
                 'meta' => [
@@ -69,38 +109,90 @@ class RoleController extends Controller
         }
     }
 
-    public function assignRole(Request $request)
+    public function editRole(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'role_id' => 'required|string',
-            'role_action_id' => 'required|array',
+            'id' => 'required',
+            'title' => 'required|string',
+            'action_slug' => 'required|array',
+            'action_slug_new' => 'required|array'
         ]);
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
-        $action_ids = $request->role_action_id;
+        $role = Roles::where('id', $request->id)->first();
+        $slug = strtolower(str_replace(' ', '_', $request->title));
+        $role->title = $request->title;
+        $role->slug = $slug;
+        $role->save();
 
-        foreach ($action_ids as $id) {
-            $data = [
-                'role_id' => $request->role_id,
-                'role_action_id' => $id
-            ];
+        $currentActions = $role->actions->pluck('slug')->toArray();
+        $actionsToAdd = array_diff($request->action_slug_new, $currentActions);
+        $actionsToRemove = array_diff($currentActions, $request->action_slug_new);
 
+        // Add new actions to the role
+        if (!empty($actionsToAdd)) {
+            $actions = RoleAction::whereIn('slug', $actionsToAdd)->get();
 
-            $checkMapping = RoleMapping::where($data)->first();
-
-            if ($checkMapping) {
-                $checkMapping->delete();
-            } else {
-                $createMapping = RoleMapping::create($data);
+            foreach ($actions as $action) {
+                RoleMapping::create([
+                    'role_id' => $role->id,
+                    'action_slug' => $action->slug
+                ]);
             }
         }
+
+        // Remove old actions from the role
+        if (!empty($actionsToRemove)) {
+            $actions = RoleAction::whereIn('slug', $actionsToRemove)->get();
+
+            foreach ($actions as $action) {
+                RoleMapping::where('role_id', $role->id)
+                    ->where('action_slug', $action->slug)
+                    ->delete();
+            }
+        }
+
+        $response = [
+            'data' => '',
+            'meta' => [
+                'message' => 'Role successfully created.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function assignRole(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'user_id' => 'required',
+            'role_id' => 'required',
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $user = User::where('id', $request->user_id)->first();
+        $user->role_id = $request->role_id;
+        $user->save();
 
         $response = [
             'data' => '',
@@ -205,10 +297,10 @@ class RoleController extends Controller
 
     public function getActionOptions(Request $request)
     {
-        $categories = RoleCategory::with(['subCategories.actions'])->get();
+        $actions = RoleAction::all();
 
         $response = [
-            'data' => $categories,
+            'data' => $actions,
             'meta' => [
                 'message' => 'Role action options found.',
                 'status_code' => Response::HTTP_OK

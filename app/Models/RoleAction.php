@@ -18,16 +18,13 @@ class RoleAction extends Model
 
     protected $hidden = [
         'created_at',
-        'updated_at'
+        'updated_at',
+        'laravel_through_key'
     ];
 
-    public function roles()
+    public function roleMappings()
     {
-        return $this->belongsToMany(Roles::class, 'role_mapping', 'role_action_id', 'role_id');
+        return $this->hasMany(RoleMapping::class, 'action_slug', 'slug');
     }
 
-    public function subCategory()
-    {
-        return $this->belongsTo(RoleSubCategory::class, 'sub_category_id');
-    }
 }

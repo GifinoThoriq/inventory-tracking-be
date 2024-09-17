@@ -21,32 +21,21 @@ class Roles extends Model
         "updated_at"
     ];
 
+    public function roleMappings()
+    {
+        return $this->hasMany(RoleMapping::class, 'role_id', 'id');
+    }
+
     public function actions()
     {
-        return $this->belongsToMany(RoleAction::class, 'role_mapping', 'role_id', 'role_action_id');
-    }
-
-    public function subCategories()
-    {
         return $this->hasManyThrough(
-            RoleSubCategory::class,
-            RoleAction::class,
-            'id', // Foreign key on RoleAction table
-            'id', // Foreign key on RoleSubCategory table
-            'id', // Local key on Role table
-            'sub_category_id'
+            RoleAction::class,    // Target model
+            RoleMapping::class,   // Intermediate model
+            'role_id',            // Foreign key on RoleMapping
+            'slug',               // Foreign key on RoleAction (slug)
+            'id',                 // Local key on Role
+            'action_slug'         // Local key on RoleMapping
         );
     }
 
-    public function categories()
-    {
-        return $this->hasManyThrough(
-            RoleCategory::class,
-            RoleSubCategory::class,
-            'id', // Foreign key on RoleSubCategory table
-            'id', // Foreign key on RoleCategory table
-            'id', // Local key on Role table
-            'category_id' // Local key on RoleSubCategory table
-        );
-    }
 }

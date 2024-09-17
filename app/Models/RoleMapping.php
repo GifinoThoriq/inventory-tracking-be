@@ -13,6 +13,11 @@ class RoleMapping extends Model
 
     protected $fillable = [
         'role_id',
-        'role_action_id',
+        'action_slug',
     ];
+
+    public function action()
+    {
+        return $this->belongsTo(RoleAction::class, 'action_slug', 'slug');
+    }
 }

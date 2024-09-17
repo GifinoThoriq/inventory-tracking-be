@@ -13,7 +13,6 @@ return new class extends Migration
     {
         Schema::create('role_action', function (Blueprint $table) {
             $table->id();
-            $table->string('sub_category_id');
             $table->string('title');
             $table->string('slug', 200);
             $table->timestamps();

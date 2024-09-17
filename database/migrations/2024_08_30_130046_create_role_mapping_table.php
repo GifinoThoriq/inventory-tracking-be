@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('role_mapping', function (Blueprint $table) {
             $table->id();
             $table->string('role_id');
-            $table->string('role_action_id');
+            $table->string('action_slug');
             $table->timestamps();
         });
     }
