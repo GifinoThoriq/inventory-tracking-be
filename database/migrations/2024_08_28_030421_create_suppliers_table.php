@@ -18,6 +18,7 @@ return new class extends Migration
             $table->string('email')->unique();
             $table->string('nib')->nullable();
             $table->string('phone')->nullable();
+            $table->string('wa_phone')->nullable();
             $table->enum('type', ['person', 'company']);
             $table->longText('address');
             $table->string('city');

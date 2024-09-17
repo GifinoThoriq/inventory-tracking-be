@@ -78,4 +78,9 @@ class Supplier extends Model
         return $this->hasMany(SupplierPIC::class, 'supplier_id', 'id');
     }
 
+    public function attachments()
+    {
+        return $this->morphMany(CustomerAttachment::class, 'attachable');
+    }
+
 }

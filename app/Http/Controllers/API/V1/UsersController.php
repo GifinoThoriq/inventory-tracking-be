@@ -174,7 +174,7 @@ class UsersController extends Controller
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
-        Log::info($request->all());
+
         DB::beginTransaction();
 
         try {
@@ -236,12 +236,11 @@ class UsersController extends Controller
                     'province' => $request->province,
                     'country' => $request->country,
                     'postal_code' => $request->postal_code,
-                    'is_pic_company' => 1,
+                    'is_pic_company' => $request->is_pic_company,
                     'loyal_customer_program_id' => $request->loyal_customer_program_id
                 ]);
 
                 foreach ($picData as $p) {
-                    Log::info('test PIC');
                     $createPic = CustomerContactPersonPIC::create([
                         'pic_id' => $p['pic_id'],
                         'contact_person_id' => $createContactPerson->id,
@@ -265,6 +264,7 @@ class UsersController extends Controller
                         Log::error('Invalid File:', ['file' => $attachment]);
                     }
                 }
+
                 if ($request->hasFile('profile_picture')) {
                     foreach ($request->file('profile_picture') as $profilePict) {
                         if ($profilePict->isValid()) {
@@ -286,7 +286,6 @@ class UsersController extends Controller
                 }
             } else {
                 foreach ($request->contactPerson as $cp) {
-                    Log::info($cp);
                     $createContactPerson = CustomerContactPerson::create([
                         'name' => $cp['cp_name'],
                         'customer_id' => $createCustomer->id,
@@ -300,7 +299,7 @@ class UsersController extends Controller
                         'province' => $cp['cp_province'],
                         'country' => $cp['cp_country'],
                         'postal_code' => $cp['cp_postal_code'],
-                        'is_pic_company' => 1,
+                        'is_pic_company' => $cp['is_pic_company'],
                         'loyal_customer_program_id' => $cp['cp_loyal_customer_program_id']
                     ]);
 
@@ -310,9 +309,10 @@ class UsersController extends Controller
                         $create_pic = CustomerContactPersonPIC::create([
                             'contact_person_id' => $createContactPerson->id,
                             'pic_id' => $pic['pic_id'],
-                            'is_pic_head' => 1,
+                            'is_pic_head' => $pic['is_pic_head'],
                         ]);
                     }
+
                     if (isset($cp['cp_attachments']) && is_array($cp['cp_attachments'])) {
                         foreach ($cp['cp_attachments'] as $attachment) {
                             if ($attachment->isValid()) {
@@ -1084,7 +1084,36 @@ class UsersController extends Controller
                 $custBilling->delete();
             }
 
-            $customerContactPerson = CustomerContactPerson::where('customer_id', $request->id)->delete();
+            //Delete customer attachment
+            $idsToDeleteAttachment = CustomerAttachment::where('attachable_id', $customer->id)->get();
+            foreach ($idsToDeleteAttachment as $attachment_id) {
+                $existingAttachment = $customer->attachments()->find($attachment_id);
+                $oldFilePath = $existingAttachment->attachment_path;
+                Storage::disk('s3')->delete($oldFilePath);
+                $existingAttachment->delete();
+            }
+
+            $customerContactPerson = CustomerContactPerson::where('customer_id', $request->id)->get();
+
+            //Delete CP attachment
+            $idsToDeleteAttachment = CustomerAttachment::where('attachable_id', $customerContactPerson->id)->get();
+            foreach ($idsToDeleteAttachment as $attachment_id) {
+                $existingAttachment = $customer->attachments()->find($attachment_id);
+                if ($existingAttachment) {
+                    $oldFilePath = $existingAttachment->attachment_path;
+                    Storage::disk('s3')->delete($oldFilePath);
+                    $existingAttachment->delete();
+                }
+
+                $existingPP = $customer->profilePicture()->find($attachment_id);
+                if ($existingPP) {
+                    $oldFilePPPath = $existingPP->attachment_path;
+                    Storage::disk('s3')->delete($oldFilePPPath);
+                    $existingPP->delete();
+                }
+            }
+
+            CustomerContactPerson::where('customer_id', $request->id)->delete();
             $customerPIC = CustomerPIC::where('customer_id', $request->id)->delete();
             $customer->delete();
 
@@ -1153,7 +1182,10 @@ class UsersController extends Controller
                 'contactPerson.loyalCustomer',
                 'loyalCustomer',
                 'customerSector',
-                'customerFirm'
+                'customerFirm',
+                'attachments',
+                'contactPerson.attachments',
+                'contactPerson.profilePicture'
             ]);
         } else {
             $query = Customer::whereHas('pic', function ($query) {
@@ -1167,7 +1199,10 @@ class UsersController extends Controller
                     'contactPerson.loyalCustomer',
                     'loyalCustomer',
                     'customerSector',
-                    'customerFirm'
+                    'customerFirm',
+                    'attachments',
+                    'contactPerson.attachments',
+                    'contactPerson.profilePicture'
                 ]);
         }
 
@@ -1227,6 +1262,26 @@ class UsersController extends Controller
                     ];
                 });
 
+                $attachments = $contactPerson->attachments->map(function ($attachment) {
+                    return [
+                        'id' => $attachment->id,
+                        'attachment_path' => $attachment->attachment_path,
+                        'type' => $attachment->type,
+                        'file_name' => basename($attachment->attachment_path), // Extract file name from path
+                        'file_url' => Storage::disk('s3')->url($attachment->attachment_path), // Generate URL for S3 storage
+                    ];
+                });
+
+                $profilePictures = $contactPerson->profilePicture->map(function ($profilePicture) {
+                    return [
+                        'id' => $profilePicture->id,
+                        'attachment_path' => $profilePicture->attachment_path,
+                        'type' => $profilePicture->type,
+                        'file_name' => basename($profilePicture->attachment_path), // Extract file name from path
+                        'file_url' => Storage::disk('s3')->url($profilePicture->attachment_path), // Generate URL for S3 storage
+                    ];
+                });
+
                 return [
                     'id' => $contactPerson->id,
                     'name' => $contactPerson->name,
@@ -1254,6 +1309,18 @@ class UsersController extends Controller
                         'description' => $contactPerson->loyalCustomer->description,
                     ],
                     'pic' => $pic,
+                    'cp_attachments' => $attachments,
+                    'cp_profile_picture' => $profilePictures
+                ];
+            });
+
+            $attachments = $customer->attachments->map(function ($attachment) {
+                return [
+                    'id' => $attachment->id,
+                    'attachment_path' => $attachment->attachment_path,
+                    'type' => $attachment->type,
+                    'file_name' => basename($attachment->attachment_path), // Extract file name from path
+                    'file_url' => Storage::disk('s3')->url($attachment->attachment_path), // Generate URL for S3 storage
                 ];
             });
 
@@ -1282,6 +1349,7 @@ class UsersController extends Controller
                 'loyal_customer' => $customer->loyalCustomer,
                 'customer_sector' => $customer->customerSector,
                 'customer_firm' => $customer->customerFirm,
+                'attachments' => $attachments,
             ];
         });
 
@@ -1334,7 +1402,10 @@ class UsersController extends Controller
                     'contactPerson.loyalCustomer',
                     'loyalCustomer',
                     'customerSector',
-                    'customerFirm'
+                    'customerFirm',
+                    'attachments',
+                    'contactPerson.attachments',
+                    'contactPerson.profilePicture'
                 ])
                     ->where('name', 'LIKE', "%{$searchTerm}%")
                     ->paginate($perPage, ['*'], 'page', $page);
@@ -1350,7 +1421,10 @@ class UsersController extends Controller
                         'contactPerson.loyalCustomer',
                         'loyalCustomer',
                         'customerSector',
-                        'customerFirm'
+                        'customerFirm',
+                        'attachments',
+                        'contactPerson.attachments',
+                        'contactPerson.profilePicture'
                     ])->where('name', 'LIKE', "%{$searchTerm}%")
                     ->paginate($perPage, ['*'], 'page', $page);
             }
@@ -1365,7 +1439,10 @@ class UsersController extends Controller
                     'contactPerson.loyalCustomer',
                     'loyalCustomer',
                     'customerSector',
-                    'customerFirm'
+                    'customerFirm',
+                    'attachments',
+                    'contactPerson.attachments',
+                    'contactPerson.profilePicture'
                 ])->paginate($perPage, ['*'], 'page', $page);
             } else {
                 $customers = Customer::whereHas('pic', function ($query) {
@@ -1379,7 +1456,10 @@ class UsersController extends Controller
                         'contactPerson.loyalCustomer',
                         'loyalCustomer',
                         'customerSector',
-                        'customerFirm'
+                        'customerFirm',
+                        'attachments',
+                        'contactPerson.attachments',
+                        'contactPerson.profilePicture'
                     ])->paginate($perPage, ['*'], 'page', $page);
             }
         }
@@ -1401,6 +1481,26 @@ class UsersController extends Controller
                         'pic_id' => $pic->pic_id,
                         'is_pic_head' => $pic->is_pic_head,
                         'name' => $pic->employee->name,
+                    ];
+                });
+
+                $attachments = $contactPerson->attachments->map(function ($attachment) {
+                    return [
+                        'id' => $attachment->id,
+                        'attachment_path' => $attachment->attachment_path,
+                        'type' => $attachment->type,
+                        'file_name' => basename($attachment->attachment_path), // Extract file name from path
+                        'file_url' => Storage::disk('s3')->url($attachment->attachment_path), // Generate URL for S3 storage
+                    ];
+                });
+
+                $profilePictures = $contactPerson->profilePicture->map(function ($profilePicture) {
+                    return [
+                        'id' => $profilePicture->id,
+                        'attachment_path' => $profilePicture->attachment_path,
+                        'type' => $profilePicture->type,
+                        'file_name' => basename($profilePicture->attachment_path), // Extract file name from path
+                        'file_url' => Storage::disk('s3')->url($profilePicture->attachment_path), // Generate URL for S3 storage
                     ];
                 });
 
@@ -1431,6 +1531,18 @@ class UsersController extends Controller
                         'description' => $contactPerson->loyalCustomer->description,
                     ],
                     'pic' => $pic,
+                    'cp_attachments' => $attachments,
+                    'cp_profile_picture' => $profilePictures
+                ];
+            });
+
+            $attachments = $customer->attachments->map(function ($attachment) {
+                return [
+                    'id' => $attachment->id,
+                    'attachment_path' => $attachment->attachment_path,
+                    'type' => $attachment->type,
+                    'file_name' => basename($attachment->attachment_path), // Extract file name from path
+                    'file_url' => Storage::disk('s3')->url($attachment->attachment_path), // Generate URL for S3 storage
                 ];
             });
 
@@ -1459,6 +1571,7 @@ class UsersController extends Controller
                 'loyal_customer' => $customer->loyalCustomer,
                 'customer_sector' => $customer->customerSector,
                 'customer_firm' => $customer->customerFirm,
+                'attachments' => $attachments,
             ];
         });
 
@@ -2096,18 +2209,17 @@ class UsersController extends Controller
             'status' => 'required|boolean',
             'supplier_source_id' => 'required',
             'type' => 'required|in:person,company',
-            'supplier_products' => 'required|array',
-            'supplier_products.*.product_id' => [
-                'required_with:supplier_products',
-                'exists:supplier_product,id',
-                function ($attribute, $value, $fail) use ($request) {
-                    $supplier_products = array_column($request->supplier_products, 'product_id');
-                    if (count(array_filter($supplier_products)) !== count(array_unique(array_filter($supplier_products)))) {
-                        $fail('The ' . $attribute . ' has a duplicate supplier product within the supplier products array.');
-                    }
-                }
+            'attachments.*' => 'nullable|file|mimes:pdf,jpg,png|max:10240',
+            'profile_picture.*' => 'nullable|file|mimes:jpg,png|max:5120',
+            'supplier_product_id' => [
+                'required',
+                'min:1',
             ],
-            'pic' => 'required|array',
+            'supplier_product_id.*' => [
+                'distinct', // Ensure all the IDs in the array are distinct
+                'exists:supplier_product,id', // Optionally, you can check if the product IDs exist in the database
+            ],
+            'pic' => 'required',
             'pic.*.pic_id' => [
                 'required_with:pic',
                 'string',
@@ -2120,7 +2232,7 @@ class UsersController extends Controller
                 }
             ],
             'pic.*.is_pic_internal' => 'required_with:pic|boolean',
-            'contactPerson' => 'nullable|array',
+            'contactPerson' => 'nullable',
             'contactPerson.*.cp_name' => 'required_with:contactPerson|string',
             'contactPerson.*.cp_email' => [
                 'required_with:contactPerson',
@@ -2146,7 +2258,7 @@ class UsersController extends Controller
             'contactPerson.*.cp_country' => 'required_with:contactPerson|string',
             'contactPerson.*.cp_postal_code' => 'required_with:contactPerson|string',
             'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
-            'contactPerson.*.cp_pic' => 'nullable|array',
+            'contactPerson.*.cp_pic' => 'nullable',
             'contactPerson.*.cp_pic.*.pic_id' => [
                 'required_with:contactPerson.*.cp_pic',
                 'string',
@@ -2159,6 +2271,8 @@ class UsersController extends Controller
                 }
             ],
             'contactPerson.*.cp_pic.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic|boolean',
+            'contactPerson.*.cp_attachments.*' => 'nullable|file|mimes:pdf,jpg,png|max:10240',
+            'contactPerson.*.cp_profile_picture.*' => 'nullable|file|mimes:jpg,png|max:5120'
         ]);
 
         if ($validator->fails()) {
@@ -2172,103 +2286,215 @@ class UsersController extends Controller
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
-        $createSupplier = Supplier::create([
-            'name' => $request->name,
-            'email' => $request->email,
-            'nib' => $request->nib,
-            'phone' => $request->phone,
-            'wa_phone' => $request->wa_phone,
-            'type' => $request->type,
-            'address' => $request->address,
-            'city' => $request->city,
-            'province' => $request->province,
-            'country' => $request->country,
-            'postal_code' => $request->postal_code,
-            'website' => $request->website,
-            'maps_url' => $request->maps_url,
-            'status' => $request->status,
-            'supplier_source_id' => $request->supplier_source_id,
-        ]);
+        DB::beginTransaction();
 
-        if ($createSupplier) {
+        try {
+            $createSupplier = Supplier::create([
+                'name' => $request->name,
+                'email' => $request->email,
+                'nib' => $request->nib,
+                'phone' => $request->phone,
+                'wa_phone' => $request->wa_phone,
+                'type' => $request->type,
+                'address' => $request->address,
+                'city' => $request->city,
+                'province' => $request->province,
+                'country' => $request->country,
+                'postal_code' => $request->postal_code,
+                'website' => $request->website,
+                'maps_url' => $request->maps_url,
+                'status' => $request->status,
+                'supplier_source_id' => $request->supplier_source_id,
+            ]);
 
-            foreach ($request->supplier_products as $sp) {
-                $createSupplierProducts = SupplierProductMapping::create([
-                    'product_id' => $sp['product_id'],
-                    'supplier_id' => $createSupplier->id
-                ]);
-            }
+            if ($createSupplier) {
 
-            if ($request->type == 'person') {
-                $createContactPerson = SupplierContactPerson::create([
-                    'name' => $request->name,
-                    'supplier_id' => $createSupplier->id,
-                    'email' => $request->email,
-                    'nik' => $request->nib,
-                    'phone' => $request->phone,
-                    'wa_phone' => $request->wa_phone,
-                    'address' => $request->address,
-                    'city' => $request->city,
-                    'province' => $request->province,
-                    'country' => $request->country,
-                    'postal_code' => $request->postal_code,
-                    'is_pic_company' => 1
-                ]);
+                $picData = json_decode($request->input('pic'), true);
 
-                foreach ($request->pic as $p) {
-                    $createPic = SupplierContactPersonPIC::create([
-                        'pic_id' => $p['pic_id'],
-                        'contact_person_id' => $createContactPerson->id,
-                        'is_pic_head' => $p['is_pic_internal']
-                    ]);
-                }
-            } else {
-                foreach ($request->contactPerson as $cp) {
-                    $createContactPerson = SupplierContactPerson::create([
-                        'name' => $cp['cp_name'],
-                        'supplier_id' => $createSupplier->id,
-                        'email' => $cp['cp_email'],
-                        'nik' => $cp['cp_nik'],
-                        'phone' => $cp['cp_phone'],
-                        'wa_phone' => $cp['cp_wa_phone'],
-                        'address' => $cp['cp_address'],
-                        'city' => $cp['cp_city'],
-                        'province' => $cp['cp_province'],
-                        'country' => $cp['cp_country'],
-                        'postal_code' => $cp['cp_postal_code'],
-                        'is_pic_company' => $cp['is_pic_company']
-                    ]);
+                //Add Supplier Attachments
+                if ($request->hasFile('attachments')) {
+                    foreach ($request->file('attachments') as $attachment) {
+                        if ($attachment->isValid()) {
+                            $fileName = $attachment->getClientOriginalName();
+                            $path = $attachment->storeAs(
+                                "suppliers/{$createSupplier->supplier_pid}/attachments",
+                                $fileName,
+                                's3'
+                            );
 
-                    if (isset($cp['cp_pic']) && is_array($cp['cp_pic'])) {
-                        foreach ($cp['cp_pic'] as $pic) {
-                            // Create the pic record associated with the contact person
-                            $create_pic = SupplierContactPersonPIC::create([
-                                'contact_person_id' => $createContactPerson->id,
-                                'pic_id' => $pic['pic_id'],
-                                'is_pic_head' => $pic['is_pic_head'],
+                            $createSupplier->attachments()->create([
+                                'attachment_path' => $path,
+                                'type' => 'identity_document'
                             ]);
+                        } else {
+                            Log::error('Invalid File:', ['file' => $attachment]);
                         }
                     }
                 }
-            }
 
-            foreach ($request->pic as $p) {
-                $createPic = SupplierPIC::create([
-                    'pic_id' => $p['pic_id'],
-                    'supplier_id' => $createSupplier->id,
-                    'is_pic_internal' => $p['is_pic_internal']
-                ]);
-            }
+                $supplierProduct = json_decode($request->input('supplier_product_id'), true);
+                foreach ($supplierProduct as $sp_id) {
+                    $createSupplierProducts = SupplierProductMapping::create([
+                        'product_id' => $sp_id,
+                        'supplier_id' => $createSupplier->id
+                    ]);
+                }
 
-            $response = [
-                'data' => '',
-                'meta' => [
-                    'message' => 'Successfully create suppliers.',
-                    'status_code' => Response::HTTP_OK
-                ]
-            ];
-            return response()->json($response, Response::HTTP_OK);
-        } else {
+                if ($request->type == 'person') {
+                    $createContactPerson = SupplierContactPerson::create([
+                        'name' => $request->name,
+                        'supplier_id' => $createSupplier->id,
+                        'email' => $request->email,
+                        'nik' => $request->nib,
+                        'phone' => $request->phone,
+                        'wa_phone' => $request->wa_phone,
+                        'address' => $request->address,
+                        'city' => $request->city,
+                        'province' => $request->province,
+                        'country' => $request->country,
+                        'postal_code' => $request->postal_code,
+                        'is_pic_company' => $request->is_pic_company
+                    ]);
+
+                    foreach ($picData as $p) {
+                        $createPic = SupplierContactPersonPIC::create([
+                            'pic_id' => $p['pic_id'],
+                            'contact_person_id' => $createContactPerson->id,
+                            'is_pic_head' => $p['is_pic_internal']
+                        ]);
+                    }
+
+                    //Add CP Attachment
+                    foreach ($request->file('attachments') as $attachment) {
+                        if ($attachment->isValid()) {
+                            $fileName = $attachment->getClientOriginalName();
+                            $path = $attachment->storeAs(
+                                "suppliers/{$createSupplier->supplier_pid}/contact-person/{$createContactPerson->cp_pid}/attachments",
+                                $fileName,
+                                's3'
+                            );
+                            $createContactPerson->attachments()->create([
+                                'attachment_path' => $path,
+                                'type' => 'identity_document'
+                            ]);
+                        } else {
+                            Log::error('Invalid File:', ['file' => $attachment]);
+                        }
+                    }
+
+                    //Add CP Profile Pict
+                    if ($request->hasFile('profile_picture')) {
+                        foreach ($request->file('profile_picture') as $profilePict) {
+                            if ($profilePict->isValid()) {
+                                $fileName = $profilePict->getClientOriginalName();
+                                $path = $profilePict->storeAs(
+                                    "suppliers/{$createSupplier->supplier_pid}/contact-person/{$createContactPerson->cp_pid}/profile-pictures",
+                                    $fileName,
+                                    's3'
+                                );
+
+                                $createContactPerson->profilePicture()->create([
+                                    'attachment_path' => $path,
+                                    'type' => 'profile_picture'
+                                ]);
+                            } else {
+                                Log::error('Invalid File:', ['file' => $profilePict]);
+                            }
+                        }
+                    }
+                } else {
+                    foreach ($request->contactPerson as $cp) {
+                        $createContactPerson = SupplierContactPerson::create([
+                            'name' => $cp['cp_name'],
+                            'supplier_id' => $createSupplier->id,
+                            'email' => $cp['cp_email'],
+                            'nik' => $cp['cp_nik'],
+                            'phone' => $cp['cp_phone'],
+                            'wa_phone' => $cp['cp_wa_phone'],
+                            'address' => $cp['cp_address'],
+                            'city' => $cp['cp_city'],
+                            'province' => $cp['cp_province'],
+                            'country' => $cp['cp_country'],
+                            'postal_code' => $cp['cp_postal_code'],
+                            'is_pic_company' => $cp['is_pic_company']
+                        ]);
+
+                        $cp_pic_data = json_decode($cp['cp_pic'], true);
+                        if (isset($cp_pic_data) && is_array($cp_pic_data)) {
+                            foreach ($cp_pic_data as $pic) {
+                                // Create the pic record associated with the contact person
+                                $create_pic = SupplierContactPersonPIC::create([
+                                    'contact_person_id' => $createContactPerson->id,
+                                    'pic_id' => $pic['pic_id'],
+                                    'is_pic_head' => $pic['is_pic_head'],
+                                ]);
+                            }
+                        }
+
+                        //Add CP Attachments
+                        if (isset($cp['cp_attachments']) && is_array($cp['cp_attachments'])) {
+                            foreach ($cp['cp_attachments'] as $attachment) {
+                                if ($attachment->isValid()) {
+                                    $fileName = $attachment->getClientOriginalName();
+                                    $path = $attachment->storeAs(
+                                        "suppliers/{$createSupplier->supplier_pid}/contact-person/{$createContactPerson->cp_pid}/attachments",
+                                        $fileName,
+                                        's3'
+                                    );
+                                    $createContactPerson->attachments()->create([
+                                        'attachment_path' => $path,
+                                        'type' => 'identity_document'
+                                    ]);
+                                } else {
+                                    Log::error('Invalid File:', ['file' => $attachment]);
+                                }
+                            }
+                        }
+
+                        //Add CP Profile Pict
+                        if (isset($cp['cp_profile_picture'])) {
+                            foreach ($cp['cp_profile_picture'] as $profilePicture) {
+                                if ($profilePicture->isValid()) {
+                                    $fileName = $profilePicture->getClientOriginalName();
+                                    $path = $profilePicture->storeAs(
+                                        "suppliers/{$createSupplier->supplier_pid}/contact-person/{$createContactPerson->cp_pid}/profile-pictures",
+                                        $fileName,
+                                        's3'
+                                    );
+                                    $createContactPerson->profilePicture()->create([
+                                        'attachment_path' => $path,
+                                        'type' => 'profile_picture'
+                                    ]);
+                                } else {
+                                    Log::error('Invalid File:', ['file' => $attachment]);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                foreach ($picData as $p) {
+                    $createPic = SupplierPIC::create([
+                        'pic_id' => $p['pic_id'],
+                        'supplier_id' => $createSupplier->id,
+                        'is_pic_internal' => $p['is_pic_internal']
+                    ]);
+                }
+
+                DB::commit();
+
+                $response = [
+                    'data' => '',
+                    'meta' => [
+                        'message' => 'Successfully create suppliers.',
+                        'status_code' => Response::HTTP_OK
+                    ]
+                ];
+                return response()->json($response, Response::HTTP_OK);
+            }
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error('Security audit: Failed to add supplier ' . $e);
             $response = [
                 'data' => '',
                 'meta' => [
@@ -2286,14 +2512,30 @@ class UsersController extends Controller
         $page = $request->query('page', 1);
 
         if ($this->user->role_id == 1) {
-            $suppliers = Supplier::with(['pic.employee', 'supplierSource', 'contactPerson.pic.employee', 'supplierProducts.product'])
+            $suppliers = Supplier::with([
+                'pic.employee',
+                'supplierSource',
+                'contactPerson.pic.employee',
+                'supplierProducts.product',
+                'attachments',
+                'contactPerson.attachments',
+                'contactPerson.profilePicture'
+            ])
                 ->orderBy('supplier_pid', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         } else {
             $suppliers = Supplier::whereHas('pic', function ($query) {
                 $query->where('pic_id', $this->user->id);
             })
-                ->with(['pic.employee', 'supplierSource', 'contactPerson.pic.employee', 'supplierProducts.product'])
+                ->with([
+                    'pic.employee',
+                    'supplierSource',
+                    'contactPerson.pic.employee',
+                    'supplierProducts.product',
+                    'attachments',
+                    'contactPerson.attachments',
+                    'contactPerson.profilePicture'
+                ])
                 ->orderBy('supplier_pid', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         }
@@ -2328,6 +2570,26 @@ class UsersController extends Controller
                     ];
                 });
 
+                $attachments = $contactPerson->attachments->map(function ($attachment) {
+                    return [
+                        'id' => $attachment->id,
+                        'attachment_path' => $attachment->attachment_path,
+                        'type' => $attachment->type,
+                        'file_name' => basename($attachment->attachment_path), // Extract file name from path
+                        'file_url' => Storage::disk('s3')->url($attachment->attachment_path), // Generate URL for S3 storage
+                    ];
+                });
+
+                $profilePictures = $contactPerson->profilePicture->map(function ($profilePicture) {
+                    return [
+                        'id' => $profilePicture->id,
+                        'attachment_path' => $profilePicture->attachment_path,
+                        'type' => $profilePicture->type,
+                        'file_name' => basename($profilePicture->attachment_path), // Extract file name from path
+                        'file_url' => Storage::disk('s3')->url($profilePicture->attachment_path), // Generate URL for S3 storage
+                    ];
+                });
+
                 return [
                     'cp_id' => $contactPerson->id,
                     'cp_name' => $contactPerson->name,
@@ -2341,7 +2603,19 @@ class UsersController extends Controller
                     'cp_country' => $contactPerson->country,
                     'cp_postal_code' => $contactPerson->postal_code,
                     'pic' => $cpPic,
-                    'is_pic_company' => $contactPerson->is_pic_company
+                    'is_pic_company' => $contactPerson->is_pic_company,
+                    'cp_attachments' => $attachments,
+                    'cp_profile_picture' => $profilePictures
+                ];
+            });
+
+            $attachments = $supplier->attachments->map(function ($attachment) {
+                return [
+                    'id' => $attachment->id,
+                    'attachment_path' => $attachment->attachment_path,
+                    'type' => $attachment->type,
+                    'file_name' => basename($attachment->attachment_path), // Extract file name from path
+                    'file_url' => Storage::disk('s3')->url($attachment->attachment_path), // Generate URL for S3 storage
                 ];
             });
 
@@ -2365,6 +2639,7 @@ class UsersController extends Controller
                 'pic' => $pic,
                 'supplier_products' => $supplierProducts,
                 'supplier_source' => $supplier->supplierSource,
+                'attachments' => $attachments,
                 'contact_person' => $contactPerson
             ];
         });
@@ -2403,6 +2678,11 @@ class UsersController extends Controller
             'maps_url' => 'nullable|string',
             'status' => 'required|boolean',
             'supplier_source_id' => 'required',
+            'deletedCpIds' => 'nullable',
+            'attachmentDeleteIds' => 'nullable',
+            'attachments.*' => 'nullable',
+            'attachments.*.id' => 'nullable|string',
+            'attachments.*.attachment_file' => 'required_with:attachments',
             'pic' => 'required|array',
             'pic.*.pic_id' => [
                 'required_with:pic',
@@ -2427,27 +2707,21 @@ class UsersController extends Controller
                 }
             ],
             'pic_new.*.is_pic_internal' => 'required_with:pic_new|boolean',
-            'supplier_products' => 'required|array',
-            'supplier_products.*' => [
-                'required_with:supplier_products',
-                'exists:supplier_product,id',  // Check if the product exists in the `supplier_product` table
-                function ($attribute, $value, $fail) use ($request) {
-                    $supplier_products = $request->supplier_products;
-                    if (count($supplier_products) !== count(array_unique($supplier_products))) {
-                        $fail('The ' . $attribute . ' has a duplicate supplier product.');
-                    }
-                }
+            'supplier_product_id' => [
+                'required',
+                'min:1',
             ],
-            'supplier_products_new' => 'required|array',
-            'supplier_products_new.*' => [
-                'required_with:supplier_products',
-                'exists:supplier_product,id',
-                function ($attribute, $value, $fail) use ($request) {
-                    $supplier_products_new = $request->supplier_products_new;
-                    if (count($supplier_products_new) !== count(array_unique($supplier_products_new))) {
-                        $fail('The ' . $attribute . ' has a duplicate supplier product.');
-                    }
-                }
+            'supplier_product_id.*' => [
+                'distinct', // Ensure all the IDs in the array are distinct
+                'exists:supplier_product,id', // Optionally, you can check if the product IDs exist in the database
+            ],
+            'supplier_product_id_new' => [
+                'required',
+                'min:1',
+            ],
+            'supplier_product_id_new.*' => [
+                'distinct', // Ensure all the IDs in the array are distinct
+                'exists:supplier_product,id', // Optionally, you can check if the product IDs exist in the database
             ],
             'contactPerson' => 'required|array',
             'contactPerson.*.cp_id' => 'nullable|exists:supplier_contact_person,id',
@@ -2497,7 +2771,7 @@ class UsersController extends Controller
             'contactPerson.*.cp_country' => 'required_with:contactPerson|string',
             'contactPerson.*.cp_postal_code' => 'required_with:contactPerson|string',
             'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
-            'contactPerson.*.cp_pic' => 'required|array',
+            'contactPerson.*.cp_pic' => 'required',
             'contactPerson.*.cp_pic.*.pic_id' => [
                 'required_with:contactPerson.*.cp_pic',
                 'string',
@@ -2510,7 +2784,7 @@ class UsersController extends Controller
                 }
             ],
             'contactPerson.*.cp_pic.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic|boolean',
-            'contactPerson.*.cp_pic_new' => 'required|array',
+            'contactPerson.*.cp_pic_new' => 'required',
             'contactPerson.*.cp_pic_new.*.pic_id' => [
                 'required_with:contactPerson.*.cp_pic_new',
                 'string',
@@ -2550,150 +2824,319 @@ class UsersController extends Controller
             return response()->json($response, Response::HTTP_UNAUTHORIZED);
         }
 
-        $supplier->name = $request->name;
-        $supplier->email = $request->email;
-        $supplier->nib = $request->nib;
-        $supplier->phone = $request->phone;
-        $supplier->wa_phone = $request->wa_phone;
-        $supplier->address = $request->address;
-        $supplier->city = $request->city;
-        $supplier->province = $request->province;
-        $supplier->country = $request->country;
-        $supplier->postal_code = $request->postal_code;
-        $supplier->website = $request->website;
-        $supplier->maps_url = $request->maps_url;
-        $supplier->status = $request->status;
-        $supplier->supplier_source_id = $request->supplier_source_id;
-        $supplier->save();
+        DB::beginTransaction();
 
-        // Get existing supplier products for the supplier
-        $existingProducts = SupplierProductMapping::where('supplier_id', $request->id)
-            ->get()
-            ->keyBy('product_id');
+        try {
+            $supplier->name = $request->name;
+            $supplier->email = $request->email;
+            $supplier->nib = $request->nib;
+            $supplier->phone = $request->phone;
+            $supplier->wa_phone = $request->wa_phone;
+            $supplier->address = $request->address;
+            $supplier->city = $request->city;
+            $supplier->province = $request->province;
+            $supplier->country = $request->country;
+            $supplier->postal_code = $request->postal_code;
+            $supplier->website = $request->website;
+            $supplier->maps_url = $request->maps_url;
+            $supplier->status = $request->status;
+            $supplier->supplier_source_id = $request->supplier_source_id;
+            $supplier->save();
 
-        // Process new and existing supplier products
-        foreach ($request->supplier_products_new as $productId) {
-            if ($existingProducts->has($productId)) {
-                // Optionally, update logic here if you have fields to update.
-            } else {
-                // Create new product
-                SupplierProductMapping::create([
-                    'product_id' => $productId,
-                    'supplier_id' => $request->id,
-                ]);
-            }
-        }
+            // Get existing supplier products for the supplier
+            $existingProducts = SupplierProductMapping::where('supplier_id', $request->id)
+                ->get()
+                ->keyBy('product_id');
 
-        $productsToDelete = array_diff($request->supplier_products, $request->supplier_products_new);
-
-        // Delete obsolete supplier products
-        SupplierProductMapping::where('supplier_id', $request->id)
-            ->whereIn('product_id', $productsToDelete)
-            ->delete();
-
-        foreach ($request->contactPerson as $cp) {
-            if (isset($cp['cp_id'])) {
-                // Update existing contact person
-                $contactPerson = SupplierContactPerson::find($cp['cp_id']);
-                if ($contactPerson) {
-                    $contactPerson->name = $cp['cp_name'];
-                    $contactPerson->email = $cp['cp_email'];
-                    $contactPerson->nik = $cp['cp_nik'];
-                    $contactPerson->phone = $cp['cp_phone'];
-                    $contactPerson->wa_phone = $cp['cp_wa_phone'];
-                    $contactPerson->address = $cp['cp_address'];
-                    $contactPerson->city = $cp['cp_city'];
-                    $contactPerson->province = $cp['cp_province'];
-                    $contactPerson->country = $cp['cp_country'];
-                    $contactPerson->postal_code = $cp['cp_postal_code'];
-                    $contactPerson->is_pic_company = $cp['is_pic_company'];
-                    $contactPerson->save();
+            // Process new and existing supplier products
+            $supplierProductIdNew = json_decode($request->input('supplier_product_id_new'), true);
+            foreach ($supplierProductIdNew as $productIdNew) {
+                if (!$existingProducts->has($productIdNew)) {
+                    // Create new mapping if the product does not exist in current supplier mappings
+                    SupplierProductMapping::create([
+                        'product_id' => $productIdNew,
+                        'supplier_id' => $request->id,
+                    ]);
                 }
-            } else {
-                $createContactPerson = SupplierContactPerson::create([
-                    'name' => $cp['cp_name'],
-                    'supplier_id' => $request->id,
-                    'email' => $cp['cp_email'],
-                    'nik' => $cp['cp_nik'],
-                    'phone' => $cp['cp_phone'],
-                    'wa_phone' => $cp['cp_wa_phone'],
-                    'address' => $cp['cp_address'],
-                    'city' => $cp['cp_city'],
-                    'province' => $cp['cp_province'],
-                    'country' => $cp['cp_country'],
-                    'postal_code' => $cp['cp_postal_code'],
-                    'is_pic_company' => $cp['is_pic_company']
-                ]);
+            }
+            $supplierProductIdOld = json_decode($request->input('supplier_product_id'), true);
+            $productsIdToDelete = array_diff($supplierProductIdOld, $supplierProductIdNew);
+
+            // Delete obsolete supplier products
+            SupplierProductMapping::where('supplier_id', $request->id)
+                ->whereIn('product_id', $productsIdToDelete)
+                ->delete();
+
+            //Update Supplier Attachment
+            foreach ($request->attachments as $attachment) {
+                if (empty($attachment['id'])) {
+                    if (isset($attachment['attachment_file']) && $attachment['attachment_file']->isValid()) {
+                        $file = $attachment['attachment_file'];
+                        $fileName = $file->getClientOriginalName();
+                        $path = $file->storeAs(
+                            "suppliers/{$supplier->supplier_pid}/attachments",
+                            $fileName,
+                            's3'
+                        );
+
+                        // Create a new attachment record in the database
+                        $supplier->attachments()->create([
+                            'attachment_path' => $path,
+                            'type' => 'identity_document'
+                        ]);
+                    } else {
+                        Log::error('Invalid File:', ['file' => $attachment['attachment_file']]);
+                    }
+                }
             }
 
-            // Process PICs for the contact person
-            $existingContactPersonPics = SupplierContactPersonPIC::where('contact_person_id', $contactPerson->id)
-                ->get()->keyBy('pic_id');
+            $attachmentPaths = [];
 
-            foreach ($cp['cp_pic_new'] as $cpPicNew) {
-                if ($existingContactPersonPics->has($cpPicNew['pic_id'])) {
-                    // Update existing contactPerson PIC
-                    $existingCpPic = $existingContactPersonPics->get($cpPicNew['pic_id']);
-                    $existingCpPic->update([
-                        'is_pic_head' => $cpPicNew['is_pic_head']
+            //Delete attachment
+            $idsToDeleteAttachment = json_decode($request->attachmentDeleteIds, true);
+            foreach ($idsToDeleteAttachment as $attachment_id) {
+                $existingAttachment = $supplier->attachments()->find($attachment_id);
+                $oldFilePath = $existingAttachment->attachment_path;
+                $attachmentPaths[] = $oldFilePath;
+                Storage::disk('s3')->delete($oldFilePath);
+                $existingAttachment->delete();
+            }
+
+            //Remove contact person
+            $idsToDeleteCpIds = json_decode($request->deletedCpIds, true);
+            if (isset($idsToDeleteCpIds)) {
+                foreach ($idsToDeleteCpIds as $cp_id) {
+                    $contactPersonToDelete = SupplierContactPerson::where('id', $cp_id)->first();
+                    SupplierContactPersonPIC::where('contact_person_id', $cp_id)->delete();
+                    $cp_attachment = CustomerAttachment::where('attachable_id', $cp_id)->get();
+
+                    foreach ($cp_attachment as $attachment) {
+                        $path = $attachment->attachment_path;
+                        Storage::disk('s3')->delete($path);
+                        $attachment->delete();
+                    }
+                    $contactPersonToDelete->delete();
+                }
+            }
+
+            foreach ($request->contactPerson as $cp) {
+                if (isset($cp['cp_id'])) {
+                    // Update existing contact person
+                    $contactPerson = SupplierContactPerson::find($cp['cp_id']);
+                    if ($contactPerson) {
+                        $contactPerson->name = $cp['cp_name'];
+                        $contactPerson->email = $cp['cp_email'];
+                        $contactPerson->nik = $cp['cp_nik'];
+                        $contactPerson->phone = $cp['cp_phone'];
+                        $contactPerson->wa_phone = $cp['cp_wa_phone'];
+                        $contactPerson->address = $cp['cp_address'];
+                        $contactPerson->city = $cp['cp_city'];
+                        $contactPerson->province = $cp['cp_province'];
+                        $contactPerson->country = $cp['cp_country'];
+                        $contactPerson->postal_code = $cp['cp_postal_code'];
+                        $contactPerson->is_pic_company = $cp['is_pic_company'];
+                        $contactPerson->save();
+
+                        if ($supplier->type == 'person') {
+                            foreach ($request->attachments as $attachment) {
+
+                                if (empty($attachment['id'])) {
+                                    if (isset($attachment['attachment_file']) && $attachment['attachment_file']->isValid()) {
+                                        $file = $attachment['attachment_file'];
+                                        $fileName = $file->getClientOriginalName();
+                                        $path = $file->storeAs(
+                                            "suppliers/{$supplier->supplier_pid}/contact-person/{$contactPerson->cp_pid}/attachments",
+                                            $fileName,
+                                            's3'
+                                        );
+
+                                        // Create a new attachment record in the database
+                                        $contactPerson->attachments()->create([
+                                            'attachment_path' => $path,
+                                            'type' => 'identity_document'
+                                        ]);
+                                    } else {
+                                        Log::error('Invalid File:', ['file' => $attachment['attachment_file']]);
+                                    }
+                                }
+                            }
+
+                            //Delete attachment
+                            foreach ($attachmentPaths as $attachment_path) {
+                                $supplier_pid = $supplier->supplier_pid;
+                                $contact_person_pid = $contactPerson->cp_pid;
+                                $pathParts = explode('attachments/', $attachment_path);
+                                $filename = $pathParts[1];
+                                $path = "suppliers/" . $supplier_pid . "/contact-person/" . $contact_person_pid . "/attachments/" . $filename;
+                                $existingAttachment = $contactPerson->attachments()->where('attachment_path', $path)->first();
+                                $oldFilePath = $existingAttachment->attachment_path;
+                                Storage::disk('s3')->delete($oldFilePath);
+                                $existingAttachment->delete();
+                            }
+                        }
+                    }
+                } else {
+                    $createContactPerson = SupplierContactPerson::create([
+                        'name' => $cp['cp_name'],
+                        'supplier_id' => $request->id,
+                        'email' => $cp['cp_email'],
+                        'nik' => $cp['cp_nik'],
+                        'phone' => $cp['cp_phone'],
+                        'wa_phone' => $cp['cp_wa_phone'],
+                        'address' => $cp['cp_address'],
+                        'city' => $cp['cp_city'],
+                        'province' => $cp['cp_province'],
+                        'country' => $cp['cp_country'],
+                        'postal_code' => $cp['cp_postal_code'],
+                        'is_pic_company' => $cp['is_pic_company']
+                    ]);
+                }
+
+                // Process PICs for the contact person
+                $existingContactPersonPics = SupplierContactPersonPIC::where('contact_person_id', $contactPerson->id)
+                    ->get()->keyBy('pic_id');
+
+                $cp_pic_new = json_decode($cp['cp_pic_new'], true);
+                foreach ($cp_pic_new as $cpPicNew) {
+                    if ($existingContactPersonPics->has($cpPicNew['pic_id'])) {
+                        // Update existing contactPerson PIC
+                        $existingCpPic = $existingContactPersonPics->get($cpPicNew['pic_id']);
+                        $existingCpPic->update([
+                            'is_pic_head' => $cpPicNew['is_pic_head']
+                        ]);
+                    } else {
+                        // Create new contactPerson PIC
+                        SupplierContactPersonPIC::create([
+                            'contact_person_id' => $contactPerson->id,
+                            'pic_id' => $cpPicNew['pic_id'],
+                            'is_pic_head' => $cpPicNew['is_pic_head']
+                        ]);
+                    }
+                }
+
+                $cpPicNewIds = array_column($cp['cp_pic_new'], 'pic_id');
+                $cpPicsToDelete = $existingContactPersonPics->filter(function ($cpPic) use ($cpPicNewIds) {
+                    return !in_array($cpPic->pic_id, $cpPicNewIds);
+                })->pluck('id');
+
+                // Delete obsolete PICs for the contactPerson
+                SupplierContactPersonPIC::whereIn('id', $cpPicsToDelete)->delete();
+            }
+
+            // Get existing PICs for the supplier
+            $existingPics = SupplierPIC::where('supplier_id', $request->id)->get()->keyBy('pic_id');
+
+            // Process PIC updates and creations
+            foreach ($request->pic_new as $pic) {
+                if ($existingPics->has($pic['pic_id'])) {
+                    // Update existing PIC
+                    $existingPic = $existingPics->get($pic['pic_id']);
+                    $existingPic->update([
+                        'is_pic_internal' => $pic['is_pic_internal']
                     ]);
                 } else {
-                    // Create new contactPerson PIC
-                    SupplierContactPersonPIC::create([
-                        'contact_person_id' => $contactPerson->id,
-                        'pic_id' => $cpPicNew['pic_id'],
-                        'is_pic_head' => $cpPicNew['is_pic_head']
+                    // Create new PIC
+                    SupplierPIC::create([
+                        'pic_id' => $pic['pic_id'],
+                        'supplier_id' => $request->id,
+                        'is_pic_internal' => $pic['is_pic_internal']
                     ]);
                 }
             }
 
-            $cpPicNewIds = array_column($cp['cp_pic_new'], 'pic_id');
-            $cpPicsToDelete = $existingContactPersonPics->filter(function ($cpPic) use ($cpPicNewIds) {
-                return !in_array($cpPic->pic_id, $cpPicNewIds);
+            // Determine PICs to delete (those not in the `pic_new` array)
+            $picNewIds = array_column($request->pic_new, 'pic_id');
+            $picsToDelete = $existingPics->filter(function ($pic) use ($picNewIds) {
+                return !in_array($pic->pic_id, $picNewIds);
             })->pluck('id');
 
-            // Delete obsolete PICs for the contactPerson
-            SupplierContactPersonPIC::whereIn('id', $cpPicsToDelete)->delete();
-        }
+            // Delete obsolete PICs
+            SupplierPIC::whereIn('id', $picsToDelete)->delete();
 
-        // Get existing PICs for the supplier
-        $existingPics = SupplierPIC::where('supplier_id', $request->id)->get()->keyBy('pic_id');
+            foreach ($cp['cp_attachments'] as $attachment) {
+                if (empty($attachment['id'])) {
+                    if (isset($attachment['attachment_file']) && $attachment['attachment_file']->isValid()) {
+                        $file = $attachment['attachment_file'];
+                        $fileName = $file->getClientOriginalName();
+                        $path = $file->storeAs(
+                            "suppliers/{$supplier->supplier_pid}/contact-person/{$contactPerson->cp_pid}/attachments",
+                            $fileName,
+                            's3'
+                        );
 
-        // Process PIC updates and creations
-        foreach ($request->pic_new as $pic) {
-            if ($existingPics->has($pic['pic_id'])) {
-                // Update existing PIC
-                $existingPic = $existingPics->get($pic['pic_id']);
-                $existingPic->update([
-                    'is_pic_internal' => $pic['is_pic_internal']
-                ]);
-            } else {
-                // Create new PIC
-                SupplierPIC::create([
-                    'pic_id' => $pic['pic_id'],
-                    'supplier_id' => $request->id,
-                    'is_pic_internal' => $pic['is_pic_internal']
-                ]);
+                        // Create a new attachment record in the database
+                        $contactPerson->attachments()->create([
+                            'attachment_path' => $path,
+                            'type' => 'identity_document'
+                        ]);
+                    } else {
+                        Log::error('Invalid File:', ['file' => $attachment['attachment_file']]);
+                    }
+                }
             }
+
+            //Delete CP attachment
+            $cpIdsToDeleteAttachment = json_decode($cp['cp_attachmentDeleteIds'], true);
+            foreach ($cpIdsToDeleteAttachment as $attachment_id) {
+                $existingAttachment = $contactPerson->attachments()->find($attachment_id);
+                $oldFilePath = $existingAttachment->attachment_path;
+                Storage::disk('s3')->delete($oldFilePath);
+                $existingAttachment->delete();
+            }
+
+            //Handle profile pict
+            foreach ($cp['cp_profile_picture'] as $profilePicture) {
+                if (empty($profilePicture['id'])) {
+                    if (isset($profilePicture['profile_picturefile']) && $profilePicture['profile_picturefile']->isValid()) {
+                        $file = $profilePicture['profile_picturefile'];
+                        $fileName = $file->getClientOriginalName();
+                        $path = $file->storeAs(
+                            "suppliers/{$supplier->supplier_pid}/contact-person/{$contactPerson->cp_pid}/profile_pictures",
+                            $fileName,
+                            's3'
+                        );
+
+                        // Create a new profilePicture record in the database
+                        $contactPerson->profilePicture()->create([
+                            'attachment_path' => $path,
+                            'type' => 'profile_picture'
+                        ]);
+                    } else {
+                        Log::error('Invalid File:', ['file' => $profilePicture['profile_picturefile']]);
+                    }
+                }
+            }
+
+            //Delete CP profile picture
+            $cpIdsToDeleteProfilePicture = json_decode($cp['cp_profile_pictureDeleteIds'], true);
+            foreach ($cpIdsToDeleteProfilePicture as $pp_id) {
+                $existingAttachment = $contactPerson->profilePicture()->find($pp_id);
+                $oldFilePath = $existingAttachment->attachment_path;
+                Storage::disk('s3')->delete($oldFilePath);
+                $existingAttachment->delete();
+            }
+
+            DB::commit();
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Update supplier successful.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error('Security audit: Failed to edit supplier ' . $e);
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to edit suppliers.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
         }
-
-        // Determine PICs to delete (those not in the `pic_new` array)
-        $picNewIds = array_column($request->pic_new, 'pic_id');
-        $picsToDelete = $existingPics->filter(function ($pic) use ($picNewIds) {
-            return !in_array($pic->pic_id, $picNewIds);
-        })->pluck('id');
-
-        // Delete obsolete PICs
-        SupplierPIC::whereIn('id', $picsToDelete)->delete();
-
-        $response = [
-            'data' => '',
-            'meta' => [
-                'message' => 'Update supplier successful.',
-                'status_code' => Response::HTTP_OK
-            ]
-        ];
-        return response()->json($response, Response::HTTP_OK);
     }
 
     public function filterSupplier(Request $request)
@@ -2722,7 +3165,15 @@ class UsersController extends Controller
         $status = $request->input('status');
         $sortBy = $request->input('sort_by');
 
-        $query = Supplier::with(['pic.employee', 'supplierSource', 'contactPerson.pic.employee', 'supplierProducts.product']);
+        $query = Supplier::with([
+            'pic.employee',
+            'supplierSource',
+            'contactPerson.pic.employee',
+            'supplierProducts.product',
+            'attachments',
+            'contactPerson.attachments',
+            'contactPerson.profilePicture'
+        ]);
 
         if ($status != null) {
             $query->where('status', $status);
@@ -2770,6 +3221,26 @@ class UsersController extends Controller
                     ];
                 });
 
+                $attachments = $contactPerson->attachments->map(function ($attachment) {
+                    return [
+                        'id' => $attachment->id,
+                        'attachment_path' => $attachment->attachment_path,
+                        'type' => $attachment->type,
+                        'file_name' => basename($attachment->attachment_path), // Extract file name from path
+                        'file_url' => Storage::disk('s3')->url($attachment->attachment_path), // Generate URL for S3 storage
+                    ];
+                });
+
+                $profilePictures = $contactPerson->profilePicture->map(function ($profilePicture) {
+                    return [
+                        'id' => $profilePicture->id,
+                        'attachment_path' => $profilePicture->attachment_path,
+                        'type' => $profilePicture->type,
+                        'file_name' => basename($profilePicture->attachment_path), // Extract file name from path
+                        'file_url' => Storage::disk('s3')->url($profilePicture->attachment_path), // Generate URL for S3 storage
+                    ];
+                });
+
                 return [
                     'cp_id' => $contactPerson->id,
                     'cp_name' => $contactPerson->name,
@@ -2783,7 +3254,19 @@ class UsersController extends Controller
                     'cp_country' => $contactPerson->country,
                     'cp_postal_code' => $contactPerson->postal_code,
                     'pic' => $cpPic,
-                    'is_pic_company' => $contactPerson->is_pic_company
+                    'is_pic_company' => $contactPerson->is_pic_company,
+                    'cp_attachments' => $attachments,
+                    'cp_profile_picture' => $profilePictures
+                ];
+            });
+
+            $attachments = $supplier->attachments->map(function ($attachment) {
+                return [
+                    'id' => $attachment->id,
+                    'attachment_path' => $attachment->attachment_path,
+                    'type' => $attachment->type,
+                    'file_name' => basename($attachment->attachment_path), // Extract file name from path
+                    'file_url' => Storage::disk('s3')->url($attachment->attachment_path), // Generate URL for S3 storage
                 ];
             });
 
@@ -2807,6 +3290,7 @@ class UsersController extends Controller
                 'pic' => $pic,
                 'supplier_products' => $supplierProducts,
                 'supplier_source' => $supplier->supplierSource,
+                'attachments' => $attachments,
                 'contact_person' => $contactPerson
             ];
         });
@@ -2850,10 +3334,26 @@ class UsersController extends Controller
         $searchTerm = $request->input('search');
 
         if ($request->filled('search')) {
-            $suppliers = Supplier::with(['pic.employee', 'supplierSource', 'contactPerson.pic.employee', 'supplierProducts.product'])
+            $suppliers = Supplier::with([
+                'pic.employee',
+                'supplierSource',
+                'contactPerson.pic.employee',
+                'supplierProducts.product',
+                'attachments',
+                'contactPerson.attachments',
+                'contactPerson.profilePicture'
+            ])
                 ->where('name', 'LIKE', "%{$searchTerm}%")->paginate($perPage, ['*'], 'page', $page);
         } else {
-            $suppliers = Supplier::with(['pic.employee', 'supplierSource', 'contactPerson.pic.employee', 'supplierProducts.product'])->paginate($perPage, ['*'], 'page', $page);
+            $suppliers = Supplier::with([
+                'pic.employee',
+                'supplierSource',
+                'contactPerson.pic.employee',
+                'supplierProducts.product',
+                'attachments',
+                'contactPerson.attachments',
+                'contactPerson.profilePicture'
+            ])->paginate($perPage, ['*'], 'page', $page);
         }
 
         $data = $suppliers->map(function ($supplier) {
@@ -2886,6 +3386,26 @@ class UsersController extends Controller
                     ];
                 });
 
+                $attachments = $contactPerson->attachments->map(function ($attachment) {
+                    return [
+                        'id' => $attachment->id,
+                        'attachment_path' => $attachment->attachment_path,
+                        'type' => $attachment->type,
+                        'file_name' => basename($attachment->attachment_path), // Extract file name from path
+                        'file_url' => Storage::disk('s3')->url($attachment->attachment_path), // Generate URL for S3 storage
+                    ];
+                });
+
+                $profilePictures = $contactPerson->profilePicture->map(function ($profilePicture) {
+                    return [
+                        'id' => $profilePicture->id,
+                        'attachment_path' => $profilePicture->attachment_path,
+                        'type' => $profilePicture->type,
+                        'file_name' => basename($profilePicture->attachment_path), // Extract file name from path
+                        'file_url' => Storage::disk('s3')->url($profilePicture->attachment_path), // Generate URL for S3 storage
+                    ];
+                });
+
                 return [
                     'cp_id' => $contactPerson->id,
                     'cp_name' => $contactPerson->name,
@@ -2899,7 +3419,19 @@ class UsersController extends Controller
                     'cp_country' => $contactPerson->country,
                     'cp_postal_code' => $contactPerson->postal_code,
                     'pic' => $cpPic,
-                    'is_pic_company' => $contactPerson->is_pic_company
+                    'is_pic_company' => $contactPerson->is_pic_company,
+                    'cp_attachments' => $attachments,
+                    'cp_profile_picture' => $profilePictures
+                ];
+            });
+
+            $attachments = $supplier->attachments->map(function ($attachment) {
+                return [
+                    'id' => $attachment->id,
+                    'attachment_path' => $attachment->attachment_path,
+                    'type' => $attachment->type,
+                    'file_name' => basename($attachment->attachment_path), // Extract file name from path
+                    'file_url' => Storage::disk('s3')->url($attachment->attachment_path), // Generate URL for S3 storage
                 ];
             });
 
@@ -2923,6 +3455,7 @@ class UsersController extends Controller
                 'pic' => $pic,
                 'supplier_products' => $supplierProducts,
                 'supplier_source' => $supplier->supplierSource,
+                'attachments' => $attachments,
                 'contact_person' => $contactPerson
             ];
         });
