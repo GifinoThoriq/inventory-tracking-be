@@ -2797,6 +2797,14 @@ class UsersController extends Controller
                 }
             ],
             'contactPerson.*.cp_pic_new.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic_new|boolean',
+            'contactPerson.*.cp_attachments.*' => 'nullable',
+            'contactPerson.*.cp_attachments.*.id' => 'nullable|string',
+            'contactPerson.*.cp_attachments.*.attachment_file' => 'required_with:cp_attachments',
+            'contactPerson.*.cp_attachmentDeleteIds' => 'nullable',
+            'contactPerson.*.cp_profile_picture' => 'nullable',
+            'contactPerson.*.cp_profile_picture.*.id' => 'nullable|string',
+            'contactPerson.*.cp_profile_picture.*.profile_picturefile' => 'required_with:cp_profile_picture',
+            'contactPerson.*.cp_profile_pictureDeleteIds' => 'nullable'
         ]);
 
         if ($validator->fails()) {
