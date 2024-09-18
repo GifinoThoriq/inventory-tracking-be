@@ -68,7 +68,8 @@ class RoleSeeder extends Seeder
         if ($createRoleAction) {
             $roles = [
                 'title' => 'Super Admin',
-                'slug' => 'super_admin'
+                'slug' => 'super_admin',
+                'status' => 1
             ];
 
             $createRole = DB::table('roles')->insert($roles);

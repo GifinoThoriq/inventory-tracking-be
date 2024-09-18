@@ -15,6 +15,7 @@ return new class extends Migration
             $table->id();
             $table->string('title', 200);
             $table->string('slug', 200);
+            $table->boolean('status');
             $table->timestamps();
         });
     }

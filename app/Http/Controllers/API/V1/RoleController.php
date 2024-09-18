@@ -20,12 +20,33 @@ class RoleController extends Controller
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
 
-        $roles = Roles::with('actions')
+        $roles = Roles::with(['actions', 'employees'])
             ->orderBy('id', 'asc')
             ->paginate($perPage, ['*'], 'page', $page);
 
+        $data = $roles->getCollection()->map(function ($role) {
+            return [
+                'id' => $role->id,
+                'title' => $role->title,
+                'slug' => $role->slug,
+                'actions' => $role->actions->map(function ($action) {
+                    return [
+                        'id' => $action->id,
+                        'title' => $action->title,
+                        'slug' => $action->slug,
+                    ];
+                }),
+                'employees' => $role->employees->map(function ($employee) {
+                    return [
+                        'id' => $employee->id,
+                        'name' => $employee->name
+                    ];
+                }),
+            ];
+        });
+
         $response = [
-            'data' => $roles->items(),
+            'data' => $data,
             'pagination' => [
                 'current_page' => $roles->currentPage(),
                 'per_page' => $roles->perPage(),
@@ -44,7 +65,8 @@ class RoleController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'title' => 'required|string',
-            'action_slug' => 'required|array'
+            'action_slug' => 'required|array',
+            'status' => 'required|boolean'
         ]);
 
         if ($validator->fails()) {
@@ -75,7 +97,8 @@ class RoleController extends Controller
 
         $result = Roles::create([
             'title' => $request->title,
-            'slug' => $slug
+            'slug' => $slug,
+            'status' => $request->status
         ]);
 
         if ($result) {
@@ -114,6 +137,7 @@ class RoleController extends Controller
         $validator = Validator::make($request->all(), [
             'id' => 'required',
             'title' => 'required|string',
+            'status' => 'required|boolean',
             'action_slug' => 'required|array',
             'action_slug_new' => 'required|array'
         ]);
@@ -133,6 +157,7 @@ class RoleController extends Controller
         $slug = strtolower(str_replace(' ', '_', $request->title));
         $role->title = $request->title;
         $role->slug = $slug;
+        $role->status = $request->status;
         $role->save();
 
         $currentActions = $role->actions->pluck('slug')->toArray();

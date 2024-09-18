@@ -13,7 +13,8 @@ class Roles extends Model
 
     protected $fillable = [
         'title',
-        'slug'
+        'slug',
+        'status'
     ];
 
     protected $hidden = [
@@ -36,6 +37,11 @@ class Roles extends Model
             'id',                 // Local key on Role
             'action_slug'         // Local key on RoleMapping
         );
+    }
+
+    public function employees()
+    {
+        return $this->hasMany(User::class, 'role_id', 'id');
     }
 
 }
