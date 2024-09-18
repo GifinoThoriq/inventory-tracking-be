@@ -164,48 +164,65 @@ class RoleController extends Controller
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
-        $role = Roles::where('id', $request->id)->first();
-        $slug = strtolower(str_replace(' ', '_', $request->title));
-        $role->title = $request->title;
-        $role->slug = $slug;
-        $role->status = $request->status;
-        $role->save();
+        DB::beginTransaction();
 
-        $currentActions = $role->actions->pluck('slug')->toArray();
-        $actionsToAdd = array_diff($request->action_slug_new, $currentActions);
-        $actionsToRemove = array_diff($currentActions, $request->action_slug_new);
+        try {
+            $role = Roles::where('id', $request->id)->first();
+            $slug = strtolower(str_replace(' ', '_', $request->title));
+            $role->title = $request->title;
+            $role->slug = $slug;
+            $role->status = $request->status;
+            $role->save();
 
-        // Add new actions to the role
-        if (!empty($actionsToAdd)) {
-            $actions = RoleAction::whereIn('slug', $actionsToAdd)->get();
+            $currentActions = $role->actions->pluck('slug')->toArray();
+            $actionsToAdd = array_diff($request->action_slug_new, $currentActions);
+            $actionsToRemove = array_diff($currentActions, $request->action_slug_new);
 
-            foreach ($actions as $action) {
-                RoleMapping::create([
-                    'role_id' => $role->id,
-                    'action_slug' => $action->slug
-                ]);
+            // Add new actions to the role
+            if (!empty($actionsToAdd)) {
+                $actions = RoleAction::whereIn('slug', $actionsToAdd)->get();
+
+                foreach ($actions as $action) {
+                    RoleMapping::create([
+                        'role_id' => $role->id,
+                        'action_slug' => $action->slug
+                    ]);
+                }
             }
-        }
 
-        // Remove old actions from the role
-        if (!empty($actionsToRemove)) {
-            $actions = RoleAction::whereIn('slug', $actionsToRemove)->get();
+            // Remove old actions from the role
+            if (!empty($actionsToRemove)) {
+                $actions = RoleAction::whereIn('slug', $actionsToRemove)->get();
 
-            foreach ($actions as $action) {
-                RoleMapping::where('role_id', $role->id)
-                    ->where('action_slug', $action->slug)
-                    ->delete();
+                foreach ($actions as $action) {
+                    RoleMapping::where('role_id', $role->id)
+                        ->where('action_slug', $action->slug)
+                        ->delete();
+                }
             }
-        }
 
-        $response = [
-            'data' => '',
-            'meta' => [
-                'message' => 'Role successfully created.',
-                'status_code' => Response::HTTP_OK
-            ]
-        ];
-        return response()->json($response, Response::HTTP_OK);
+            DB::commit();
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Role successfully updated.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error('Error in role update:', ['exception' => $e]);
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to update role.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
     }
 
     public function assignRole(Request $request)

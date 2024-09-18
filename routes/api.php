@@ -73,6 +73,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     //Role API
     Route::get('all-roles', [RoleController::class, 'getAllRoles']);
     Route::post('create-role', [RoleController::class, 'createRole']);
+    Route::post('edit-role', [RoleController::class, 'editRole']);
     Route::post('assign-role', [RoleController::class, 'assignRole']);
     Route::get('role', [RoleController::class, 'getRole']);
     Route::get('action-options', [RoleController::class, 'getActionOptions']);
