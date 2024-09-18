@@ -8,7 +8,9 @@ use App\Models\RoleCategory;
 use App\Models\RoleMapping;
 use App\Models\Roles;
 use App\Models\User;
+use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpFoundation\Response;
@@ -95,32 +97,40 @@ class RoleController extends Controller
             return response()->json($response, Response::HTTP_FORBIDDEN);
         }
 
-        $result = Roles::create([
-            'title' => $request->title,
-            'slug' => $slug,
-            'status' => $request->status
-        ]);
+        DB::beginTransaction();
 
-        if ($result) {
+        try {
+            $result = Roles::create([
+                'title' => $request->title,
+                'slug' => $slug,
+                'status' => $request->status
+            ]);
 
-            $action_slugs = $request->action_slug;
+            if ($result) {
 
-            foreach ($action_slugs as $slug) {
-                $role_mapping = RoleMapping::create([
-                    'role_id' => $request->role_id,
-                    'action_slug' => $slug
-                ]);
+                $action_slugs = $request->action_slug;
+
+                foreach ($action_slugs as $slug) {
+                    $role_mapping = RoleMapping::create([
+                        'role_id' => $result->id,
+                        'action_slug' => $slug
+                    ]);
+                }
+
+                DB::commit();
+
+                $response = [
+                    'data' => '',
+                    'meta' => [
+                        'message' => 'Role successfully created.',
+                        'status_code' => Response::HTTP_OK
+                    ]
+                ];
+                return response()->json($response, Response::HTTP_OK);
             }
-
-            $response = [
-                'data' => '',
-                'meta' => [
-                    'message' => 'Role successfully created.',
-                    'status_code' => Response::HTTP_OK
-                ]
-            ];
-            return response()->json($response, Response::HTTP_OK);
-        } else {
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error('Error in role creation:', ['exception' => $e]);
             $response = [
                 'data' => '',
                 'meta' => [
