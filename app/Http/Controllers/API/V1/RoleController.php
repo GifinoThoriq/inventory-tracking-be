@@ -31,6 +31,7 @@ class RoleController extends Controller
                 'id' => $role->id,
                 'title' => $role->title,
                 'slug' => $role->slug,
+                'status' => $role->status,
                 'actions' => $role->actions->map(function ($action) {
                     return [
                         'id' => $action->id,

@@ -18,8 +18,16 @@ class RoleSeeder extends Seeder
     {
         $actions = [
             [
-                'title' => 'Create Employee',
-                'slug' => 'create_employee',
+                'title' => 'Users',
+                'slug' => 'view_users',
+            ],
+            [
+                'title' => 'Employee',
+                'slug' => 'view_employee',
+            ],
+            [
+                'title' => 'Add New Employee',
+                'slug' => 'add_new_employee',
             ],
             [
                 'title' => 'Detail Employee',
@@ -30,28 +38,36 @@ class RoleSeeder extends Seeder
                 'slug' => 'edit_employee',
             ],
             [
-                'title' => 'Create Customers',
-                'slug' => 'create_customers',
+                'title' => 'Customer',
+                'slug' => 'view_customer',
             ],
             [
-                'title' => 'Detail Customers',
-                'slug' => 'detail_customers',
+                'title' => 'Add New Customer',
+                'slug' => 'add_new_customer',
             ],
             [
-                'title' => 'Edit Customers',
-                'slug' => 'edit_customers',
+                'title' => 'Detail Customer',
+                'slug' => 'detail_customer',
             ],
             [
-                'title' => 'Create Suppliers',
-                'slug' => 'create_suppliers',
+                'title' => 'Edit Customer',
+                'slug' => 'edit_customer',
             ],
             [
-                'title' => 'Detail Suppliers',
-                'slug' => 'detail_suppliers',
+                'title' => 'Supplier',
+                'slug' => 'view_supplier',
             ],
             [
-                'title' => 'Edit Suppliers',
-                'slug' => 'edit_suppliers',
+                'title' => 'Add New Supplier',
+                'slug' => 'add_new_supplier',
+            ],
+            [
+                'title' => 'Detail Supplier',
+                'slug' => 'detail_supplier',
+            ],
+            [
+                'title' => 'Edit Supplier',
+                'slug' => 'edit_supplier',
             ],
             [
                 'title' => 'Create Roles',
@@ -60,6 +76,38 @@ class RoleSeeder extends Seeder
             [
                 'title' => 'View Roles',
                 'slug' => 'view_roles',
+            ],
+            [
+                'title' => 'Inventory',
+                'slug' => 'view_inventory',
+            ],
+            [
+                'title' => 'Reports',
+                'slug' => 'view_reports',
+            ],
+            [
+                'title' => 'Projects',
+                'slug' => 'view_projects',
+            ],
+            [
+                'title' => 'Roles',
+                'slug' => 'view_roles',
+            ],
+            [
+                'title' => 'Add New Role',
+                'slug' => 'add_new_role',
+            ],
+            [
+                'title' => 'Edit Role',
+                'slug' => 'edit_role',
+            ],
+            [
+                'title' => 'Delete Role',
+                'slug' => 'delete_role',
+            ],
+            [
+                'title' => 'Settings',
+                'slug' => 'view_settings',
             ],
         ];
 
