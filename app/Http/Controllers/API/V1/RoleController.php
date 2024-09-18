@@ -64,6 +64,72 @@ class RoleController extends Controller
         return response()->json($response, Response::HTTP_OK);
     }
 
+    public function searchAllRoles(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'search' => 'nullable|string'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+        $search = $request->input('search');
+
+        $rolesQuery = Roles::with(['actions', 'employees'])->orderBy('id', 'asc');
+
+        if (!empty($search)) {
+            $rolesQuery->where('title', 'like', '%' . $search . '%');
+        }
+
+        $roles = $rolesQuery->paginate($perPage, ['*'], 'page', $page);
+
+        $data = $roles->getCollection()->map(function ($role) {
+            return [
+                'id' => $role->id,
+                'title' => $role->title,
+                'slug' => $role->slug,
+                'status' => $role->status,
+                'actions' => $role->actions->map(function ($action) {
+                    return [
+                        'id' => $action->id,
+                        'title' => $action->title,
+                        'slug' => $action->slug,
+                    ];
+                }),
+                'employees' => $role->employees->map(function ($employee) {
+                    return [
+                        'id' => $employee->id,
+                        'name' => $employee->name
+                    ];
+                }),
+            ];
+        });
+
+        $response = [
+            'data' => $data,
+            'pagination' => [
+                'current_page' => $roles->currentPage(),
+                'per_page' => $roles->perPage(),
+                'total' => $roles->total(),
+                'last_page' => $roles->lastPage(),
+            ],
+            'meta' => [
+                'message' => 'Roles data retrieved.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
     public function createRole(Request $request)
     {
         $validator = Validator::make($request->all(), [
