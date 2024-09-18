@@ -210,7 +210,6 @@ class RoleController extends Controller
                 ]
             ];
             return response()->json($response, Response::HTTP_OK);
-
         } catch (Exception $e) {
             DB::rollBack();
             Log::error('Error in role update:', ['exception' => $e]);
@@ -250,7 +249,7 @@ class RoleController extends Controller
         $response = [
             'data' => '',
             'meta' => [
-                'message' => 'Roles mapped successfully.',
+                'message' => 'Role assigned successfully.',
                 'status_code' => Response::HTTP_OK
             ]
         ];
@@ -297,11 +296,14 @@ class RoleController extends Controller
         return response()->json($response, Response::HTTP_OK);
     }
 
-    public function getRole(Request $request)
+    public function getUserByRole(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'id' => 'required',
+            'role_id' => 'required',
         ]);
+
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
 
         if ($validator->fails()) {
             $response = [
@@ -311,37 +313,31 @@ class RoleController extends Controller
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
-        $role_id = $request->id;
-        $role = Roles::with([
-            'categories.subCategories' => function ($query) use ($role_id) {
-                $query->whereHas('actions', function ($q) use ($role_id) {
-                    $q->whereHas('roles', function ($r) use ($role_id) {
-                        $r->where('roles.id', $role_id);
-                    });
-                });
-            },
-            'categories.subCategories.actions' => function ($query) use ($role_id) {
-                $query->whereHas('roles', function ($q) use ($role_id) {
-                    $q->where('roles.id', $role_id);
-                });
-            }
-        ])->find($role_id);
+        $role_id = $request->role_id;
+        $users = User::whereHas('employeeProfile', function ($query) {
+            $query->where('status', 1);
+        })->paginate($perPage, ['*'], 'page', $page);
 
-        if (!$role) {
-            $response = [
-                'data' => '',
-                'meta' => [
-                    'message' => 'Role not found.',
-                    'status_code' => Response::HTTP_NOT_FOUND
-                ]
+        $data = $users->getCollection()->map(function ($user) use ($role_id) {
+            return [
+                'user_id' => $user->id,
+                'name' => $user->name,
+                'status' => $user->role_id == $role_id ? 1 : 0,
             ];
-            return response()->json($response, Response::HTTP_NOT_FOUND);
-        }
+        });
+
+        $users->setCollection($data);
 
         $response = [
-            'data' => $role,
+            'data' => $users->items(),
+            'pagination' => [
+                'current_page' => $users->currentPage(),
+                'per_page' => $users->perPage(),
+                'total' => $users->total(),
+                'last_page' => $users->lastPage(),
+            ],
             'meta' => [
-                'message' => 'Role found.',
+                'message' => 'Users found.',
                 'status_code' => Response::HTTP_OK
             ]
         ];
@@ -356,6 +352,63 @@ class RoleController extends Controller
             'data' => $actions,
             'meta' => [
                 'message' => 'Role action options found.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function searchUserByRole(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'role_id' => 'required',
+            'search' => 'nullable|string'
+        ]);
+
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+
+        if ($validator->fails()) {
+            $response = [
+                'message' => $validator->errors()->all()[0],
+                'data' => ''
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $role_id = $request->role_id;
+        $search = $request->search;
+
+        $usersQuery = User::whereHas('employeeProfile', function ($query) {
+            $query->where('status', 1); // Assuming status 1 means active employee
+        });
+
+        if (!empty($search)) {
+            $usersQuery->where('name', 'like', '%' . $search . '%');
+        }
+
+        $users = $usersQuery->paginate($perPage, ['*'], 'page', $page);
+
+        $data = $users->getCollection()->map(function ($user) use ($role_id) {
+            return [
+                'user_id' => $user->id,
+                'name' => $user->name,
+                'status' => $user->role_id == $role_id ? 1 : 0,
+            ];
+        });
+
+        $users->setCollection($data);
+
+        $response = [
+            'data' => $users->items(),
+            'pagination' => [
+                'current_page' => $users->currentPage(),
+                'per_page' => $users->perPage(),
+                'total' => $users->total(),
+                'last_page' => $users->lastPage(),
+            ],
+            'meta' => [
+                'message' => 'Users found.',
                 'status_code' => Response::HTTP_OK
             ]
         ];

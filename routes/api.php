@@ -75,7 +75,8 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('create-role', [RoleController::class, 'createRole']);
     Route::post('edit-role', [RoleController::class, 'editRole']);
     Route::post('assign-role', [RoleController::class, 'assignRole']);
-    Route::get('role', [RoleController::class, 'getRole']);
+    Route::get('user-byrole', [RoleController::class, 'getUserByRole']);
+    Route::post('search/user-byrole', [RoleController::class, 'searchUserByRole']);
     Route::get('action-options', [RoleController::class, 'getActionOptions']);
     Route::post('delete-role', [RoleController::class, 'deleteRole']);
 
