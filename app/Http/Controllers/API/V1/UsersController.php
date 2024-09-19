@@ -3650,7 +3650,7 @@ class UsersController extends Controller
             $user->role_id = $request->role_id;
             $user->save();
 
-            $employee = Employee::where('user_id', $request->user_id)->first();
+            $employee = Employee::where('user_id', $user->id)->first();
             $employee->name = $request->name;
             $employee->nik = $request->nik;
             $employee->phone = $request->phone;
