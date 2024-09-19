@@ -19,10 +19,7 @@ return [
 
     'allowed_methods' => ['*'],
 
-    'allowed_origins' => [
-        'https://d3pqz9bmhduqxa.cloudfront.net', // CloudFront URL
-        'http://localhost:4200', // Angular Localhost
-    ],
+    'allowed_origins' => ['*'],
 
     'allowed_origins_patterns' => [],
 
