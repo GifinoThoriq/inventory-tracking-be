@@ -105,7 +105,7 @@ class UsersController extends Controller
             'billing_city' => 'nullable|string',
             'billing_postal_code' => 'nullable|regex:/^\d+$/|max:10',
             'billing_country' => 'nullable|string',
-            'attachments.*' => 'nullable|file|mimes:pdf,jpg,png|max:10240',
+            'attachments.*' => 'required|file|mimes:pdf,jpg,png|max:10240',
             'profile_picture.*' => 'nullable|file|mimes:jpg,png|max:5120',
             'pic' => 'required',
             'pic.*.pic_id' => [
@@ -160,8 +160,8 @@ class UsersController extends Controller
                 }
             ],
             'contactPerson.*.cp_pic.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic',
-            'contactPerson.*.cp_attachments.*' => 'nullable|file|mimes:pdf,jpg,png|max:10240',
-            'contactPerson.*.cp_profile_picture.*' => 'nullable|file|mimes:jpg,png|max:5120'
+            'contactPerson.*.cp_attachments.*' => 'required_with:contactPerson|file|mimes:pdf,jpg,png|max:10240',
+            'contactPerson.*.cp_profile_picture.*' => 'required_with:contactPerson|file|mimes:jpg,png|max:5120'
         ]);
 
         if ($validator->fails()) {
@@ -586,7 +586,7 @@ class UsersController extends Controller
             'customer_sector_id' => 'required|exists:customer_sector,id',
             'deletedCpIds' => 'nullable',
             'attachmentDeleteIds' => 'nullable',
-            'attachments.*' => 'nullable',
+            'attachments.*' => 'required',
             'attachments.*.id' => 'nullable|string',
             'attachments.*.attachment_file' => 'required_with:attachments',
             'billing_address' => 'nullable|string',
@@ -2195,7 +2195,7 @@ class UsersController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'name' => 'required|string',
-            'email' => 'required|unique:suppliers,email',
+            'email' => 'required|unique:suppliers,email|email',
             'nib' => 'required|max:20|string|regex:/^\d+$/',
             'phone' => 'required|string|regex:/^\d+$/',
             'wa_phone' => 'required|string|regex:/^\d+$/',
@@ -2209,7 +2209,7 @@ class UsersController extends Controller
             'status' => 'required|boolean',
             'supplier_source_id' => 'required|exists:supplier_source,id',
             'type' => 'required|in:person,company',
-            'attachments.*' => 'nullable|file|mimes:pdf,jpg,png|max:10240',
+            'attachments.*' => 'required|file|mimes:pdf,jpg,png|max:10240',
             'profile_picture.*' => 'nullable|file|mimes:jpg,png|max:5120',
             'supplier_product_id' => [
                 'required',
@@ -2271,8 +2271,8 @@ class UsersController extends Controller
                 }
             ],
             'contactPerson.*.cp_pic.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic|boolean',
-            'contactPerson.*.cp_attachments.*' => 'nullable|file|mimes:pdf,jpg,png|max:10240',
-            'contactPerson.*.cp_profile_picture.*' => 'nullable|file|mimes:jpg,png|max:5120'
+            'contactPerson.*.cp_attachments.*' => 'required_with:contactPerson|file|mimes:pdf,jpg,png|max:10240',
+            'contactPerson.*.cp_profile_picture.*' => 'required_with:contactPerson|file|mimes:jpg,png|max:5120'
         ]);
 
         if ($validator->fails()) {
@@ -2682,7 +2682,7 @@ class UsersController extends Controller
             'supplier_source_id' => 'required|exists:supplier_source,id',
             'deletedCpIds' => 'nullable',
             'attachmentDeleteIds' => 'nullable',
-            'attachments.*' => 'nullable',
+            'attachments.*' => 'required',
             'attachments.*.id' => 'nullable|string',
             'attachments.*.attachment_file' => 'required_with:attachments',
             'pic' => 'required',
