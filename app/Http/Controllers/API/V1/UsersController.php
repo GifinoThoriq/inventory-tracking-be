@@ -816,7 +816,7 @@ class UsersController extends Controller
                         $contactPerson->province = $cp['cp_province'];
                         $contactPerson->country = $cp['cp_country'];
                         $contactPerson->postal_code = $cp['cp_postal_code'];
-                        $contactPerson->is_pic_company = 1;
+                        $contactPerson->is_pic_company = $cp['is_pic_company'];
                         $contactPerson->loyal_customer_program_id = $cp['cp_loyal_customer_program_id'];
                         $contactPerson->save();
 
@@ -871,7 +871,7 @@ class UsersController extends Controller
                         'province' => $cp['cp_province'],
                         'country' => $cp['cp_country'],
                         'postal_code' => $cp['cp_postal_code'],
-                        'is_pic_company' => 1,
+                        'is_pic_company' => $cp['is_pic_company'],
                         'loyal_customer_program_id' => $cp['cp_loyal_customer_program_id']
                     ]);
                 }
