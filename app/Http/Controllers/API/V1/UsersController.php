@@ -175,6 +175,19 @@ class UsersController extends Controller
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
+        //Check for profile picture
+        if ($request->type == 'person' && !$request->hasFile('profile_picture')) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Profile picture is required.',
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+
         DB::beginTransaction();
 
         try {
@@ -698,7 +711,7 @@ class UsersController extends Controller
             'contactPerson.*.cp_attachments.*.id' => 'nullable|string',
             'contactPerson.*.cp_attachments.*.attachment_file' => 'required_with:cp_attachments',
             'contactPerson.*.cp_attachmentDeleteIds' => 'nullable',
-            'contactPerson.*.cp_profile_picture' => 'nullable',
+            'contactPerson.*.cp_profile_picture' => 'required',
             'contactPerson.*.cp_profile_picture.*.id' => 'nullable|string',
             'contactPerson.*.cp_profile_picture.*.profile_picturefile' => 'required_with:cp_profile_picture',
             'contactPerson.*.cp_profile_pictureDeleteIds' => 'nullable'
@@ -2286,6 +2299,18 @@ class UsersController extends Controller
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
+        //Check for profile picture
+        if ($request->type == 'person' && !$request->hasFile('profile_picture')) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Profile picture is required.',
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
         DB::beginTransaction();
 
         try {
@@ -2803,7 +2828,7 @@ class UsersController extends Controller
             'contactPerson.*.cp_attachments.*.id' => 'nullable|string',
             'contactPerson.*.cp_attachments.*.attachment_file' => 'required_with:cp_attachments',
             'contactPerson.*.cp_attachmentDeleteIds' => 'nullable',
-            'contactPerson.*.cp_profile_picture' => 'nullable',
+            'contactPerson.*.cp_profile_picture' => 'required',
             'contactPerson.*.cp_profile_picture.*.id' => 'nullable|string',
             'contactPerson.*.cp_profile_picture.*.profile_picturefile' => 'required_with:cp_profile_picture',
             'contactPerson.*.cp_profile_pictureDeleteIds' => 'nullable'
