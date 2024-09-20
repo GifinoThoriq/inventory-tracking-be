@@ -85,7 +85,7 @@ class UsersController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'name' => 'required|string',
-            'email' => 'required|unique:customers,email',
+            'email' => 'required|unique:customers,email|email',
             'nib' => 'required|max:20|regex:/^\d+$/',
             'phone' => 'required|string|regex:/^\d+$/',
             'wa_phone' => 'required|string|regex:/^\d+$/',
@@ -98,9 +98,9 @@ class UsersController extends Controller
             'type' => 'required|in:person,company',
             'website' => 'required|string',
             'maps_url' => 'required|string',
-            'customer_firm_id' => 'required',
-            'loyal_customer_program_id' => 'required',
-            'customer_sector_id' => 'required',
+            'customer_firm_id' => 'required|exists:customer_firm,id',
+            'loyal_customer_program_id' => 'required|exists:loyal_customer_program,id',
+            'customer_sector_id' => 'required|exists:customer_sector,id',
             'billing_address' => 'nullable|string',
             'billing_city' => 'nullable|string',
             'billing_postal_code' => 'nullable|regex:/^\d+$/|max:10',
@@ -581,9 +581,9 @@ class UsersController extends Controller
             'website' => 'required|string',
             'maps_url' => 'required|string',
             'status' => 'required',
-            'customer_firm_id' => 'required',
-            'loyal_customer_program_id' => 'required',
-            'customer_sector_id' => 'required',
+            'customer_firm_id' => 'required|exists:customer_firm,id',
+            'loyal_customer_program_id' => 'required|exists:loyal_customer_program,id',
+            'customer_sector_id' => 'required|exists:customer_sector,id',
             'deletedCpIds' => 'nullable',
             'attachmentDeleteIds' => 'nullable',
             'attachments.*' => 'nullable',
@@ -1140,14 +1140,14 @@ class UsersController extends Controller
     public function filterCustomer(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'type' => 'nullable',
-            'loyal_customer' => 'nullable',
-            'customer_sector' => 'nullable',
-            'customer_firm' => 'nullable',
+            'type' => 'nullable|in:person,company',
+            'loyal_customer' => 'nullable|exists:loyal_customer_program,id',
+            'customer_sector' => 'nullable|exists:customer_sector,id',
+            'customer_firm' => 'nullable|exists:customer_firm,id',
             'province' => 'nullable',
             'city' => 'nullable',
-            'status' => 'nullable',
-            'sort_by' => 'nullable|string'
+            'status' => 'nullable|boolean',
+            'sort_by' => 'nullable|in:asc,desc'
         ]);
 
         if ($validator->fails()) {
@@ -1796,7 +1796,7 @@ class UsersController extends Controller
     public function addCustomerSector(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string|unique:loyal_customer_program,name',
+            'name' => 'required|string|unique:customer_sector,name',
             'description' => 'string|nullable'
         ]);
 
@@ -1904,7 +1904,7 @@ class UsersController extends Controller
     public function addCustomerFirm(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string|unique:loyal_customer_program,name',
+            'name' => 'required|string|unique:customer_firm,name',
             'description' => 'string|nullable'
         ]);
 
@@ -2026,7 +2026,7 @@ class UsersController extends Controller
     public function deleteCustomerCategory(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'id' => 'required|string'
+            'id' => 'required|string|exists:customer_category,id'
         ]);
 
         if ($validator->fails()) {
@@ -2068,7 +2068,7 @@ class UsersController extends Controller
     public function deleteLoyalCustomer(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'id' => 'required|string'
+            'id' => 'required|string|exists:loyal_customer_program,id'
         ]);
 
         if ($validator->fails()) {
@@ -2110,7 +2110,7 @@ class UsersController extends Controller
     public function deleteCustomerSector(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'id' => 'required|string'
+            'id' => 'required|string|exists:customer_sector,id'
         ]);
 
         if ($validator->fails()) {
@@ -2152,7 +2152,7 @@ class UsersController extends Controller
     public function deleteCustomerFirm(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'id' => 'required|string'
+            'id' => 'required|string|exists:customer_firm,id'
         ]);
 
         if ($validator->fails()) {
@@ -2203,11 +2203,11 @@ class UsersController extends Controller
             'city' => 'required|string',
             'province' => 'required|string',
             'country' => 'required|string',
-            'postal_code' => 'required|string',
+            'postal_code' => 'required|string|regex:/^\d+$/',
             'website' => 'nullable|string',
             'maps_url' => 'nullable|string',
             'status' => 'required|boolean',
-            'supplier_source_id' => 'required',
+            'supplier_source_id' => 'required|exists:supplier_source,id',
             'type' => 'required|in:person,company',
             'attachments.*' => 'nullable|file|mimes:pdf,jpg,png|max:10240',
             'profile_picture.*' => 'nullable|file|mimes:jpg,png|max:5120',
@@ -2256,7 +2256,7 @@ class UsersController extends Controller
             'contactPerson.*.cp_city' => 'required_with:contactPerson|string',
             'contactPerson.*.cp_province' => 'required_with:contactPerson|string',
             'contactPerson.*.cp_country' => 'required_with:contactPerson|string',
-            'contactPerson.*.cp_postal_code' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_postal_code' => 'required_with:contactPerson|string|regex:/^\d+$/',
             'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
             'contactPerson.*.cp_pic' => 'nullable',
             'contactPerson.*.cp_pic.*.pic_id' => [
@@ -2665,7 +2665,7 @@ class UsersController extends Controller
     public function updateSupplier(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'id' => 'required|string',
+            'id' => 'required|string|exists:suppliers,id',
             'name' => 'required|string',
             'email' => 'required|email',
             'nib' => 'required|max:20|string|regex:/^\d+$/',
@@ -2675,11 +2675,11 @@ class UsersController extends Controller
             'city' => 'required|string',
             'province' => 'required|string',
             'country' => 'required|string',
-            'postal_code' => 'required|string',
+            'postal_code' => 'required|string|regex:/^\d+$/',
             'website' => 'nullable|string',
             'maps_url' => 'nullable|string',
             'status' => 'required|boolean',
-            'supplier_source_id' => 'required',
+            'supplier_source_id' => 'required|exists:supplier_source,id',
             'deletedCpIds' => 'nullable',
             'attachmentDeleteIds' => 'nullable',
             'attachments.*' => 'nullable',
@@ -2771,7 +2771,7 @@ class UsersController extends Controller
             'contactPerson.*.cp_city' => 'required_with:contactPerson|string',
             'contactPerson.*.cp_province' => 'required_with:contactPerson|string',
             'contactPerson.*.cp_country' => 'required_with:contactPerson|string',
-            'contactPerson.*.cp_postal_code' => 'required_with:contactPerson|string',
+            'contactPerson.*.cp_postal_code' => 'required_with:contactPerson|string|regex:/^\d+$/',
             'contactPerson.*.is_pic_company' => 'required_with:contactPerson|boolean',
             'contactPerson.*.cp_pic' => 'required',
             'contactPerson.*.cp_pic.*.pic_id' => [
@@ -3153,11 +3153,11 @@ class UsersController extends Controller
     public function filterSupplier(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'type' => 'nullable',
-            'status' => 'nullable',
-            'sort_by' => 'nullable|string',
-            'supplier_product' => 'nullable',
-            'supplier_source' => 'nullable',
+            'type' => 'nullable|in:person,company',
+            'status' => 'nullable|boolean',
+            'sort_by' => 'nullable|string|in:asc,desc',
+            'supplier_product' => 'nullable|exists:supplier_product,id',
+            'supplier_source' => 'nullable|exists:supplier_source,id',
             'province' => 'nullable',
             'city' => 'nullable'
         ]);
@@ -3681,9 +3681,9 @@ class UsersController extends Controller
     public function filterEmployee(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'role_id' => 'nullable',
-            'status' => 'nullable',
-            'sort_by' => 'nullable|string'
+            'role_id' => 'nullable|exists:roles,id',
+            'status' => 'nullable|boolean',
+            'sort_by' => 'nullable|string|in:asc,desc'
         ]);
 
         if ($validator->fails()) {
@@ -4086,21 +4086,4 @@ class UsersController extends Controller
             return response()->json($response, Response::HTTP_OK);
         }
     }
-
-    // public function testUploadS3(Request $request)
-    // {
-    //     $filePath = 'test.txt';
-    //     $fileContent = 'Hello S3!';
-
-    //     // Storage::disk('s3')->put($filePath, $fileContent);
-
-    //     $response = [
-    //         'data' => '',
-    //         'meta' => [
-    //             'message' => 'Successfully upload.',
-    //             'status_code' => Response::HTTP_OK
-    //         ]
-    //     ];
-    //     return response()->json($response, Response::HTTP_OK);
-    // }
 }

@@ -64,7 +64,6 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('update-employee', [UsersController::class, 'updateEmployee']);
     Route::post('filter-employee', [UsersController::class, 'filterEmployee']);
     Route::post('search-employee', [UsersController::class, 'searchEmployee']);
-    // Route::get('uploads3', [UsersController::class, 'testUploadS3']);
 
     //Profile API
     Route::get('profile', [ProfileController::class, 'getProfile']);

@@ -19,7 +19,7 @@ class AwsCognitoAuthController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'name' => 'required|string',
-            'email' => 'required|unique:users,email',
+            'email' => 'required|unique:users,email|email',
             'nik' => 'required|max:20|string|regex:/^\d+$/',
             'phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',
@@ -185,7 +185,7 @@ class AwsCognitoAuthController extends Controller
             $response = [
                 'data' => '',
                 'meta' => [
-                    'message' => 'Login failed.',
+                    'message' => 'Login failed. Wrong password.',
                     'status_code' => Response::HTTP_FORBIDDEN
                 ]
             ];
