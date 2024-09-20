@@ -80,6 +80,7 @@ class RoleController extends Controller
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
+
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
         $search = $request->input('search');

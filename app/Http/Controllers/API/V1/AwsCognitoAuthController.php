@@ -29,8 +29,11 @@ class AwsCognitoAuthController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -80,6 +83,7 @@ class AwsCognitoAuthController extends Controller
 
                 return response()->json($response, Response::HTTP_FORBIDDEN);
             }
+
         } else {
             $response = [
                 'data' => '',
@@ -102,8 +106,11 @@ class AwsCognitoAuthController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -195,8 +202,11 @@ class AwsCognitoAuthController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -249,8 +259,11 @@ class AwsCognitoAuthController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -332,6 +345,7 @@ class AwsCognitoAuthController extends Controller
                     ];
                     return response()->json($response, Response::HTTP_UNAUTHORIZED);
                 }
+
                 $refresh_token = $user->refresh_token;
                 $revoke_token = $this->revokeTokenFromCognito($refresh_token);
 
