@@ -83,7 +83,6 @@ class AwsCognitoAuthController extends Controller
 
                 return response()->json($response, Response::HTTP_FORBIDDEN);
             }
-
         } else {
             $response = [
                 'data' => '',
@@ -254,7 +253,12 @@ class AwsCognitoAuthController extends Controller
         $validator = Validator::make($request->all(), [
             'email' => 'required|string|email',
             'session' => 'required|string',
-            'new_password' => 'required|string'
+            'new_password' => [
+                'required',
+                'string',
+                'min:5',
+                'regex:/^(?=.*[a-zA-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{5,}$/'
+            ]
         ]);
 
         if ($validator->fails()) {
@@ -316,7 +320,7 @@ class AwsCognitoAuthController extends Controller
             $response = [
                 'data' => '',
                 'meta' => [
-                    'message' => 'Failed to change password.',
+                    'message' => 'Failed to change password. Please try again, make sure password have numeric, symbol and 5 length characters.',
                     'status_code' => Response::HTTP_BAD_REQUEST
                 ]
             ];

@@ -105,8 +105,10 @@ class UsersController extends Controller
             'billing_city' => 'nullable|string',
             'billing_postal_code' => 'nullable|regex:/^\d+$/|max:10',
             'billing_country' => 'nullable|string',
+            'attachments' => 'required',
             'attachments.*' => 'required|file|mimes:pdf,jpg,png|max:10240',
-            'profile_picture.*' => 'nullable|file|mimes:jpg,png|max:5120',
+            'profile_picture' => 'nullable|required_if:type,person',
+            'profile_picture.*' => 'required_with:profile_picture|file|mimes:jpg,png|max:5120',
             'pic' => 'required',
             'pic.*.pic_id' => [
                 'required_with:pic',
@@ -124,6 +126,7 @@ class UsersController extends Controller
             'contactPerson.*.cp_name' => 'required_with:contactPerson|string',
             'contactPerson.*.cp_email' => [
                 'required_with:contactPerson',
+                'email',
                 function ($attribute, $value, $fail) use ($request) {
                     $emails = array_column($request->contactPerson, 'cp_email');
                     if (count(array_filter($emails)) !== count(array_unique(array_filter($emails)))) {
@@ -160,8 +163,10 @@ class UsersController extends Controller
                 }
             ],
             'contactPerson.*.cp_pic.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic',
-            'contactPerson.*.cp_attachments.*' => 'required_with:contactPerson|file|mimes:pdf,jpg,png|max:10240',
-            'contactPerson.*.cp_profile_picture.*' => 'required_with:contactPerson|file|mimes:jpg,png|max:5120'
+            'contactPerson.*.cp_attachments' => 'required_with:contactPerson',
+            'contactPerson.*.cp_attachments.*' => 'required_with:contactPerson.*.cp_attachments|file|mimes:pdf,jpg,png|max:10240',
+            'contactPerson.*.cp_profile_picture' => 'required_with:contactPerson',
+            'contactPerson.*.cp_profile_picture.*' => 'required_with:contactPerson.*.cp_profile_picture|file|mimes:jpg,png|max:5120'
         ]);
 
         if ($validator->fails()) {
@@ -174,19 +179,6 @@ class UsersController extends Controller
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
-
-        //Check for profile picture
-        if ($request->type == 'person' && !$request->hasFile('profile_picture')) {
-            $response = [
-                'data' => '',
-                'meta' => [
-                    'message' => 'Profile picture is required.',
-                    'status_code' => Response::HTTP_BAD_REQUEST
-                ]
-            ];
-            return response()->json($response, Response::HTTP_BAD_REQUEST);
-        }
-
 
         DB::beginTransaction();
 
@@ -587,6 +579,7 @@ class UsersController extends Controller
             'phone' => 'required|string|regex:/^\d+$/',
             'wa_phone' => 'required|string|regex:/^\d+$/',
             'address' => 'required|string',
+            'type' => 'required|in:person,company',
             'city' => 'required|string',
             'province' => 'required|string',
             'country' => 'required|string',
@@ -707,7 +700,7 @@ class UsersController extends Controller
                 }
             ],
             'contactPerson.*.cp_pic_new.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic_new',
-            'contactPerson.*.cp_attachments.*' => 'nullable',
+            'contactPerson.*.cp_attachments.*' => 'nullable|required_if:type,company',
             'contactPerson.*.cp_attachments.*.id' => 'nullable|string',
             'contactPerson.*.cp_attachments.*.attachment_file' => 'required_with:cp_attachments',
             'contactPerson.*.cp_attachmentDeleteIds' => 'nullable',
@@ -2250,6 +2243,7 @@ class UsersController extends Controller
             'contactPerson.*.cp_email' => [
                 'required_with:contactPerson',
                 'unique:supplier_contact_person,email',
+                'email',
                 function ($attribute, $value, $fail) use ($request) {
                     $emails = array_column($request->contactPerson, 'cp_email');
                     if (count(array_filter($emails)) !== count(array_unique(array_filter($emails)))) {
