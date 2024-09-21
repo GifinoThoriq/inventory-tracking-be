@@ -257,7 +257,7 @@ class AwsCognitoAuthController extends Controller
                 'required',
                 'string',
                 'min:5',
-                'regex:/^(?=.*[a-zA-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{5,}$/'
+                'regex:/^(?=.*[a-zA-Z])(?=.*\d)(?=.*[^\w])[A-Za-z\d\W]{5,}$/'
             ]
         ]);
 

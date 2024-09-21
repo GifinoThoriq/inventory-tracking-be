@@ -592,9 +592,9 @@ class UsersController extends Controller
             'customer_sector_id' => 'required|exists:customer_sector,id',
             'deletedCpIds' => 'nullable',
             'attachmentDeleteIds' => 'nullable',
-            'attachments.*' => 'required',
+            'attachments' => 'required',
             'attachments.*.id' => 'nullable|string',
-            'attachments.*.attachment_file' => 'required_with:attachments',
+            'attachments.*.attachment_file' => 'required_with:attachments|file|mimes:pdf,jpg,png|max:10240',
             'billing_address' => 'nullable|string',
             'billing_city' => 'nullable|string',
             'billing_postal_code' => 'nullable|regex:/^\d+$/|max:10',
@@ -700,13 +700,13 @@ class UsersController extends Controller
                 }
             ],
             'contactPerson.*.cp_pic_new.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic_new',
-            'contactPerson.*.cp_attachments.*' => 'nullable|required_if:type,company',
+            'contactPerson.*.cp_attachments' => 'nullable|required_if:type,company',
             'contactPerson.*.cp_attachments.*.id' => 'nullable|string',
-            'contactPerson.*.cp_attachments.*.attachment_file' => 'required_with:cp_attachments',
+            'contactPerson.*.cp_attachments.*.attachment_file' => 'required_with:contactPerson.*.cp_attachments|file|mimes:pdf,jpg,png|max:10240',
             'contactPerson.*.cp_attachmentDeleteIds' => 'nullable',
             'contactPerson.*.cp_profile_picture' => 'required',
             'contactPerson.*.cp_profile_picture.*.id' => 'nullable|string',
-            'contactPerson.*.cp_profile_picture.*.profile_picturefile' => 'required_with:cp_profile_picture',
+            'contactPerson.*.cp_profile_picture.*.profile_picturefile' => 'required_with:contactPerson.*.cp_profile_picture|file|mimes:jpg,png|max:5120',
             'contactPerson.*.cp_profile_pictureDeleteIds' => 'nullable'
         ]);
 
@@ -913,35 +913,37 @@ class UsersController extends Controller
                 CustomerContactPersonPIC::whereIn('id', $cpPicsToDelete)->delete();
 
                 //Handle attachment
-                foreach ($cp['cp_attachments'] as $attachment) {
-                    if (empty($attachment['id'])) {
-                        if (isset($attachment['attachment_file']) && $attachment['attachment_file']->isValid()) {
-                            $file = $attachment['attachment_file'];
-                            $fileName = $file->getClientOriginalName();
-                            $path = $file->storeAs(
-                                "customers/{$customer->customer_pid}/contact-person/{$contactPerson->cp_pid}/attachments",
-                                $fileName,
-                                's3'
-                            );
+                if ($customer->type == 'company') {
+                    foreach ($cp['cp_attachments'] as $attachment) {
+                        if (empty($attachment['id'])) {
+                            if (isset($attachment['attachment_file']) && $attachment['attachment_file']->isValid()) {
+                                $file = $attachment['attachment_file'];
+                                $fileName = $file->getClientOriginalName();
+                                $path = $file->storeAs(
+                                    "customers/{$customer->customer_pid}/contact-person/{$contactPerson->cp_pid}/attachments",
+                                    $fileName,
+                                    's3'
+                                );
 
-                            // Create a new attachment record in the database
-                            $contactPerson->attachments()->create([
-                                'attachment_path' => $path,
-                                'type' => 'identity_document'
-                            ]);
-                        } else {
-                            Log::error('Invalid File:', ['file' => $attachment['attachment_file']]);
+                                // Create a new attachment record in the database
+                                $contactPerson->attachments()->create([
+                                    'attachment_path' => $path,
+                                    'type' => 'identity_document'
+                                ]);
+                            } else {
+                                Log::error('Invalid File:', ['file' => $attachment['attachment_file']]);
+                            }
                         }
                     }
-                }
 
-                //Delete CP attachment
-                $cpIdsToDeleteAttachment = json_decode($cp['cp_attachmentDeleteIds'], true);
-                foreach ($cpIdsToDeleteAttachment as $attachment_id) {
-                    $existingAttachment = $contactPerson->attachments()->find($attachment_id);
-                    $oldFilePath = $existingAttachment->attachment_path;
-                    Storage::disk('s3')->delete($oldFilePath);
-                    $existingAttachment->delete();
+                    //Delete CP attachment
+                    $cpIdsToDeleteAttachment = json_decode($cp['cp_attachmentDeleteIds'], true);
+                    foreach ($cpIdsToDeleteAttachment as $attachment_id) {
+                        $existingAttachment = $contactPerson->attachments()->find($attachment_id);
+                        $oldFilePath = $existingAttachment->attachment_path;
+                        Storage::disk('s3')->delete($oldFilePath);
+                        $existingAttachment->delete();
+                    }
                 }
 
                 //Handle profile pict
@@ -2215,8 +2217,10 @@ class UsersController extends Controller
             'status' => 'required|boolean',
             'supplier_source_id' => 'required|exists:supplier_source,id',
             'type' => 'required|in:person,company',
+            'attachments' => 'required',
             'attachments.*' => 'required|file|mimes:pdf,jpg,png|max:10240',
-            'profile_picture.*' => 'nullable|file|mimes:jpg,png|max:5120',
+            'profile_picture' => 'nullable|required_if:type,person',
+            'profile_picture.*' => 'required_with:profile_picture|file|mimes:jpg,png|max:5120',
             'supplier_product_id' => [
                 'required',
                 'min:1',
@@ -2278,8 +2282,10 @@ class UsersController extends Controller
                 }
             ],
             'contactPerson.*.cp_pic.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic|boolean',
-            'contactPerson.*.cp_attachments.*' => 'required_with:contactPerson|file|mimes:pdf,jpg,png|max:10240',
-            'contactPerson.*.cp_profile_picture.*' => 'required_with:contactPerson|file|mimes:jpg,png|max:5120'
+            'contactPerson.*.cp_attachments' => 'required_with:contactPerson',
+            'contactPerson.*.cp_attachments.*' => 'required_with:contactPerson.*.cp_attachments|file|mimes:pdf,jpg,png|max:10240',
+            'contactPerson.*.cp_profile_picture' => 'required_with:contactPerson',
+            'contactPerson.*.cp_profile_picture.*' => 'required_with:contactPerson.*.cp_profile_picture|file|mimes:jpg,png|max:5120'
         ]);
 
         if ($validator->fails()) {
@@ -2701,9 +2707,9 @@ class UsersController extends Controller
             'supplier_source_id' => 'required|exists:supplier_source,id',
             'deletedCpIds' => 'nullable',
             'attachmentDeleteIds' => 'nullable',
-            'attachments.*' => 'required',
+            'attachments' => 'required',
             'attachments.*.id' => 'nullable|string',
-            'attachments.*.attachment_file' => 'required_with:attachments',
+            'attachments.*.attachment_file' => 'required_with:attachments|file|mimes:pdf,jpg,png|max:10240',
             'pic' => 'required',
             'pic.*.pic_id' => [
                 'required_with:pic',
@@ -2818,13 +2824,13 @@ class UsersController extends Controller
                 }
             ],
             'contactPerson.*.cp_pic_new.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic_new|boolean',
-            'contactPerson.*.cp_attachments.*' => 'nullable',
+            'contactPerson.*.cp_attachments' => 'nullable|required_if:type,company',
             'contactPerson.*.cp_attachments.*.id' => 'nullable|string',
-            'contactPerson.*.cp_attachments.*.attachment_file' => 'required_with:cp_attachments',
+            'contactPerson.*.cp_attachments.*.attachment_file' => 'required_with:contactPerson.*.cp_attachments|file|mimes:pdf,jpg,png|max:10240',
             'contactPerson.*.cp_attachmentDeleteIds' => 'nullable',
             'contactPerson.*.cp_profile_picture' => 'required',
             'contactPerson.*.cp_profile_picture.*.id' => 'nullable|string',
-            'contactPerson.*.cp_profile_picture.*.profile_picturefile' => 'required_with:cp_profile_picture',
+            'contactPerson.*.cp_profile_picture.*.profile_picturefile' => 'required_with:contactPerson.*.cp_profile_picture|file|mimes:jpg,png|max:5120',
             'contactPerson.*.cp_profile_pictureDeleteIds' => 'nullable'
         ]);
 
@@ -3083,35 +3089,37 @@ class UsersController extends Controller
             // Delete obsolete PICs
             SupplierPIC::whereIn('id', $picsToDelete)->delete();
 
-            foreach ($cp['cp_attachments'] as $attachment) {
-                if (empty($attachment['id'])) {
-                    if (isset($attachment['attachment_file']) && $attachment['attachment_file']->isValid()) {
-                        $file = $attachment['attachment_file'];
-                        $fileName = $file->getClientOriginalName();
-                        $path = $file->storeAs(
-                            "suppliers/{$supplier->supplier_pid}/contact-person/{$contactPerson->cp_pid}/attachments",
-                            $fileName,
-                            's3'
-                        );
+            if ($supplier->type == 'company') {
+                foreach ($cp['cp_attachments'] as $attachment) {
+                    if (empty($attachment['id'])) {
+                        if (isset($attachment['attachment_file']) && $attachment['attachment_file']->isValid()) {
+                            $file = $attachment['attachment_file'];
+                            $fileName = $file->getClientOriginalName();
+                            $path = $file->storeAs(
+                                "suppliers/{$supplier->supplier_pid}/contact-person/{$contactPerson->cp_pid}/attachments",
+                                $fileName,
+                                's3'
+                            );
 
-                        // Create a new attachment record in the database
-                        $contactPerson->attachments()->create([
-                            'attachment_path' => $path,
-                            'type' => 'identity_document'
-                        ]);
-                    } else {
-                        Log::error('Invalid File:', ['file' => $attachment['attachment_file']]);
+                            // Create a new attachment record in the database
+                            $contactPerson->attachments()->create([
+                                'attachment_path' => $path,
+                                'type' => 'identity_document'
+                            ]);
+                        } else {
+                            Log::error('Invalid File:', ['file' => $attachment['attachment_file']]);
+                        }
                     }
                 }
-            }
 
-            //Delete CP attachment
-            $cpIdsToDeleteAttachment = json_decode($cp['cp_attachmentDeleteIds'], true);
-            foreach ($cpIdsToDeleteAttachment as $attachment_id) {
-                $existingAttachment = $contactPerson->attachments()->find($attachment_id);
-                $oldFilePath = $existingAttachment->attachment_path;
-                Storage::disk('s3')->delete($oldFilePath);
-                $existingAttachment->delete();
+                //Delete CP attachment
+                $cpIdsToDeleteAttachment = json_decode($cp['cp_attachmentDeleteIds'], true);
+                foreach ($cpIdsToDeleteAttachment as $attachment_id) {
+                    $existingAttachment = $contactPerson->attachments()->find($attachment_id);
+                    $oldFilePath = $existingAttachment->attachment_path;
+                    Storage::disk('s3')->delete($oldFilePath);
+                    $existingAttachment->delete();
+                }
             }
 
             //Handle profile pict
