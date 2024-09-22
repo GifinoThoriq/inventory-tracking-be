@@ -8,6 +8,7 @@ use App\Models\Employee;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -113,7 +114,7 @@ class AwsCognitoAuthController extends Controller
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
-
+        Log::info('Security Audit: User ' . $request->email . ' trying to login.');
         //Cognito initiate auth
         $result = $this->initiateAuth($request->email, $request->password);
         if ($result['status'] == 'NEW_PASSWORD_REQUIRED') {

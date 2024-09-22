@@ -294,8 +294,8 @@ class RoleController extends Controller
     public function assignRole(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'user_id' => 'required',
-            'role_id' => 'required',
+            'user_id' => 'required|exists:users,id',
+            'role_id' => 'required|exists:roles,id',
         ]);
 
         if ($validator->fails()) {
@@ -326,7 +326,7 @@ class RoleController extends Controller
     public function deleteRole(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'id' => 'required',
+            'id' => 'required|exists:roles,id',
         ]);
 
         if ($validator->fails()) {
@@ -350,23 +350,39 @@ class RoleController extends Controller
             return response()->json($response, Response::HTTP_FORBIDDEN);
         }
 
-        $deleteMapping = RoleMapping::where('role_id', $request->id)->delete();
-        $deleteRole = Roles::where('id', $request->id)->delete();
+        DB::beginTransaction();
 
-        $response = [
-            'data' => '',
-            'meta' => [
-                'message' => 'Role deleted successfully.',
-                'status_code' => Response::HTTP_OK
-            ]
-        ];
-        return response()->json($response, Response::HTTP_OK);
+        try {
+            $deleteMapping = RoleMapping::where('role_id', $request->id)->delete();
+            $deleteRole = Roles::where('id', $request->id)->delete();
+            DB::commit();
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Role deleted successfully.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error('Failed to delete role ' . $e);
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to delete role.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
     }
 
     public function getUserByRole(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'role_id' => 'required',
+            'role_id' => 'required|exists:roles,id',
         ]);
 
         $perPage = $request->query('per_page', 10);
@@ -428,7 +444,7 @@ class RoleController extends Controller
     public function searchUserByRole(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'role_id' => 'required',
+            'role_id' => 'required|exists:roles,id',
             'search' => 'nullable|string'
         ]);
 

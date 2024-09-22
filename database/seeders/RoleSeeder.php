@@ -121,6 +121,10 @@ class RoleSeeder extends Seeder
                 'title' => 'Delete Supplier',
                 'slug' => 'delete_supplier',
             ],
+            [
+                'title' => 'Detail Role',
+                'slug' => 'detail_role',
+            ]
         ];
 
         $createRoleAction = DB::table('role_action')->insert($actions);
