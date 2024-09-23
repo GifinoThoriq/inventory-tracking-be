@@ -37,6 +37,11 @@ class CreateAdminSeeder extends Seeder
                 'name' => 'Gifino Thoriq',
                 'email' => 'gifino92@gmail.com',
                 'role_id' => $getRole->id
+            ],
+            [
+                'name' => 'Khadeja Amabel',
+                'email' => 'khadejamabel@gmail.com',
+                'role_id' => $getRole->id
             ]
         ];
 
