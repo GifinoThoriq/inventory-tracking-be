@@ -4027,14 +4027,14 @@ class UsersController extends Controller
 
         // If both division_id and role_id are provided, filter by both
         if ($division_id != null && $role_id != null) {
-            $query->join('role_division_mappings', 'users.role_id', '=', 'role_division_mappings.role_id')
-                ->where('role_division_mappings.division_id', $division_id)
+            $query->join('role_division_mapping', 'users.role_id', '=', 'role_division_mapping.role_id')
+                ->where('role_division_mapping.division_id', $division_id)
                 ->where('users.role_id', $role_id);
         }
         // If only division_id is provided, filter by division_id through the mapping
         elseif ($division_id != null) {
-            $query->join('role_division_mappings', 'users.role_id', '=', 'role_division_mappings.role_id')
-                ->where('role_division_mappings.division_id', $division_id);
+            $query->join('role_division_mapping', 'users.role_id', '=', 'role_division_mapping.role_id')
+                ->where('role_division_mapping.division_id', $division_id);
         }
 
         if ($status != null) {
