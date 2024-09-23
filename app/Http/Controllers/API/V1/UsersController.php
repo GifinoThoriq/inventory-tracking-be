@@ -1241,26 +1241,24 @@ class UsersController extends Controller
 
                 //Delete customer attachment
                 $idsToDeleteAttachment = CustomerAttachment::where('attachable_id', $customer->id)->get();
-                foreach ($idsToDeleteAttachment as $attachment_id) {
-                    $existingAttachment = $customer->attachments()->find($attachment_id);
-                    $oldFilePath = $existingAttachment->attachment_path;
+                foreach ($idsToDeleteAttachment as $attachment) {
+                    $oldFilePath = $attachment->attachment_path;
                     Storage::disk('s3')->delete($oldFilePath);
-                    $existingAttachment->delete();
+                    $attachment->delete();
                 }
 
                 $customerContactPerson = CustomerContactPerson::where('customer_id', $request->id)->get();
-
                 //Delete CP attachment
                 $idsToDeleteAttachment = CustomerAttachment::where('attachable_id', $customerContactPerson->id)->get();
-                foreach ($idsToDeleteAttachment as $attachment_id) {
-                    $existingAttachment = $customerContactPerson->attachments()->find($attachment_id);
+                foreach ($idsToDeleteAttachment as $attachment) {
+                    $existingAttachment = $customerContactPerson->attachments()->find($attachment->id);
                     if ($existingAttachment) {
                         $oldFilePath = $existingAttachment->attachment_path;
                         Storage::disk('s3')->delete($oldFilePath);
                         $existingAttachment->delete();
                     }
 
-                    $existingPP = $customerContactPerson->profilePicture()->find($attachment_id);
+                    $existingPP = $customerContactPerson->profilePicture()->find($attachment->id);
                     if ($existingPP) {
                         $oldFilePPPath = $existingPP->attachment_path;
                         Storage::disk('s3')->delete($oldFilePPPath);
@@ -3874,26 +3872,25 @@ class UsersController extends Controller
 
                 //Delete supplier attachment
                 $idsToDeleteAttachment = CustomerAttachment::where('attachable_id', $supplier->id)->get();
-                foreach ($idsToDeleteAttachment as $attachment_id) {
-                    $existingAttachment = $supplier->attachments()->find($attachment_id);
-                    $oldFilePath = $existingAttachment->attachment_path;
+                foreach ($idsToDeleteAttachment as $attachment) {
+                    $oldFilePath = $attachment->attachment_path;
                     Storage::disk('s3')->delete($oldFilePath);
-                    $existingAttachment->delete();
+                    $attachment->delete();
                 }
 
                 $supplierContactPerson = SupplierContactPerson::where('supplier_id', $request->id)->get();
 
                 //Delete CP attachment
                 $idsToDeleteAttachment = CustomerAttachment::where('attachable_id', $supplierContactPerson->id)->get();
-                foreach ($idsToDeleteAttachment as $attachment_id) {
-                    $existingAttachment = $supplierContactPerson->attachments()->find($attachment_id);
+                foreach ($idsToDeleteAttachment as $attachment) {
+                    $existingAttachment = $supplierContactPerson->attachments()->find($attachment->id);
                     if ($existingAttachment) {
                         $oldFilePath = $existingAttachment->attachment_path;
                         Storage::disk('s3')->delete($oldFilePath);
                         $existingAttachment->delete();
                     }
 
-                    $existingPP = $supplierContactPerson->profilePicture()->find($attachment_id);
+                    $existingPP = $supplierContactPerson->profilePicture()->find($attachment->id);
                     if ($existingPP) {
                         $oldFilePPPath = $existingPP->attachment_path;
                         Storage::disk('s3')->delete($oldFilePPPath);
