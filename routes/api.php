@@ -27,6 +27,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::delete('delete-customer', [UsersController::class, 'deleteCustomer']);
     Route::post('create/customer-category', [UsersController::class, 'addCustomerCategory']);
     Route::post('edit/customer-category', [UsersController::class, 'editCustomerCategory']);
+    Route::delete('delete/customer-category', [UsersController::class, 'deleteCustomerCategory']);
     Route::get('customer-category', [UsersController::class, 'getCustomerCategory']);
     Route::post('create/loyal-customer', [UsersController::class, 'addLoyalCustomerProgram']);
     Route::post('edit/loyal-customer', [UsersController::class, 'editLoyalCustomerProgram']);
@@ -41,7 +42,6 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::get('customer-firm', [UsersController::class, 'getCustomerFirm']);
     Route::delete('delete/customer-firm', [UsersController::class, 'deleteCustomerFirm']);
     Route::get('pic', [UsersController::class, 'getPIC']);
-    Route::delete('delete/customer-category', [UsersController::class, 'deleteCustomerCategory']);
     Route::post('filter-customer', [UsersController::class, 'filterCustomer']);
     Route::post('search-customer', [UsersController::class, 'searchCustomer']);
 
