@@ -2191,7 +2191,7 @@ class UsersController extends Controller
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
-        $checkCustomer = Customer::where('customer_category_id', $request->id)->first();
+        $checkCustomer = CustomerContactPerson::where('customer_category_id', $request->id)->first();
 
         if ($checkCustomer) {
             $response = [
