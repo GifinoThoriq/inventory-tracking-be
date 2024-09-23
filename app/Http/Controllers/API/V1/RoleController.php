@@ -147,7 +147,8 @@ class RoleController extends Controller
         $validator = Validator::make($request->all(), [
             'title' => 'required|string',
             'action_slug' => 'required|array',
-            'status' => 'required|boolean'
+            'status' => 'required|boolean',
+            'division_id' => 'required|exists:role_division,id'
         ]);
 
         if ($validator->fails()) {
@@ -186,6 +187,11 @@ class RoleController extends Controller
             ]);
 
             if ($result) {
+
+                $createDivisionMapping = RoleDivisionMapping::create([
+                    'division_id' => $request->division_id,
+                    'role_id' => $result->id
+                ]);
 
                 $action_slugs = $request->action_slug;
 
@@ -228,7 +234,8 @@ class RoleController extends Controller
             'title' => 'required|string',
             'status' => 'required|boolean',
             'action_slug' => 'required|array',
-            'action_slug_new' => 'required|array'
+            'action_slug_new' => 'required|array',
+            'division_id' => 'required|exists:role_division,id'
         ]);
 
         if ($validator->fails()) {
@@ -251,6 +258,10 @@ class RoleController extends Controller
             $role->slug = $slug;
             $role->status = $request->status;
             $role->save();
+
+            $roleDivisionMapping = RoleDivisionMapping::where('role_id', $request->id)->first();
+            $roleDivisionMapping->division_id = $request->division_id;
+            $roleDivisionMapping->save();
 
             $currentActions = $role->actions->pluck('slug')->toArray();
             $actionsToAdd = array_diff($request->action_slug_new, $currentActions);
@@ -525,6 +536,45 @@ class RoleController extends Controller
                 'total' => $division->total(),
                 'last_page' => $division->lastPage(),
             ],
+            'meta' => [
+                'message' => 'Roles division data retrieved.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function getRoleDivisionById($id)
+    {
+        $division = RoleDivision::with('roles')->where('id', $id)->first();
+
+        if (!$division) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Roles division not found.',
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $response = [
+            'data' => $division,
+            'meta' => [
+                'message' => 'Roles division data retrieved.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function getDivisionList(Request $request)
+    {
+        $division = RoleDivision::orderBy('name', 'asc')->get();
+
+        $response = [
+            'data' => $division,
             'meta' => [
                 'message' => 'Roles division data retrieved.',
                 'status_code' => Response::HTTP_OK

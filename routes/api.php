@@ -87,6 +87,8 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('edit-division', [RoleController::class, 'editRoleDivision']);
     Route::delete('delete-division', [RoleController::class, 'deleteRoleDivision']);
     Route::get('role-division', [RoleController::class, 'getRoleDivision']);
+    Route::get('division-list', [RoleController::class, 'getDivisionList']);
+    Route::get('division/{id}', [RoleController::class, 'getRoleDivisionById']);
 
     //Inventory API
     Route::post('create-unit', [InventoryController::class, 'createUnit']);
