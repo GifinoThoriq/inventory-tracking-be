@@ -595,7 +595,7 @@ class UsersController extends Controller
             'attachmentDeleteIds' => 'nullable',
             'attachments' => 'required',
             'attachments.*.id' => 'nullable|string',
-            'attachments.*.attachment_file' => 'required_with:attachments|file|mimes:pdf|max:10240',
+            'attachments.*.attachment_file' => 'required_with:attachments',
             'billing_address' => 'nullable|string',
             'billing_city' => 'nullable|string',
             'billing_postal_code' => 'nullable|regex:/^\d+$/|max:10',
@@ -703,11 +703,11 @@ class UsersController extends Controller
             'contactPerson.*.cp_pic_new.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic_new',
             'contactPerson.*.cp_attachments' => 'nullable|required_if:type,company',
             'contactPerson.*.cp_attachments.*.id' => 'nullable|string',
-            'contactPerson.*.cp_attachments.*.attachment_file' => 'required_with:contactPerson.*.cp_attachments|file|mimes:pdf,jpg,png|max:10240',
+            'contactPerson.*.cp_attachments.*.attachment_file' => 'required_with:contactPerson.*.cp_attachments',
             'contactPerson.*.cp_attachmentDeleteIds' => 'nullable',
             'contactPerson.*.cp_profile_picture' => 'required',
             'contactPerson.*.cp_profile_picture.*.id' => 'nullable|string',
-            'contactPerson.*.cp_profile_picture.*.profile_picturefile' => 'required_with:contactPerson.*.cp_profile_picture|file|mimes:jpg,png|max:5120',
+            'contactPerson.*.cp_profile_picture.*.profile_picturefile' => 'required_with:contactPerson.*.cp_profile_picture',
             'contactPerson.*.cp_profile_pictureDeleteIds' => 'nullable'
         ]);
 
@@ -721,6 +721,149 @@ class UsersController extends Controller
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
+
+        //Check for attachments
+        foreach ($request->attachments as $index => $attachment) {
+            // Only check file if it's present and if id is null or empty
+            if (empty($attachment['id']) && isset($attachment['attachment_file'])) {
+                $file = $attachment['attachment_file'];
+
+                // Check if the file is valid
+                if (!$file->isValid()) {
+                    $response = [
+                        'data' => '',
+                        'meta' => [
+                            'message' => 'Attachment file ' . $index . ' is not valid.',
+                            'status_code' => Response::HTTP_BAD_REQUEST
+                        ]
+                    ];
+                    return response()->json($response, Response::HTTP_BAD_REQUEST);
+                }
+
+                // Check file type (e.g., only PDFs are allowed)
+                if ($file->getClientOriginalExtension() !== 'pdf') {
+                    $response = [
+                        'data' => '',
+                        'meta' => [
+                            'message' => 'Attachment file ' . $index . ' must be a PDF.',
+                            'status_code' => Response::HTTP_BAD_REQUEST
+                        ]
+                    ];
+                    return response()->json($response, Response::HTTP_BAD_REQUEST);
+                }
+
+                // Check file size (e.g., max 10MB)
+                if ($file->getSize() > 5120 * 1024) {
+                    $response = [
+                        'data' => '',
+                        'meta' => [
+                            'message' => 'Attachment file ' . $index . ' may not be greater than 5MB.',
+                            'status_code' => Response::HTTP_BAD_REQUEST
+                        ]
+                    ];
+                    return response()->json($response, Response::HTTP_BAD_REQUEST);
+                }
+            }
+        }
+
+        // Check for attachments and profile pictures in contactPerson
+        foreach ($request->contactPerson as $contactIndex => $contact) {
+            // Check for cp_attachments
+            if ($request->type == 'company') {
+                if (isset($contact['cp_attachments'])) {
+                    foreach ($contact['cp_attachments'] as $attachmentIndex => $attachment) {
+                        // Only check file if it's present and if id is null or empty
+                        if (empty($attachment['id']) && isset($attachment['attachment_file'])) {
+                            $file = $attachment['attachment_file'];
+
+                            // Check if the file is valid
+                            if (!$file->isValid()) {
+                                $response = [
+                                    'data' => '',
+                                    'meta' => [
+                                        'message' => 'Attachment file ' . $index . ' is not valid.',
+                                        'status_code' => Response::HTTP_BAD_REQUEST
+                                    ]
+                                ];
+                                return response()->json($response, Response::HTTP_BAD_REQUEST);
+                            }
+
+                            if ($file->getClientOriginalExtension() !== 'pdf') {
+                                $response = [
+                                    'data' => '',
+                                    'meta' => [
+                                        'message' => 'Attachment file ' . $index . ' must be a PDF.',
+                                        'status_code' => Response::HTTP_BAD_REQUEST
+                                    ]
+                                ];
+                                return response()->json($response, Response::HTTP_BAD_REQUEST);
+                            }
+
+                            // Check file size (e.g., max 10MB)
+                            if ($file->getSize() > 5120 * 1024) {  // 10MB limit
+                                $response = [
+                                    'data' => '',
+                                    'meta' => [
+                                        'message' => 'Attachment file ' . $index . ' may not be greater than 5MB.',
+                                        'status_code' => Response::HTTP_BAD_REQUEST
+                                    ]
+                                ];
+                                return response()->json($response, Response::HTTP_BAD_REQUEST);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Check for cp_profile_picture
+            if (isset($contact['cp_profile_picture'])) {
+                foreach ($contact['cp_profile_picture'] as $profileIndex => $profile) {
+                    // Only check file if it's present and if id is null or empty
+                    if (empty($profile['id']) && isset($profile['profile_picturefile'])) {
+                        $file = $profile['profile_picturefile'];
+
+                        // Check if the file is valid
+                        if (!$file->isValid()) {
+                            $response = [
+                                'data' => '',
+                                'meta' => [
+                                    'message' => 'Profile picture file for contact ' . $contactIndex . ', profile' . $profileIndex . ' is not valid.',
+                                    'status_code' => Response::HTTP_BAD_REQUEST
+                                ]
+                            ];
+                            return response()->json($response, Response::HTTP_BAD_REQUEST);
+                        }
+
+                        // Check file type (allowing jpg, png)
+                        $allowedExtensions = ['jpg', 'png'];
+                        if (!in_array($file->getClientOriginalExtension(), $allowedExtensions)) {
+                            $response = [
+                                'data' => '',
+                                'meta' => [
+                                    'message' => 'Profile picture file for contact ' . $contactIndex . ', profile' . $profileIndex . ' must be a JPG or PNG.',
+                                    'status_code' => Response::HTTP_BAD_REQUEST
+                                ]
+                            ];
+                            return response()->json($response, Response::HTTP_BAD_REQUEST);
+                        }
+
+                        // Check file size (e.g., max 5MB)
+                        if ($file->getSize() > 5120 * 1024) {  // 5MB limit
+                            $response = [
+                                'data' => '',
+                                'meta' => [
+                                    'message' => 'Profile picture file for contact ' . $contactIndex . ', profile' . $profileIndex . ' may not be greater than 5MB.',
+                                    'status_code' => Response::HTTP_BAD_REQUEST
+                                ]
+                            ];
+                            return response()->json($response, Response::HTTP_BAD_REQUEST);
+                        }
+                    }
+                }
+            }
+        }
+
+
         DB::beginTransaction();
 
         try {
@@ -758,7 +901,7 @@ class UsersController extends Controller
 
             foreach ($request->attachments as $attachment) {
                 if (empty($attachment['id'])) {
-                    if (isset($attachment['attachment_file']) && $attachment['attachment_file']->isValid()) {
+                    if (isset($attachment['attachment_file'])) {
                         $file = $attachment['attachment_file'];
                         $fileName = $file->getClientOriginalName();
                         $path = $file->storeAs(
@@ -830,7 +973,7 @@ class UsersController extends Controller
                         if ($customer->type == 'person') {
                             foreach ($request->attachments as $attachment) {
                                 if (empty($attachment['id'])) {
-                                    if (isset($attachment['attachment_file']) && $attachment['attachment_file']->isValid()) {
+                                    if (isset($attachment['attachment_file'])) {
                                         $file = $attachment['attachment_file'];
                                         $fileName = $file->getClientOriginalName();
                                         $path = $file->storeAs(
@@ -917,7 +1060,7 @@ class UsersController extends Controller
                 if ($customer->type == 'company') {
                     foreach ($cp['cp_attachments'] as $attachment) {
                         if (empty($attachment['id'])) {
-                            if (isset($attachment['attachment_file']) && $attachment['attachment_file']->isValid()) {
+                            if (isset($attachment['attachment_file'])) {
                                 $file = $attachment['attachment_file'];
                                 $fileName = $file->getClientOriginalName();
                                 $path = $file->storeAs(
@@ -950,7 +1093,7 @@ class UsersController extends Controller
                 //Handle profile pict
                 foreach ($cp['cp_profile_picture'] as $profilePicture) {
                     if (empty($profilePicture['id'])) {
-                        if (isset($profilePicture['profile_picturefile']) && $profilePicture['profile_picturefile']->isValid()) {
+                        if (isset($profilePicture['profile_picturefile'])) {
                             $file = $profilePicture['profile_picturefile'];
                             $fileName = $file->getClientOriginalName();
                             $path = $file->storeAs(
@@ -2710,7 +2853,7 @@ class UsersController extends Controller
             'attachmentDeleteIds' => 'nullable',
             'attachments' => 'required',
             'attachments.*.id' => 'nullable|string',
-            'attachments.*.attachment_file' => 'required_with:attachments|file|mimes:pdf,jpg,png|max:10240',
+            'attachments.*.attachment_file' => 'required_with:attachments',
             'pic' => 'required',
             'pic.*.pic_id' => [
                 'required_with:pic',
@@ -2827,11 +2970,11 @@ class UsersController extends Controller
             'contactPerson.*.cp_pic_new.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic_new|boolean',
             'contactPerson.*.cp_attachments' => 'nullable|required_if:type,company',
             'contactPerson.*.cp_attachments.*.id' => 'nullable|string',
-            'contactPerson.*.cp_attachments.*.attachment_file' => 'required_with:contactPerson.*.cp_attachments|file|mimes:pdf,jpg,png|max:10240',
+            'contactPerson.*.cp_attachments.*.attachment_file' => 'required_with:contactPerson.*.cp_attachments',
             'contactPerson.*.cp_attachmentDeleteIds' => 'nullable',
             'contactPerson.*.cp_profile_picture' => 'required',
             'contactPerson.*.cp_profile_picture.*.id' => 'nullable|string',
-            'contactPerson.*.cp_profile_picture.*.profile_picturefile' => 'required_with:contactPerson.*.cp_profile_picture|file|mimes:jpg,png|max:5120',
+            'contactPerson.*.cp_profile_picture.*.profile_picturefile' => 'required_with:contactPerson.*.cp_profile_picture',
             'contactPerson.*.cp_profile_pictureDeleteIds' => 'nullable'
         ]);
 
@@ -2858,6 +3001,146 @@ class UsersController extends Controller
                 ]
             ];
             return response()->json($response, Response::HTTP_UNAUTHORIZED);
+        }
+
+        //Check for attachments
+        foreach ($request->attachments as $index => $attachment) {
+            // Only check file if it's present and if id is null or empty
+            if (empty($attachment['id']) && isset($attachment['attachment_file'])) {
+                $file = $attachment['attachment_file'];
+
+                // Check if the file is valid
+                if (!$file->isValid()) {
+                    $response = [
+                        'data' => '',
+                        'meta' => [
+                            'message' => 'Attachment file ' . $index . ' is not valid.',
+                            'status_code' => Response::HTTP_BAD_REQUEST
+                        ]
+                    ];
+                    return response()->json($response, Response::HTTP_BAD_REQUEST);
+                }
+
+                // Check file type (e.g., only PDFs are allowed)
+                if ($file->getClientOriginalExtension() !== 'pdf') {
+                    $response = [
+                        'data' => '',
+                        'meta' => [
+                            'message' => 'Attachment file ' . $index . ' must be a PDF.',
+                            'status_code' => Response::HTTP_BAD_REQUEST
+                        ]
+                    ];
+                    return response()->json($response, Response::HTTP_BAD_REQUEST);
+                }
+
+                // Check file size (e.g., max 10MB)
+                if ($file->getSize() > 5120 * 1024) {
+                    $response = [
+                        'data' => '',
+                        'meta' => [
+                            'message' => 'Attachment file ' . $index . ' may not be greater than 5MB.',
+                            'status_code' => Response::HTTP_BAD_REQUEST
+                        ]
+                    ];
+                    return response()->json($response, Response::HTTP_BAD_REQUEST);
+                }
+            }
+        }
+
+        foreach ($request->contactPerson as $contactIndex => $contact) {
+            // Check for cp_attachments
+            if ($request->type == 'company') {
+                if (isset($contact['cp_attachments'])) {
+                    foreach ($contact['cp_attachments'] as $attachmentIndex => $attachment) {
+                        // Only check file if it's present and if id is null or empty
+                        if (empty($attachment['id']) && isset($attachment['attachment_file'])) {
+                            $file = $attachment['attachment_file'];
+
+                            // Check if the file is valid
+                            if (!$file->isValid()) {
+                                $response = [
+                                    'data' => '',
+                                    'meta' => [
+                                        'message' => 'Attachment file ' . $index . ' is not valid.',
+                                        'status_code' => Response::HTTP_BAD_REQUEST
+                                    ]
+                                ];
+                                return response()->json($response, Response::HTTP_BAD_REQUEST);
+                            }
+
+                            if ($file->getClientOriginalExtension() !== 'pdf') {
+                                $response = [
+                                    'data' => '',
+                                    'meta' => [
+                                        'message' => 'Attachment file ' . $index . ' must be a PDF.',
+                                        'status_code' => Response::HTTP_BAD_REQUEST
+                                    ]
+                                ];
+                                return response()->json($response, Response::HTTP_BAD_REQUEST);
+                            }
+
+                            // Check file size (e.g., max 10MB)
+                            if ($file->getSize() > 5120 * 1024) {  // 10MB limit
+                                $response = [
+                                    'data' => '',
+                                    'meta' => [
+                                        'message' => 'Attachment file ' . $index . ' may not be greater than 5MB.',
+                                        'status_code' => Response::HTTP_BAD_REQUEST
+                                    ]
+                                ];
+                                return response()->json($response, Response::HTTP_BAD_REQUEST);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Check for cp_profile_picture
+            if (isset($contact['cp_profile_picture'])) {
+                foreach ($contact['cp_profile_picture'] as $profileIndex => $profile) {
+                    // Only check file if it's present and if id is null or empty
+                    if (empty($profile['id']) && isset($profile['profile_picturefile'])) {
+                        $file = $profile['profile_picturefile'];
+
+                        // Check if the file is valid
+                        if (!$file->isValid()) {
+                            $response = [
+                                'data' => '',
+                                'meta' => [
+                                    'message' => 'Profile picture file for contact ' . $contactIndex . ', profile' . $profileIndex . ' is not valid.',
+                                    'status_code' => Response::HTTP_BAD_REQUEST
+                                ]
+                            ];
+                            return response()->json($response, Response::HTTP_BAD_REQUEST);
+                        }
+
+                        // Check file type (allowing jpg, png)
+                        $allowedExtensions = ['jpg', 'png'];
+                        if (!in_array($file->getClientOriginalExtension(), $allowedExtensions)) {
+                            $response = [
+                                'data' => '',
+                                'meta' => [
+                                    'message' => 'Profile picture file for contact ' . $contactIndex . ', profile' . $profileIndex . ' must be a JPG or PNG.',
+                                    'status_code' => Response::HTTP_BAD_REQUEST
+                                ]
+                            ];
+                            return response()->json($response, Response::HTTP_BAD_REQUEST);
+                        }
+
+                        // Check file size (e.g., max 5MB)
+                        if ($file->getSize() > 5120 * 1024) {  // 5MB limit
+                            $response = [
+                                'data' => '',
+                                'meta' => [
+                                    'message' => 'Profile picture file for contact ' . $contactIndex . ', profile' . $profileIndex . ' may not be greater than 5MB.',
+                                    'status_code' => Response::HTTP_BAD_REQUEST
+                                ]
+                            ];
+                            return response()->json($response, Response::HTTP_BAD_REQUEST);
+                        }
+                    }
+                }
+            }
         }
 
         DB::beginTransaction();
@@ -2906,7 +3189,7 @@ class UsersController extends Controller
             //Update Supplier Attachment
             foreach ($request->attachments as $attachment) {
                 if (empty($attachment['id'])) {
-                    if (isset($attachment['attachment_file']) && $attachment['attachment_file']->isValid()) {
+                    if (isset($attachment['attachment_file'])) {
                         $file = $attachment['attachment_file'];
                         $fileName = $file->getClientOriginalName();
                         $path = $file->storeAs(
@@ -2977,7 +3260,7 @@ class UsersController extends Controller
                             foreach ($request->attachments as $attachment) {
 
                                 if (empty($attachment['id'])) {
-                                    if (isset($attachment['attachment_file']) && $attachment['attachment_file']->isValid()) {
+                                    if (isset($attachment['attachment_file'])) {
                                         $file = $attachment['attachment_file'];
                                         $fileName = $file->getClientOriginalName();
                                         $path = $file->storeAs(
@@ -3093,7 +3376,7 @@ class UsersController extends Controller
             if ($supplier->type == 'company') {
                 foreach ($cp['cp_attachments'] as $attachment) {
                     if (empty($attachment['id'])) {
-                        if (isset($attachment['attachment_file']) && $attachment['attachment_file']->isValid()) {
+                        if (isset($attachment['attachment_file'])) {
                             $file = $attachment['attachment_file'];
                             $fileName = $file->getClientOriginalName();
                             $path = $file->storeAs(
@@ -3126,7 +3409,7 @@ class UsersController extends Controller
             //Handle profile pict
             foreach ($cp['cp_profile_picture'] as $profilePicture) {
                 if (empty($profilePicture['id'])) {
-                    if (isset($profilePicture['profile_picturefile']) && $profilePicture['profile_picturefile']->isValid()) {
+                    if (isset($profilePicture['profile_picturefile'])) {
                         $file = $profilePicture['profile_picturefile'];
                         $fileName = $file->getClientOriginalName();
                         $path = $file->storeAs(
@@ -3164,6 +3447,7 @@ class UsersController extends Controller
                 ]
             ];
             return response()->json($response, Response::HTTP_OK);
+
         } catch (Exception $e) {
             DB::rollBack();
             Log::error('Security audit: Failed to edit supplier ' . $e);
