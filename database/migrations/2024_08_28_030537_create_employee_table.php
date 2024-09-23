@@ -21,6 +21,8 @@ return new class extends Migration
             $table->string('phone')->nullable();
             $table->longText('address');
             $table->boolean('status');
+            $table->date('join_date');
+            $table->integer('employee_contract_id');
             $table->timestamps();
         });
     }

@@ -3,6 +3,9 @@
 namespace Database\Seeders;
 
 use App\Models\RoleAction;
+use App\Models\RoleDivision;
+use App\Models\RoleDivisionMapping;
+use App\Models\RoleMapping;
 use App\Models\Roles;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -130,6 +133,14 @@ class RoleSeeder extends Seeder
         $createRoleAction = DB::table('role_action')->insert($actions);
 
         if ($createRoleAction) {
+
+            $division = [
+                'name' => 'Manager',
+                'description' => 'Super admin or any access with full role'
+            ];
+
+            $createDiv = RoleDivision::create($division);
+
             $roles = [
                 'title' => 'Super Admin',
                 'slug' => 'super_admin',
@@ -150,6 +161,11 @@ class RoleSeeder extends Seeder
 
                     $createMapping = DB::table('role_mapping')->insert($data);
                 }
+
+                $roleMapping = RoleDivisionMapping::create([
+                    'division_id' => $createDiv->id,
+                    'role_id' => $role->id
+                ]);
             }
         }
     }

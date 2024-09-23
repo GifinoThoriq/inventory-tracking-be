@@ -20,7 +20,9 @@ class Employee extends Model
         'nik',
         'phone',
         'address',
-        'status'
+        'status',
+        'join_date',
+        'employee_contract_id'
     ];
 
     protected $hidden = [
@@ -58,5 +60,10 @@ class Employee extends Model
     public function user()
     {
         return $this->belongsTo(User::class, 'user_id', 'id');
+    }
+
+    public function contract()
+    {
+        return $this->belongsTo(EmployeeContract::class, 'employee_contract_id', 'id');
     }
 }

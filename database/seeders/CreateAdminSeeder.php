@@ -6,6 +6,7 @@ use App\Models\Employee;
 use App\Models\Roles;
 use App\Models\User;
 use App\Http\Traits\Cognito;
+use App\Models\EmployeeContract;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
@@ -18,6 +19,13 @@ class CreateAdminSeeder extends Seeder
     public function run(): void
     {
         $getRole = Roles::where('slug', 'super_admin')->first();
+
+        $employeeContract = [
+            'name' => 'PKWT Contract',
+            'description' => '1 year contract employee'
+        ];
+
+        $contract = EmployeeContract::create($employeeContract);
 
         $data_users = [
             [
@@ -40,10 +48,12 @@ class CreateAdminSeeder extends Seeder
                     'name' => $user_data['name'],
                     'email' => $user_data['email'],
                     'user_id' => $createUser->id,
-                    'nik' => $user_data['name'] === 'Ramadian Arditama' ? '3173060912010301' : '1234567890123456', 
+                    'nik' => $user_data['name'] === 'Ramadian Arditama' ? '3173060912010301' : '1234567890123456',
                     'phone' => $user_data['name'] === 'Ramadian Arditama' ? '085894954900' : '081234567890',
                     'address' => $user_data['name'] === 'Ramadian Arditama' ? 'Jalan Duta Dharma 3 Ciputat' : 'Jalan Kutilang',
-                    'status' => 1
+                    'status' => 1,
+                    'join_date' => '2023-04-12',
+                    'employee_contract_id' => $contract->id
                 ];
 
                 $createEmployee = Employee::create($employee_data);
