@@ -1248,21 +1248,24 @@ class UsersController extends Controller
                 }
 
                 $customerContactPerson = CustomerContactPerson::where('customer_id', $request->id)->get();
-                //Delete CP attachment
-                $idsToDeleteAttachment = CustomerAttachment::where('attachable_id', $customerContactPerson->id)->get();
-                foreach ($idsToDeleteAttachment as $attachment) {
-                    $existingAttachment = $customerContactPerson->attachments()->find($attachment->id);
-                    if ($existingAttachment) {
-                        $oldFilePath = $existingAttachment->attachment_path;
-                        Storage::disk('s3')->delete($oldFilePath);
-                        $existingAttachment->delete();
-                    }
+                foreach ($customerContactPerson as $contactPerson) {
+                    //Delete CP attachment
+                    $idsToDeleteAttachment = CustomerAttachment::where('attachable_id', $contactPerson->id)->get();
 
-                    $existingPP = $customerContactPerson->profilePicture()->find($attachment->id);
-                    if ($existingPP) {
-                        $oldFilePPPath = $existingPP->attachment_path;
-                        Storage::disk('s3')->delete($oldFilePPPath);
-                        $existingPP->delete();
+                    foreach ($idsToDeleteAttachment as $attachment) {
+                        $existingAttachment = $customerContactPerson->attachments()->find($attachment->id);
+                        if ($existingAttachment) {
+                            $oldFilePath = $existingAttachment->attachment_path;
+                            Storage::disk('s3')->delete($oldFilePath);
+                            $existingAttachment->delete();
+                        }
+
+                        $existingPP = $customerContactPerson->profilePicture()->find($attachment->id);
+                        if ($existingPP) {
+                            $oldFilePPPath = $existingPP->attachment_path;
+                            Storage::disk('s3')->delete($oldFilePPPath);
+                            $existingPP->delete();
+                        }
                     }
                 }
 
@@ -3879,22 +3882,23 @@ class UsersController extends Controller
                 }
 
                 $supplierContactPerson = SupplierContactPerson::where('supplier_id', $request->id)->get();
+                foreach ($supplierContactPerson as $contactPerson) {
+                    //Delete CP attachment
+                    $idsToDeleteAttachment = CustomerAttachment::where('attachable_id', $contactPerson->id)->get();
+                    foreach ($idsToDeleteAttachment as $attachment) {
+                        $existingAttachment = $supplierContactPerson->attachments()->find($attachment->id);
+                        if ($existingAttachment) {
+                            $oldFilePath = $existingAttachment->attachment_path;
+                            Storage::disk('s3')->delete($oldFilePath);
+                            $existingAttachment->delete();
+                        }
 
-                //Delete CP attachment
-                $idsToDeleteAttachment = CustomerAttachment::where('attachable_id', $supplierContactPerson->id)->get();
-                foreach ($idsToDeleteAttachment as $attachment) {
-                    $existingAttachment = $supplierContactPerson->attachments()->find($attachment->id);
-                    if ($existingAttachment) {
-                        $oldFilePath = $existingAttachment->attachment_path;
-                        Storage::disk('s3')->delete($oldFilePath);
-                        $existingAttachment->delete();
-                    }
-
-                    $existingPP = $supplierContactPerson->profilePicture()->find($attachment->id);
-                    if ($existingPP) {
-                        $oldFilePPPath = $existingPP->attachment_path;
-                        Storage::disk('s3')->delete($oldFilePPPath);
-                        $existingPP->delete();
+                        $existingPP = $supplierContactPerson->profilePicture()->find($attachment->id);
+                        if ($existingPP) {
+                            $oldFilePPPath = $existingPP->attachment_path;
+                            Storage::disk('s3')->delete($oldFilePPPath);
+                            $existingPP->delete();
+                        }
                     }
                 }
 
