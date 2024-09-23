@@ -26,7 +26,7 @@ class AwsCognitoAuthController extends Controller
             'address' => 'required|string',
             'status' => 'required|boolean',
             'role_id' => 'required|min:1|exists:roles,id',
-            'join_date' => 'required|date_format:Y/m/d',
+            'join_date' => 'required|date_format:Y-m-d',
             'employee_contract_id' => 'required|exists:employee_contract,id'
         ]);
 
