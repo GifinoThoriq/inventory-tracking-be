@@ -241,7 +241,6 @@ class AwsCognitoAuthController extends Controller
                 ];
                 return response()->json($response, Response::HTTP_FORBIDDEN);
             }
-
         } else {
             $response = [
                 'data' => '',
@@ -263,7 +262,7 @@ class AwsCognitoAuthController extends Controller
                 'required',
                 'string',
                 'min:5',
-                'regex:/^(?=.*[a-zA-Z])(?=.*\d)(?=.*[^\w])[A-Za-z\d\W]{5,}$/'
+                'regex:/^(?=.*[a-zA-Z])(?=.*\d)(?=.*[^a-zA-Z\d])[A-Za-z\d\W]{5,}$/'
             ]
         ]);
 
