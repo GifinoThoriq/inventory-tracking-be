@@ -261,8 +261,7 @@ class AwsCognitoAuthController extends Controller
             'new_password' => [
                 'required',
                 'string',
-                'min:8',
-                'regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/'
+                'regex:/^(?=.[A-Z])(?=.\d)(?=.[!@#$%^&()_+\-=\[\]{};\'":\\|,.<>\/?]).{8,}$/'
             ]
         ]);
 
