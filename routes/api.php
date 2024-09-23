@@ -104,9 +104,12 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('logout', [AwsCognitoAuthController::class, 'logout']);
 });
 
-Route::group(['prefix' => 'v1/cognito'], function () {
+Route::group(['prefix' => 'v1/cognito', 'middleware' => ['verifytoken']], function () {
     Route::post('register', [AwsCognitoAuthController::class, 'registerEmployeeUser']);
+    Route::post('delete-employee', [AwsCognitoAuthController::class, 'deleteEmployee']);
+});
+
+Route::group(['prefix' => 'v1/cognito'], function () {
     Route::post('login', [AwsCognitoAuthController::class, 'login']);
     Route::post('new-password', [AwsCognitoAuthController::class, 'forceChangePassword']);
-    Route::post('delete-employee', [AwsCognitoAuthController::class, 'deleteEmployee']);
 });
