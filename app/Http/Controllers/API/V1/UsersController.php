@@ -3447,7 +3447,6 @@ class UsersController extends Controller
                 ]
             ];
             return response()->json($response, Response::HTTP_OK);
-
         } catch (Exception $e) {
             DB::rollBack();
             Log::error('Security audit: Failed to edit supplier ' . $e);
@@ -3997,6 +3996,7 @@ class UsersController extends Controller
     public function filterEmployee(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'division_id' => 'nullable|exists:role_division,id',
             'role_id' => 'nullable|exists:roles,id',
             'status' => 'nullable|boolean',
             'sort_by' => 'nullable|string|in:asc,desc'
@@ -4018,14 +4018,23 @@ class UsersController extends Controller
 
         $status = $request->input('status');
         $role_id = $request->input('role_id');
+        $division_id = $request->input('division_id');
         $sortBy = $request->input('sort_by');
 
         $query = Employee::with(['user.role.division', 'contract'])
             ->join('users', 'employee.user_id', '=', 'users.id')
             ->select('employee.*');
 
-        if ($role_id != null) {
-            $query->where('users.role_id', $role_id);
+        // If both division_id and role_id are provided, filter by both
+        if ($division_id != null && $role_id != null) {
+            $query->join('role_division_mappings', 'users.role_id', '=', 'role_division_mappings.role_id')
+                ->where('role_division_mappings.division_id', $division_id)
+                ->where('users.role_id', $role_id);
+        }
+        // If only division_id is provided, filter by division_id through the mapping
+        elseif ($division_id != null) {
+            $query->join('role_division_mappings', 'users.role_id', '=', 'role_division_mappings.role_id')
+                ->where('role_division_mappings.division_id', $division_id);
         }
 
         if ($status != null) {
