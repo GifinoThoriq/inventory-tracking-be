@@ -250,7 +250,7 @@ class UsersController extends Controller
                     $createPic = CustomerContactPersonPIC::create([
                         'pic_id' => $p['pic_id'],
                         'contact_person_id' => $createContactPerson->id,
-                        'is_pic_head' => 1
+                        'is_pic_head' => $p['is_pic_internal']
                     ]);
                 }
 
@@ -363,7 +363,7 @@ class UsersController extends Controller
                 $createPic = CustomerPIC::create([
                     'pic_id' => $p['pic_id'],
                     'customer_id' => $createCustomer->id,
-                    'is_pic_internal' => 1
+                    'is_pic_internal' => $p['is_pic_internal']
                 ]);
             }
 
