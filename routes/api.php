@@ -64,6 +64,10 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('update-employee', [UsersController::class, 'updateEmployee']);
     Route::post('filter-employee', [UsersController::class, 'filterEmployee']);
     Route::post('search-employee', [UsersController::class, 'searchEmployee']);
+    Route::get('employee-contract', [UsersController::class, 'getEmployeeContract']);
+    Route::post('create/employee-contract', [UsersController::class, 'createEmployeeContract']);
+    Route::post('edit/employee-contract', [UsersController::class, 'editEmployeeContract']);
+    Route::delete('delete/employee-contract', [UsersController::class, 'deleteEmployeeContract']);
 
     //Profile API
     Route::get('profile', [ProfileController::class, 'getProfile']);
@@ -79,6 +83,10 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('search/user-byrole', [RoleController::class, 'searchUserByRole']);
     Route::get('action-options', [RoleController::class, 'getActionOptions']);
     Route::post('delete-role', [RoleController::class, 'deleteRole']);
+    Route::post('create-division', [RoleController::class, 'createRoleDivision']);
+    Route::post('edit-division', [RoleController::class, 'editRoleDivision']);
+    Route::delete('delete-division', [RoleController::class, 'deleteRoleDivision']);
+    Route::get('role-division', [RoleController::class, 'getRoleDivision']);
 
     //Inventory API
     Route::post('create-unit', [InventoryController::class, 'createUnit']);

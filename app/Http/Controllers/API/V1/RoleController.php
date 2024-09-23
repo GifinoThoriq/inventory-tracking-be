@@ -5,6 +5,8 @@ namespace App\Http\Controllers\API\V1;
 use App\Http\Controllers\Controller;
 use App\Models\RoleAction;
 use App\Models\RoleCategory;
+use App\Models\RoleDivision;
+use App\Models\RoleDivisionMapping;
 use App\Models\RoleMapping;
 use App\Models\Roles;
 use App\Models\User;
@@ -13,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
 
 class RoleController extends Controller
@@ -22,7 +25,7 @@ class RoleController extends Controller
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
 
-        $roles = Roles::with(['actions', 'employees'])
+        $roles = Roles::with(['actions', 'employees', 'division'])
             ->orderBy('id', 'asc')
             ->paginate($perPage, ['*'], 'page', $page);
 
@@ -45,6 +48,10 @@ class RoleController extends Controller
                         'name' => $employee->name
                     ];
                 }),
+                'division' => $role->division ? [
+                    'id' => $role->division->id,
+                    'name' => $role->division->name,
+                ] : null,
             ];
         });
 
@@ -85,7 +92,7 @@ class RoleController extends Controller
         $page = $request->query('page', 1);
         $search = $request->input('search');
 
-        $rolesQuery = Roles::with(['actions', 'employees'])->orderBy('id', 'asc');
+        $rolesQuery = Roles::with(['actions', 'employees', 'division'])->orderBy('id', 'asc');
 
         if (!empty($search)) {
             $rolesQuery->where('title', 'like', '%' . $search . '%');
@@ -112,6 +119,10 @@ class RoleController extends Controller
                         'name' => $employee->name
                     ];
                 }),
+                'division' => $role->division ? [
+                    'id' => $role->division->id,
+                    'name' => $role->division->name,
+                ] : null,
             ];
         });
 
@@ -364,7 +375,6 @@ class RoleController extends Controller
                 ]
             ];
             return response()->json($response, Response::HTTP_OK);
-
         } catch (Exception $e) {
             DB::rollBack();
             Log::error('Failed to delete role ' . $e);
@@ -492,6 +502,144 @@ class RoleController extends Controller
             ],
             'meta' => [
                 'message' => 'Users found.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function getRoleDivision(Request $request)
+    {
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+
+        $division = RoleDivision::with('roles')
+            ->orderBy('id', 'asc')
+            ->paginate($perPage, ['*'], 'page', $page);
+
+        $response = [
+            'data' => $division->items(),
+            'pagination' => [
+                'current_page' => $division->currentPage(),
+                'per_page' => $division->perPage(),
+                'total' => $division->total(),
+                'last_page' => $division->lastPage(),
+            ],
+            'meta' => [
+                'message' => 'Roles division data retrieved.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function createRoleDivision(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|unique:role_division,name',
+            'description' => 'nullable|string',
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $create = RoleDivision::create([
+            'name' => $request->name,
+            'description' => $request->description
+        ]);
+
+        $response = [
+            'data' => '',
+            'meta' => [
+                'message' => 'Role division created successfully.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function editRoleDivision(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required',
+            'name' => [
+                'required',
+                'string',
+                Rule::unique('role_division', 'name')->ignore($request->id),
+            ],
+            'description' => 'nullable|string',
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $division = RoleDivision::where('id', $request->id)->first();
+        $division->name = $request->name;
+        $division->description = $request->description;
+        $division->save();
+
+        $response = [
+            'data' => '',
+            'meta' => [
+                'message' => 'Role division updated successfully.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function deleteRoleDivision(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:role_division,id'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $division = RoleDivision::where('id', $request->id)->first();
+
+        $checkDivisionMapping = RoleDivisionMapping::where('division_id', $division->id)->first();
+        if ($checkDivisionMapping) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to delete division. Division is in used.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
+
+        $division->delete();
+        $response = [
+            'data' => '',
+            'meta' => [
+                'message' => 'Role division removed successfully.',
                 'status_code' => Response::HTTP_OK
             ]
         ];

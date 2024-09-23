@@ -26,6 +26,8 @@ class AwsCognitoAuthController extends Controller
             'address' => 'required|string',
             'status' => 'required|boolean',
             'role_id' => 'required|min:1|exists:roles,id',
+            'join_date' => 'required|date_format:Y/m/d',
+            'employee_contract_id' => 'required|exists:employee_contract,id'
         ]);
 
         if ($validator->fails()) {
@@ -59,7 +61,9 @@ class AwsCognitoAuthController extends Controller
                     'nik' => $request->nik,
                     'phone' => $request->phone,
                     'address' => $request->address,
-                    'status' => $request->status
+                    'status' => $request->status,
+                    'employee_contract_id' => $request->employee_contract_id,
+                    'join_date' => $request->join_date
                 ]);
 
                 if ($createEmployee) {
@@ -118,7 +122,7 @@ class AwsCognitoAuthController extends Controller
         //Cognito initiate auth
         $result = $this->initiateAuth($request->email, $request->password);
         if ($result['status'] == 'NEW_PASSWORD_REQUIRED') {
-
+            Log::info('Security Audit: User ' . $request->email . ' require new password login.');
             $data = [
                 'id' => null,
                 'name' => null,
@@ -149,7 +153,7 @@ class AwsCognitoAuthController extends Controller
                 $userData->refresh_token = $result['refresh_token'];
                 $userData->save();
                 $status = "LOGIN_SUCCESSFUL";
-
+                Log::info('Security Audit: User ' . $request->email . ' login successfully.');
                 $data = [
                     'id' => $user->id,
                     'name' => $user->name,
@@ -237,6 +241,7 @@ class AwsCognitoAuthController extends Controller
                 ];
                 return response()->json($response, Response::HTTP_FORBIDDEN);
             }
+
         } else {
             $response = [
                 'data' => '',
@@ -307,6 +312,7 @@ class AwsCognitoAuthController extends Controller
 
                 return response()->json($response, Response::HTTP_OK);
             } else {
+                Log::error('Security Audit: Failed to find user.');
                 $response = [
                     'data' => '',
                     'meta' => [
@@ -318,6 +324,7 @@ class AwsCognitoAuthController extends Controller
                 return response()->json($response, Response::HTTP_BAD_REQUEST);
             }
         } else {
+            Log::error('Security Audit: Failed to change password.');
             $response = [
                 'data' => '',
                 'meta' => [

@@ -13,6 +13,7 @@ use App\Models\CustomerFirm;
 use App\Models\CustomerPIC;
 use App\Models\CustomerSector;
 use App\Models\Employee;
+use App\Models\EmployeeContract;
 use App\Models\LoyalCustomerProgram;
 use App\Models\Supplier;
 use App\Models\SupplierContactPerson;
@@ -220,7 +221,7 @@ class UsersController extends Controller
                             'type' => 'identity_document'
                         ]);
                     } else {
-                        Log::error('Invalid File:', ['file' => $attachment]);
+                        Log::error('Invalid Customer Attachment:', ['file' => $attachment]);
                     }
                 }
             }
@@ -266,7 +267,7 @@ class UsersController extends Controller
                             'type' => 'identity_document'
                         ]);
                     } else {
-                        Log::error('Invalid File:', ['file' => $attachment]);
+                        Log::error('Invalid Contact Person Attachment:', ['file' => $attachment]);
                     }
                 }
 
@@ -285,7 +286,7 @@ class UsersController extends Controller
                                 'type' => 'profile_picture'
                             ]);
                         } else {
-                            Log::error('Invalid File:', ['file' => $profilePict]);
+                            Log::error('Invalid Contact Person Profile Picture:', ['file' => $profilePict]);
                         }
                     }
                 }
@@ -332,7 +333,7 @@ class UsersController extends Controller
                                     'type' => 'identity_document'
                                 ]);
                             } else {
-                                Log::error('Invalid File:', ['file' => $attachment]);
+                                Log::error('Invalid Contact Person Attachment:', ['file' => $attachment]);
                             }
                         }
                     }
@@ -351,7 +352,7 @@ class UsersController extends Controller
                                     'type' => 'profile_picture'
                                 ]);
                             } else {
-                                Log::error('Invalid File:', ['file' => $attachment]);
+                                Log::error('Invalid Contact Person Profile Picture:', ['file' => $attachment]);
                             }
                         }
                     }
@@ -594,7 +595,7 @@ class UsersController extends Controller
             'attachmentDeleteIds' => 'nullable',
             'attachments' => 'required',
             'attachments.*.id' => 'nullable|string',
-            'attachments.*.attachment_file' => 'required_with:attachments|file|mimes:pdf,jpg,png|max:10240',
+            'attachments.*.attachment_file' => 'required_with:attachments|file|mimes:pdf|max:10240',
             'billing_address' => 'nullable|string',
             'billing_city' => 'nullable|string',
             'billing_postal_code' => 'nullable|regex:/^\d+$/|max:10',
@@ -772,7 +773,7 @@ class UsersController extends Controller
                             'type' => 'identity_document'
                         ]);
                     } else {
-                        Log::error('Invalid File:', ['file' => $attachment['attachment_file']]);
+                        Log::error('Invalid customer attachment:', ['file' => $attachment['attachment_file']]);
                     }
                 }
             }
@@ -844,7 +845,7 @@ class UsersController extends Controller
                                             'type' => 'identity_document'
                                         ]);
                                     } else {
-                                        Log::error('Invalid File:', ['file' => $attachment['attachment_file']]);
+                                        Log::error('Invalid contact person attachment:', ['file' => $attachment['attachment_file']]);
                                     }
                                 }
                             }
@@ -931,7 +932,7 @@ class UsersController extends Controller
                                     'type' => 'identity_document'
                                 ]);
                             } else {
-                                Log::error('Invalid File:', ['file' => $attachment['attachment_file']]);
+                                Log::error('Invalid contact person attachment:', ['file' => $attachment['attachment_file']]);
                             }
                         }
                     }
@@ -964,7 +965,7 @@ class UsersController extends Controller
                                 'type' => 'profile_picture'
                             ]);
                         } else {
-                            Log::error('Invalid File:', ['file' => $profilePicture['profile_picturefile']]);
+                            Log::error('Invalid contact person profile picture:', ['file' => $profilePicture['profile_picturefile']]);
                         }
                     }
                 }
@@ -2352,7 +2353,7 @@ class UsersController extends Controller
                                 'type' => 'identity_document'
                             ]);
                         } else {
-                            Log::error('Invalid File:', ['file' => $attachment]);
+                            Log::error('Invalid supplier attachment:', ['file' => $attachment]);
                         }
                     }
                 }
@@ -2403,7 +2404,7 @@ class UsersController extends Controller
                                 'type' => 'identity_document'
                             ]);
                         } else {
-                            Log::error('Invalid File:', ['file' => $attachment]);
+                            Log::error('Invalid contact person attachment:', ['file' => $attachment]);
                         }
                     }
 
@@ -2423,7 +2424,7 @@ class UsersController extends Controller
                                     'type' => 'profile_picture'
                                 ]);
                             } else {
-                                Log::error('Invalid File:', ['file' => $profilePict]);
+                                Log::error('Invalid contact person profile picture:', ['file' => $profilePict]);
                             }
                         }
                     }
@@ -2471,7 +2472,7 @@ class UsersController extends Controller
                                         'type' => 'identity_document'
                                     ]);
                                 } else {
-                                    Log::error('Invalid File:', ['file' => $attachment]);
+                                    Log::error('Invalid contact person attachment:', ['file' => $attachment]);
                                 }
                             }
                         }
@@ -2491,7 +2492,7 @@ class UsersController extends Controller
                                         'type' => 'profile_picture'
                                     ]);
                                 } else {
-                                    Log::error('Invalid File:', ['file' => $attachment]);
+                                    Log::error('Invalid contact person profile picture:', ['file' => $attachment]);
                                 }
                             }
                         }
@@ -2920,7 +2921,7 @@ class UsersController extends Controller
                             'type' => 'identity_document'
                         ]);
                     } else {
-                        Log::error('Invalid File:', ['file' => $attachment['attachment_file']]);
+                        Log::error('Invalid supplier attachment:', ['file' => $attachment['attachment_file']]);
                     }
                 }
             }
@@ -2991,7 +2992,7 @@ class UsersController extends Controller
                                             'type' => 'identity_document'
                                         ]);
                                     } else {
-                                        Log::error('Invalid File:', ['file' => $attachment['attachment_file']]);
+                                        Log::error('Invalid contact person attachment:', ['file' => $attachment['attachment_file']]);
                                     }
                                 }
                             }
@@ -3107,7 +3108,7 @@ class UsersController extends Controller
                                 'type' => 'identity_document'
                             ]);
                         } else {
-                            Log::error('Invalid File:', ['file' => $attachment['attachment_file']]);
+                            Log::error('Invalid contact person attachment:', ['file' => $attachment['attachment_file']]);
                         }
                     }
                 }
@@ -3140,7 +3141,7 @@ class UsersController extends Controller
                             'type' => 'profile_picture'
                         ]);
                     } else {
-                        Log::error('Invalid File:', ['file' => $profilePicture['profile_picturefile']]);
+                        Log::error('Invalid contact person profile picture:', ['file' => $profilePicture['profile_picturefile']]);
                     }
                 }
             }
@@ -3607,7 +3608,7 @@ class UsersController extends Controller
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
 
-        $employee = Employee::with('user.role')->orderBy('employee_pid', 'asc')
+        $employee = Employee::with(['user.role.division', 'contract'])->orderBy('employee_pid', 'asc')
             ->paginate($perPage, ['*'], 'page', $page);
 
         if ($employee->isNotEmpty()) {
@@ -3647,6 +3648,8 @@ class UsersController extends Controller
             'address' => 'required|string',
             'status' => 'required|boolean',
             'role_id' => 'required|min:1|exists:roles,id',
+            'join_date' => 'required|date_format:Y/m/d',
+            'employee_contract_id' => 'required|exists:employee_contract,id'
         ]);
 
         if ($validator->fails()) {
@@ -3683,6 +3686,8 @@ class UsersController extends Controller
             $employee->phone = $request->phone;
             $employee->address = $request->address;
             $employee->status = $request->status;
+            $employee->join_date = $request->join_date;
+            $employee->employee_contract_id = $request->employee_contract_id;
             $employee->save();
 
             $response = [
@@ -3731,7 +3736,7 @@ class UsersController extends Controller
         $role_id = $request->input('role_id');
         $sortBy = $request->input('sort_by');
 
-        $query = Employee::with('user.role')
+        $query = Employee::with(['user.role.division', 'contract'])
             ->join('users', 'employee.user_id', '=', 'users.id')
             ->select('employee.*');
 
@@ -3791,10 +3796,10 @@ class UsersController extends Controller
         $searchTerm = $request->input('search');
 
         if ($request->filled('search')) {
-            $employee = Employee::with('user.role')
+            $employee = Employee::with(['user.role.division', 'contract'])
                 ->where('name', 'LIKE', "%{$searchTerm}%")->paginate($perPage, ['*'], 'page', $page);
         } else {
-            $employee = Employee::with('user.role')
+            $employee = Employee::with(['user.role.division', 'contract'])
                 ->paginate($perPage, ['*'], 'page', $page);
         }
 
@@ -3814,6 +3819,155 @@ class UsersController extends Controller
             ]
         ];
         return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function getEmployeeContract()
+    {
+        $data = EmployeeContract::orderBy('name', 'asc')->get();
+
+        $response = [
+            'data' => $data,
+            'meta' => [
+                'message' => 'Successfully get employee contract.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function createEmployeeContract(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string|unique:employee_contract,name',
+            'description' => 'string|nullable'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $result = EmployeeContract::create([
+            'name' => $request->name,
+            'description' => $request->description
+        ]);
+
+        if ($result) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully create employee contract.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        } else {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to create employee contract.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
+    }
+
+    public function editEmployeeContract(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:employee_contract,id',
+            'name' => [
+                'required',
+                'string',
+                Rule::unique('employee_contract', 'name')->ignore($request->id),
+            ],
+            'description' => 'string|nullable'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $data = EmployeeContract::find($request->id);
+
+        if (!$data) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Employee contract not found.',
+                    'status_code' => Response::HTTP_NOT_FOUND
+                ]
+            ];
+            return response()->json($response, Response::HTTP_NOT_FOUND);
+        }
+
+        $data->name = $request->name;
+        $data->description = $request->description;
+        $data->save();
+
+        $response = [
+            'data' => '',
+            'meta' => [
+                'message' => 'Successfully update employee contract.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function deleteEmployeeContract(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:employee_contract,id'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $check = Employee::where('employee_contract_id', $request->id)->first();
+
+        if ($check) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to delete contract. Contract is in used.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        } else {
+            $delete = EmployeeContract::where('id', $request->id)->delete();
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully delete employee contract.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        }
     }
 
     public function addSupplierProduct(Request $request)

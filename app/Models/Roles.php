@@ -44,4 +44,16 @@ class Roles extends Model
         return $this->hasMany(User::class, 'role_id', 'id');
     }
 
+    public function division()
+    {
+        return $this->hasOneThrough(
+            RoleDivision::class,         // Target model (RoleDivision)
+            RoleDivisionMapping::class,  // Intermediate model (RoleDivisionMapping)
+            'role_id',                   // Foreign key on RoleDivisionMapping
+            'id',                        // Foreign key on RoleDivision
+            'id',                        // Local key on Role
+            'division_id'           // Local key on RoleDivisionMapping
+        );
+    }
+
 }
