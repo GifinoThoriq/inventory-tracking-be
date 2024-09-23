@@ -280,7 +280,7 @@ class AwsCognitoAuthController extends Controller
             $response = [
                 'data' => '',
                 'meta' => [
-                    'message' => $validator->errors()->all()[0],
+                    'message' => 'Invalid password format. New password must have uppercase, lowercase, symbol and number.',
                     'status_code' => Response::HTTP_BAD_REQUEST
                 ]
             ];
