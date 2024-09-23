@@ -261,11 +261,22 @@ class AwsCognitoAuthController extends Controller
             'new_password' => [
                 'required',
                 'string',
-                'regex:/^(?=.[A-Z])(?=.\d)(?=.[!@#$%^&()_+\-=\[\]{};\'":\\|,.<>\/?]).{8,}$/'
+                'min:8'
             ]
         ]);
 
         if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        if (!preg_match('/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/', $request->new_password)) {
             $response = [
                 'data' => '',
                 'meta' => [
