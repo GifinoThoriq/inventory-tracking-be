@@ -1214,74 +1214,81 @@ class UsersController extends Controller
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
-        $customer = Customer::where('id', $request->id)->first();
+        DB::beginTransaction();
 
-        if ($customer) {
+        try {
+            $customer = Customer::where('id', $request->id)->first();
 
-            $authorized = $customer->pic()->where('pic_id', $this->user->id)->exists();
+            if ($customer) {
 
-            if (!$authorized && $this->user->role_id != 1) {
-                $response = [
-                    'data' => '',
-                    'meta' => [
-                        'message' => 'You are not authorized to update this customer.',
-                        'status_code' => Response::HTTP_UNAUTHORIZED
-                    ]
-                ];
-                return response()->json($response, Response::HTTP_UNAUTHORIZED);
-            }
+                $authorized = $customer->pic()->where('pic_id', $this->user->id)->exists();
 
-            $custBilling = CustomerBillingAddress::where('customer_id', $customer->id)->first();
-            if ($custBilling) {
-                $custBilling->delete();
-            }
+                if (!$authorized && $this->user->role_id != 1) {
+                    $response = [
+                        'data' => '',
+                        'meta' => [
+                            'message' => 'You are not authorized to update this customer.',
+                            'status_code' => Response::HTTP_UNAUTHORIZED
+                        ]
+                    ];
+                    return response()->json($response, Response::HTTP_UNAUTHORIZED);
+                }
 
-            //Delete customer attachment
-            $idsToDeleteAttachment = CustomerAttachment::where('attachable_id', $customer->id)->get();
-            foreach ($idsToDeleteAttachment as $attachment_id) {
-                $existingAttachment = $customer->attachments()->find($attachment_id);
-                $oldFilePath = $existingAttachment->attachment_path;
-                Storage::disk('s3')->delete($oldFilePath);
-                $existingAttachment->delete();
-            }
+                $custBilling = CustomerBillingAddress::where('customer_id', $customer->id)->first();
+                if ($custBilling) {
+                    $custBilling->delete();
+                }
 
-            $customerContactPerson = CustomerContactPerson::where('customer_id', $request->id)->get();
-
-            //Delete CP attachment
-            $idsToDeleteAttachment = CustomerAttachment::where('attachable_id', $customerContactPerson->id)->get();
-            foreach ($idsToDeleteAttachment as $attachment_id) {
-                $existingAttachment = $customer->attachments()->find($attachment_id);
-                if ($existingAttachment) {
+                //Delete customer attachment
+                $idsToDeleteAttachment = CustomerAttachment::where('attachable_id', $customer->id)->get();
+                foreach ($idsToDeleteAttachment as $attachment_id) {
+                    $existingAttachment = $customer->attachments()->find($attachment_id);
                     $oldFilePath = $existingAttachment->attachment_path;
                     Storage::disk('s3')->delete($oldFilePath);
                     $existingAttachment->delete();
                 }
 
-                $existingPP = $customer->profilePicture()->find($attachment_id);
-                if ($existingPP) {
-                    $oldFilePPPath = $existingPP->attachment_path;
-                    Storage::disk('s3')->delete($oldFilePPPath);
-                    $existingPP->delete();
+                $customerContactPerson = CustomerContactPerson::where('customer_id', $request->id)->get();
+
+                //Delete CP attachment
+                $idsToDeleteAttachment = CustomerAttachment::where('attachable_id', $customerContactPerson->id)->get();
+                foreach ($idsToDeleteAttachment as $attachment_id) {
+                    $existingAttachment = $customerContactPerson->attachments()->find($attachment_id);
+                    if ($existingAttachment) {
+                        $oldFilePath = $existingAttachment->attachment_path;
+                        Storage::disk('s3')->delete($oldFilePath);
+                        $existingAttachment->delete();
+                    }
+
+                    $existingPP = $customerContactPerson->profilePicture()->find($attachment_id);
+                    if ($existingPP) {
+                        $oldFilePPPath = $existingPP->attachment_path;
+                        Storage::disk('s3')->delete($oldFilePPPath);
+                        $existingPP->delete();
+                    }
                 }
+
+                CustomerContactPerson::where('customer_id', $request->id)->delete();
+                $customerPIC = CustomerPIC::where('customer_id', $request->id)->delete();
+                $customer->delete();
+
+                DB::commit();
+                $response = [
+                    'data' => '',
+                    'meta' => [
+                        'message' => 'Delete customer successful.',
+                        'status_code' => Response::HTTP_OK
+                    ]
+                ];
+                return response()->json($response, Response::HTTP_OK);
             }
-
-            CustomerContactPerson::where('customer_id', $request->id)->delete();
-            $customerPIC = CustomerPIC::where('customer_id', $request->id)->delete();
-            $customer->delete();
-
+        } catch (Exception $e) {
+            Log::error('Error in delete customer ' . $e);
+            DB::rollBack();
             $response = [
                 'data' => '',
                 'meta' => [
-                    'message' => 'Delete customer successful.',
-                    'status_code' => Response::HTTP_OK
-                ]
-            ];
-            return response()->json($response, Response::HTTP_OK);
-        } else {
-            $response = [
-                'data' => '',
-                'meta' => [
-                    'message' => 'Customer not found.',
+                    'message' => 'Failed to delete customer.',
                     'status_code' => Response::HTTP_BAD_REQUEST
                 ]
             ];
@@ -3845,44 +3852,81 @@ class UsersController extends Controller
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
-        $supplier = Supplier::where('id', $request->id)->first();
+        DB::beginTransaction();
 
-        if ($supplier) {
+        try {
+            $supplier = Supplier::where('id', $request->id)->first();
 
-            $authorized = $supplier->pic()->where('pic_id', $this->user->id)->exists();
+            if ($supplier) {
 
-            if (!$authorized && $this->user->role_id != 1) {
+                $authorized = $supplier->pic()->where('pic_id', $this->user->id)->exists();
+
+                if (!$authorized && $this->user->role_id != 1) {
+                    $response = [
+                        'data' => '',
+                        'meta' => [
+                            'message' => 'You are not authorized to update this customer.',
+                            'status_code' => Response::HTTP_UNAUTHORIZED
+                        ]
+                    ];
+                    return response()->json($response, Response::HTTP_UNAUTHORIZED);
+                }
+
+                //Delete supplier attachment
+                $idsToDeleteAttachment = CustomerAttachment::where('attachable_id', $supplier->id)->get();
+                foreach ($idsToDeleteAttachment as $attachment_id) {
+                    $existingAttachment = $supplier->attachments()->find($attachment_id);
+                    $oldFilePath = $existingAttachment->attachment_path;
+                    Storage::disk('s3')->delete($oldFilePath);
+                    $existingAttachment->delete();
+                }
+
+                $supplierContactPerson = SupplierContactPerson::where('supplier_id', $request->id)->get();
+
+                //Delete CP attachment
+                $idsToDeleteAttachment = CustomerAttachment::where('attachable_id', $supplierContactPerson->id)->get();
+                foreach ($idsToDeleteAttachment as $attachment_id) {
+                    $existingAttachment = $supplierContactPerson->attachments()->find($attachment_id);
+                    if ($existingAttachment) {
+                        $oldFilePath = $existingAttachment->attachment_path;
+                        Storage::disk('s3')->delete($oldFilePath);
+                        $existingAttachment->delete();
+                    }
+
+                    $existingPP = $supplierContactPerson->profilePicture()->find($attachment_id);
+                    if ($existingPP) {
+                        $oldFilePPPath = $existingPP->attachment_path;
+                        Storage::disk('s3')->delete($oldFilePPPath);
+                        $existingPP->delete();
+                    }
+                }
+
+                $supplierContactPerson = SupplierContactPerson::where('supplier_id', $request->id)->delete();
+                $deletePIC = SupplierPIC::where('supplier_id', $request->id)->delete();
+                $supplier->delete();
+
+                DB::commit();
+
                 $response = [
                     'data' => '',
                     'meta' => [
-                        'message' => 'You are not authorized to update this customer.',
-                        'status_code' => Response::HTTP_UNAUTHORIZED
+                        'message' => 'Delete supplier successful.',
+                        'status_code' => Response::HTTP_OK
                     ]
                 ];
-                return response()->json($response, Response::HTTP_UNAUTHORIZED);
+                return response()->json($response, Response::HTTP_OK);
             }
-
-            $supplierContactPerson = SupplierContactPerson::where('supplier_id', $request->id)->delete();
-            $deletePIC = SupplierPIC::where('supplier_id', $request->id)->delete();
-            $supplier->delete();
-
+        } catch (Exception $e) {
+            Log::error('Failed to delete supplier ' . $e);
+            DB::rollBack();
             $response = [
                 'data' => '',
                 'meta' => [
-                    'message' => 'Delete supplier successful.',
-                    'status_code' => Response::HTTP_OK
+                    'message' => 'Failed to delete supplier.',
+                    'status_code' => Response::HTTP_FORBIDDEN
                 ]
             ];
-            return response()->json($response, Response::HTTP_OK);
-        } else {
-            $response = [
-                'data' => '',
-                'meta' => [
-                    'message' => 'Supplier not found.',
-                    'status_code' => Response::HTTP_BAD_REQUEST
-                ]
-            ];
-            return response()->json($response, Response::HTTP_BAD_REQUEST);
+            return response()->json($response, Response::HTTP_FORBIDDEN);
         }
     }
 
