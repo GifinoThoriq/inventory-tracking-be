@@ -39,8 +39,7 @@ class InventoryController extends Controller
         $validator = Validator::make($request->all(), [
             'code' => 'required|string|unique:unit_of_measurement,code',
             'name' => 'required|string',
-            'description' => 'required|string|nullable',
-            'is_active' => 'required'
+            'description' => 'string|nullable'
         ]);
 
         if ($validator->fails()) {
@@ -55,7 +54,7 @@ class InventoryController extends Controller
             'code' => $request->code,
             'name' => $request->name,
             'description' => $request->description,
-            'is_active' => $request->is_active
+            'is_active' => 1
         ]);
 
         if ($createUnit) {
@@ -77,6 +76,39 @@ class InventoryController extends Controller
             ];
             return response()->json($response, Response::HTTP_FORBIDDEN);
         }
+    }
+
+    public function updateUnit(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:unit_of_measurement,id',
+            'code' => 'required|string',
+            'name' => 'required|string',
+            'description' => 'string|nullable'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'message' => $validator->errors()->all()[0],
+                'data' => ''
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $unit = Unit::where('id', $request->id)->first();
+        $unit->code = $request->code;
+        $unit->name = $request->name;
+        $unit->description = $request->description;
+        $unit->save();
+
+        $response = [
+            'data' => '',
+            'meta' => [
+                'message' => 'Successfully update unit.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
     }
 
     public function getUnits()

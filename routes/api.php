@@ -92,6 +92,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
 
     //Inventory API
     Route::post('create-unit', [InventoryController::class, 'createUnit']);
+    Route::post('update-unit', [InventoryController::class, 'updateUnit']);
     Route::get('units', [InventoryController::class, 'getUnits']);
     Route::post('create/product-category', [InventoryController::class, 'createProductCategory']);
     Route::get('product-category', [InventoryController::class, 'getProductCategory']);
