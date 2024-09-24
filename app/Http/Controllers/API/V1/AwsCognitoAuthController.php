@@ -4,7 +4,11 @@ namespace App\Http\Controllers\API\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Traits\Cognito;
+use App\Models\CustomerContactPersonPIC;
+use App\Models\CustomerPIC;
 use App\Models\Employee;
+use App\Models\SupplierContactPersonPIC;
+use App\Models\SupplierPIC;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -216,6 +220,23 @@ class AwsCognitoAuthController extends Controller
         }
 
         $user = User::where('id', $request->employee_id)->first();
+
+        //Check for PIC
+        $checkCustPIC = CustomerPIC::where('pic_id', $user->id)->first();
+        $checkCustCPPic = CustomerContactPersonPIC::where('pic_id', $user->id)->first();
+        $checkSupplierPIC = SupplierPIC::where('pic_id', $user->id)->first();
+        $checkSupplierCPPic = SupplierContactPersonPIC::where('pic_id', $user->id)->first();
+        if ($checkCustPIC || $checkCustCPPic || $checkSupplierPIC || $checkSupplierCPPic) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to delete employee. Employee is in used.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
+
         if ($user) {
             $result = $this->adminDeleteUser($user);
 
