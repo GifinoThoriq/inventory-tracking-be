@@ -13,10 +13,10 @@ return new class extends Migration
     {
         Schema::create('unit_of_measurement', function (Blueprint $table) {
             $table->id();
-            $table->string('code');
             $table->string('name');
+            $table->string('measurement');
+            $table->string('unit')->nullable();
             $table->longText('description')->nullable();
-            $table->boolean('is_active');
             $table->timestamps();
         });
     }

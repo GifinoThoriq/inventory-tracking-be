@@ -12,9 +12,9 @@ class Unit extends Model
     protected $table = 'unit_of_measurement';
 
     protected $fillable = [
-        'code',
         'name',
         'description',
-        'is_active'
+        'measurement',
+        'unit'
     ];
 }

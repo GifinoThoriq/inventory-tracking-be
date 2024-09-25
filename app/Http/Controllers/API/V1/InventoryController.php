@@ -12,6 +12,7 @@ use App\Models\InventoryPhotos;
 use App\Models\POInventory;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
 
 class InventoryController extends Controller
@@ -37,9 +38,10 @@ class InventoryController extends Controller
     public function createUnit(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'code' => 'required|string|unique:unit_of_measurement,code',
             'name' => 'required|string',
-            'description' => 'string|nullable'
+            'measurement' => 'required|string|unique:unit_of_measurement,measurement',
+            'unit' => 'nullable|string',
+            'description' => 'nullable|string'
         ]);
 
         if ($validator->fails()) {
@@ -51,10 +53,10 @@ class InventoryController extends Controller
         }
 
         $createUnit = Unit::create([
-            'code' => $request->code,
             'name' => $request->name,
-            'description' => $request->description,
-            'is_active' => 1
+            'measurement' => $request->measurement,
+            'unit' => $request->unit,
+            'description' => $request->description
         ]);
 
         if ($createUnit) {
@@ -82,9 +84,14 @@ class InventoryController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'id' => 'required|exists:unit_of_measurement,id',
-            'code' => 'required|string',
+            'measurement' => [
+                'required',
+                'string',
+                Rule::unique('unit_of_measurement', 'measurement')->ignore($request->id)
+            ],
             'name' => 'required|string',
-            'description' => 'string|nullable'
+            'unit' => 'nullable|string',
+            'description' => 'nullable|string'
         ]);
 
         if ($validator->fails()) {
@@ -96,8 +103,9 @@ class InventoryController extends Controller
         }
 
         $unit = Unit::where('id', $request->id)->first();
-        $unit->code = $request->code;
+        $unit->measurement = $request->measurement;
         $unit->name = $request->name;
+        $unit->unit = $request->unit;
         $unit->description = $request->description;
         $unit->save();
 
