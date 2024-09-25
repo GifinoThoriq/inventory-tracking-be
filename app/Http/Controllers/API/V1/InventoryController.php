@@ -38,16 +38,19 @@ class InventoryController extends Controller
     public function createUnit(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string',
-            'measurement' => 'required|string|unique:unit_of_measurement,measurement',
+            'name' => 'required|string|unique:unit_of_measurement,name',
+            'measurement' => 'required|string',
             'unit' => 'nullable|string',
             'description' => 'nullable|string'
         ]);
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -86,18 +89,24 @@ class InventoryController extends Controller
             'id' => 'required|exists:unit_of_measurement,id',
             'measurement' => [
                 'required',
-                'string',
-                Rule::unique('unit_of_measurement', 'measurement')->ignore($request->id)
+                'string'
             ],
-            'name' => 'required|string',
+            'name' => [
+                'required',
+                'string',
+                Rule::unique('unit_of_measurement', 'name')->ignore($request->id)
+            ],
             'unit' => 'nullable|string',
             'description' => 'nullable|string'
         ]);
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
@@ -142,8 +151,11 @@ class InventoryController extends Controller
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
