@@ -391,9 +391,21 @@ class InventoryController extends Controller
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
 
-        $inventory = Inventory::with(['pic', 'unit', 'supplierProduct', 'supplier'])
+        $inventory = Inventory::with(['pic.employee', 'unit', 'supplierProduct', 'supplier'])
             ->orderBy('code', 'asc')
             ->paginate($perPage, ['*'], 'page', $page);
+
+        $inventory->getCollection()->transform(function ($item) {
+            $item->pic = $item->pic->map(function ($pic) {
+                return [
+                    'pic_id' => $pic->pic_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
+                ];
+            });
+
+            return $item;
+        });
 
         $response = [
             'data' => $inventory->items(),
@@ -507,7 +519,6 @@ class InventoryController extends Controller
                 ]
             ];
             return response()->json($response, Response::HTTP_OK);
-
         } catch (Exception $e) {
             DB::rollBack();
             Log::error("Failed to edit inventory : " . $e);
