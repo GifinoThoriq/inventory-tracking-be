@@ -9,8 +9,12 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Helpers\Calculation;
 use App\Models\InventoryPhotos;
+use App\Models\InventoryPIC;
 use App\Models\POInventory;
+use Exception;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
@@ -126,6 +130,47 @@ class InventoryController extends Controller
             ]
         ];
         return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function deleteUnit(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|string'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $check = Inventory::where('unit_id', $request->id)->first();
+
+        if ($check) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to delete unit of measurement. Unit is in used.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        } else {
+            $delete = Unit::where('id', $request->id)->delete();
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully delete unit of measurement.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        }
     }
 
     public function getUnits()
@@ -256,49 +301,80 @@ class InventoryController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'name' => 'required|string',
-            'product_code' => 'required|string|unique:inventory,product_code',
-            'unit_id' => 'required|integer',
-            'product_category_id' => 'required|integer',
-            'unit_cost' => 'required|string|min:1',
-            'supplier_id' => 'required|string',
-            'photos' => 'nullable|array',
-            'photos.*.photo_url' => 'nullable|string|max:255',
-            'photos.*.position' => 'nullable|integer|min:1|max:3',
+            'code' => 'required|string|unique:inventory,code',
+            'description' => 'required|string',
+            'unit_id' => 'required|exists:unit_of_measurement,id',
+            'supplier_product_id' => 'required|exists:supplier_product,id',
+            'supplier_id' => 'required|exists:suppliers,id',
+            'product_cost' => 'required',
+            'selling_price' => 'required',
+            'status' => 'required|boolean',
+            'pic' => 'required',
+            'pic.*.pic_id' => [
+                'required_with:pic',
+                'string',
+                'exists:employee,user_id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $pics = array_column($request->pic, 'pic_id');
+                    if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
+                        $fail('The ' . $attribute . ' has selected duplicate PIC.');
+                    }
+                }
+            ],
+            'pic.*.is_pic_internal' => 'required_with:pic|boolean',
         ]);
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
-        $sellingPrice = Calculation::calculateSellingPrice($request->unit_cost);
+        DB::beginTransaction();
 
-        $createInventory = Inventory::create([
-            'name' => $request->name,
-            'product_code' => $request->product_code,
-            'unit_id' => $request->unit_id,
-            'total_quantity' => 0,
-            'product_category_id' => $request->product_category_id,
-            'unit_cost' => $request->unit_cost,
-            'selling_price' => strval($sellingPrice),
-            'supplier_id' => $request->supplier_id,
-            'pic' => $this->user->id
-        ]);
+        try {
+            //Add inventory
+            $createInventory = Inventory::create([
+                'name' => $request->name,
+                'code' => $request->code,
+                'description' => $request->description,
+                'unit_id' => $request->unit_id,
+                'supplier_product_id' => $request->supplier_product_id,
+                'supplier_id' => $request->supplier_id,
+                'product_cost' => $request->product_cost,
+                'selling_price' => $request->selling_price,
+                'status' => $request->status,
+                'qty' => 0
+            ]);
 
-        if ($createInventory) {
+            if ($createInventory) {
+                //Create Inventory PIC
+                foreach ($request->pic as $p) {
+                    $createPic = InventoryPIC::create([
+                        'pic_id' => $p['pic_id'],
+                        'inventory_id' => $createInventory->id,
+                        'is_pic_internal' => $p['is_pic_internal']
+                    ]);
+                }
 
-            $response = [
-                'data' => '',
-                'meta' => [
-                    'message' => 'Inventory added successfully.',
-                    'status_code' => Response::HTTP_OK
-                ]
-            ];
-            return response()->json($response, Response::HTTP_OK);
-        } else {
+                DB::commit();
+                $response = [
+                    'data' => '',
+                    'meta' => [
+                        'message' => 'Inventory added successfully.',
+                        'status_code' => Response::HTTP_OK
+                    ]
+                ];
+                return response()->json($response, Response::HTTP_OK);
+            }
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error("Failed to add inventory : " . $e);
             $response = [
                 'data' => '',
                 'meta' => [
@@ -312,12 +388,23 @@ class InventoryController extends Controller
 
     public function getInventory(Request $request)
     {
-        $inventory = Inventory::with(['employee', 'unit', 'product_category', 'poInventory'])->orderBy('product_code', 'asc')->get();
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+
+        $inventory = Inventory::with(['pic', 'unit', 'supplierProduct', 'supplier'])
+            ->orderBy('code', 'asc')
+            ->paginate($perPage, ['*'], 'page', $page);
 
         $response = [
-            'data' => $inventory,
+            'data' => $inventory->items(),
+            'pagination' => [
+                'current_page' => $inventory->currentPage(),
+                'per_page' => $inventory->perPage(),
+                'total' => $inventory->total(),
+                'last_page' => $inventory->lastPage(),
+            ],
             'meta' => [
-                'message' => 'Successfully get inventory.',
+                'message' => 'Inventories data retrieved.',
                 'status_code' => Response::HTTP_OK
             ]
         ];
@@ -329,39 +416,110 @@ class InventoryController extends Controller
         $validator = Validator::make($request->all(), [
             'id' => 'required|string',
             'name' => 'required|string',
-            'unit_id' => 'required|integer',
-            'product_category_id' => 'required|integer',
-            'unit_cost' => 'required|string|min:1',
-            'supplier_id' => 'required|string'
+            'code' => [
+                'required',
+                'string',
+                Rule::unique('inventory', 'code')->ignore($request->id),
+            ],
+            'description' => 'required|string',
+            'unit_id' => 'required|exists:unit_of_measurement,id',
+            'supplier_product_id' => 'required|exists:supplier_product,id',
+            'supplier_id' => 'required|exists:suppliers,id',
+            'product_cost' => 'required',
+            'selling_price' => 'required',
+            'status' => 'required|boolean',
+            'pic_new' => 'required',
+            'pic_new.*.pic_id' => [
+                'required_with:pic_new',
+                'string',
+                function ($attribute, $value, $fail) use ($request) {
+                    $picsNew = array_column($request->pic_new, 'pic_id');
+                    if (count(array_filter($picsNew)) !== count(array_unique(array_filter($picsNew)))) {
+                        $fail('The ' . $attribute . ' has a duplicate PIC within the PIC_NEW array.');
+                    }
+                }
+            ],
+            'pic_new.*.is_pic_internal' => 'required_with:pic_new'
         ]);
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
-        $inventory = Inventory::where('id', $request->id)->first();
-        $sellingPrice = Calculation::calculateSellingPrice($request->unit_cost);
+        DB::beginTransaction();
 
-        $inventory->name = $request->name;
-        $inventory->unit_id = $request->unit_id;
-        $inventory->product_category_id = $request->product_category_id;
-        $inventory->unit_cost = $request->unit_cost;
-        $inventory->selling_price = strval($sellingPrice);
-        $inventory->supplier_id = $request->supplier_id;
-        $inventory->save();
+        try {
+            $inventory = Inventory::where('id', $request->id)->first();
+            $inventory->name = $request->name;
+            $inventory->code = $request->code;
+            $inventory->description = $request->description;
+            $inventory->unit_id = $request->unit_id;
+            $inventory->supplier_product_id = $request->supplier_product_id;
+            $inventory->supplier_id = $request->supplier_id;
+            $inventory->product_cost = $request->product_cost;
+            $inventory->selling_price = $request->selling_price;
+            $inventory->status = $request->status;
+            $inventory->save();
 
-        $response = [
-            'data' => '',
-            'meta' => [
-                'message' => 'Inventory updated successfully.',
-                'status_code' => Response::HTTP_OK
-            ]
-        ];
-        return response()->json($response, Response::HTTP_OK);
+            // Get existing PICs for the inventory
+            $existingPics = InventoryPIC::where('inventory_id', $request->id)->get()->keyBy('pic_id');
+
+            // Process PIC updates and creations
+            foreach ($request->pic_new as $pic) {
+                if ($existingPics->has($pic['pic_id'])) {
+                    // Update existing PIC
+                    $existingPic = $existingPics->get($pic['pic_id']);
+                    $existingPic->update([
+                        'is_pic_internal' => $pic['is_pic_internal']
+                    ]);
+                } else {
+                    // Create new PIC
+                    InventoryPIC::create([
+                        'pic_id' => $pic['pic_id'],
+                        'inventory_id' => $request->id,
+                        'is_pic_internal' => $pic['is_pic_internal']
+                    ]);
+                }
+            }
+
+            // Determine PICs to delete (those not in the `pic_new` array)
+            $picNewIds = array_column($request->pic_new, 'pic_id');
+            $picsToDelete = $existingPics->filter(function ($pic) use ($picNewIds) {
+                return !in_array($pic->pic_id, $picNewIds);
+            })->pluck('id');
+
+            // Delete obsolete PICs
+            InventoryPIC::whereIn('id', $picsToDelete)->delete();
+
+            DB::commit();
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Inventory updated successfully.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error("Failed to edit inventory : " . $e);
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to edit inventory.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
     }
 
     public function createPOInventory(Request $request)

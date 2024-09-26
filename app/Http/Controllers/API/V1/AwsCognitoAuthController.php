@@ -7,6 +7,7 @@ use App\Http\Traits\Cognito;
 use App\Models\CustomerContactPersonPIC;
 use App\Models\CustomerPIC;
 use App\Models\Employee;
+use App\Models\InventoryPIC;
 use App\Models\SupplierContactPersonPIC;
 use App\Models\SupplierPIC;
 use App\Models\User;
@@ -226,7 +227,9 @@ class AwsCognitoAuthController extends Controller
         $checkCustCPPic = CustomerContactPersonPIC::where('pic_id', $user->id)->first();
         $checkSupplierPIC = SupplierPIC::where('pic_id', $user->id)->first();
         $checkSupplierCPPic = SupplierContactPersonPIC::where('pic_id', $user->id)->first();
-        if ($checkCustPIC || $checkCustCPPic || $checkSupplierPIC || $checkSupplierCPPic) {
+        $checkInventoryPIC = InventoryPIC::where('pic_id', $user->id)->first();
+
+        if ($checkCustPIC || $checkCustCPPic || $checkSupplierPIC || $checkSupplierCPPic || $checkInventoryPIC) {
             $response = [
                 'data' => '',
                 'meta' => [

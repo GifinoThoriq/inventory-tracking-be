@@ -1123,7 +1123,7 @@ class UsersController extends Controller
                 }
             }
 
-            // Get existing PICs for the supplier
+            // Get existing PICs for the customers
             $existingPics = CustomerPIC::where('customer_id', $request->id)->get()->keyBy('pic_id');
 
             // Process PIC updates and creations
@@ -2829,6 +2829,24 @@ class UsersController extends Controller
             ],
             'meta' => [
                 'message' => 'Suppliers data retrieved.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function getSupplierByProduct($id)
+    {
+        $suppliers = Supplier::whereHas('supplierProducts', function ($query) use ($id) {
+            $query->where('product_id', $id);
+        })
+            ->orderBy('supplier_pid', 'asc')
+            ->get(['id', 'name']);
+
+        $response = [
+            'data' => $suppliers,
+            'meta' => [
+                'message' => 'Successfully get suppliers by product.',
                 'status_code' => Response::HTTP_OK
             ]
         ];

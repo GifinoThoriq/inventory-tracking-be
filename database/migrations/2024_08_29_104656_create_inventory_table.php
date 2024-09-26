@@ -14,14 +14,15 @@ return new class extends Migration
         Schema::create('inventory', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('name');
-            $table->string('product_code');
+            $table->string('code');
+            $table->longText('description');
             $table->integer('unit_id');
-            $table->integer('product_category_id');
-            $table->integer('total_quantity');
-            $table->string('unit_cost');
+            $table->integer('supplier_product_id');
+            $table->integer('supplier_id');
+            $table->string('product_cost');
             $table->string('selling_price');
-            $table->string('supplier_id');
-            $table->string('pic');
+            $table->boolean('status');
+            $table->string('qty');
             $table->timestamps();
         });
     }

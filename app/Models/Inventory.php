@@ -14,29 +14,30 @@ class Inventory extends Model
 
     protected $fillable = [
         'name',
-        'product_code',
+        'code',
+        'description',
         'unit_id',
-        'product_category_id',
-        'quantity',
-        'unit_cost',
-        'selling_price',
+        'supplier_product_id',
         'supplier_id',
-        'pic'
+        'product_cost',
+        'selling_price',
+        'status',
+        'qty'
     ];
 
-    public function photos()
-    {
-        return $this->hasMany(InventoryPhotos::class, 'inventory_id', 'id');
-    }
+    protected $hidden = [
+        "created_at",
+        "updated_at"
+    ];
 
     public function poInventory()
     {
         return $this->hasMany(POInventory::class, 'inventory_id', 'id');
     }
 
-    public function employee()
+    public function pic()
     {
-        return $this->belongsTo(Employee::class, 'pic', 'user_id');
+        return $this->hasMany(InventoryPIC::class, 'inventory_id', 'id');
     }
 
     public function unit()
@@ -44,8 +45,13 @@ class Inventory extends Model
         return $this->belongsTo(Unit::class, 'unit_id', 'id');
     }
 
-    public function product_category()
+    public function supplierProduct()
     {
-        return $this->belongsTo(ProductCategory::class, 'product_category_id', 'id');
+        return $this->belongsTo(SupplierProduct::class, 'supplier_product_id', 'id');
+    }
+
+    public function supplier()
+    {
+        return $this->belongsTo(Supplier::class, 'supplier_id', 'id');
     }
 }

@@ -94,11 +94,13 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('create-unit', [InventoryController::class, 'createUnit']);
     Route::post('update-unit', [InventoryController::class, 'updateUnit']);
     Route::get('units', [InventoryController::class, 'getUnits']);
+    Route::delete('delete-unit', [InventoryController::class, 'deleteUnit']);
     Route::post('create/product-category', [InventoryController::class, 'createProductCategory']);
     Route::get('product-category', [InventoryController::class, 'getProductCategory']);
     Route::get('delete/product-category', [InventoryController::class, 'deleteProductCategory']);
     Route::post('create-inventory', [InventoryController::class, 'createInventory']);
     Route::get('inventory', [InventoryController::class, 'getInventory']);
+    Route::get('supplier-byproduct/{id}', [UsersController::class, 'getSupplierByProduct']);
     Route::post('update-inventory', [InventoryController::class, 'updateInventory']);
     Route::post('create/po-inventory', [InventoryController::class, 'createPOInventory']);
     Route::get('po-inventory', [InventoryController::class, 'getPOInventory']);
