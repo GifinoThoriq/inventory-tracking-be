@@ -18,7 +18,7 @@ return new class extends Migration
             $table->longText('description');
             $table->integer('unit_id');
             $table->integer('supplier_product_id');
-            $table->integer('supplier_id');
+            $table->string('supplier_id');
             $table->string('product_cost');
             $table->string('selling_price');
             $table->boolean('status');
