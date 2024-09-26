@@ -395,8 +395,9 @@ class InventoryController extends Controller
             ->orderBy('code', 'asc')
             ->paginate($perPage, ['*'], 'page', $page);
 
-        $inventory->getCollection()->transform(function ($item) {
-            $item->pic = $item->pic->map(function ($pic) {
+        $data = $inventory->map(function ($inventory) {
+            // Map the PIC information
+            $pic = $inventory->pic->map(function ($pic) {
                 return [
                     'pic_id' => $pic->pic_id,
                     'is_pic_internal' => $pic->is_pic_internal,
@@ -404,11 +405,27 @@ class InventoryController extends Controller
                 ];
             });
 
-            return $item;
+            return [
+                'id' => $inventory->id,
+                'name' => $inventory->name,
+                'code' => $inventory->code,
+                'description' => $inventory->description,
+                'unit_id' => $inventory->unit_id,
+                'supplier_product_id' => $inventory->supplier_product_id,
+                'supplier_id' => $inventory->supplier_id,
+                'product_cost' => $inventory->product_cost,
+                'selling_price' => $inventory->selling_price,
+                'status' => $inventory->status,
+                'qty' => $inventory->qty,
+                'pic' => $pic,
+                'unit' => $inventory->unit,
+                'supplier_product' => $inventory->supplierProduct,
+                'supplier' => $inventory->supplier
+            ];
         });
 
         $response = [
-            'data' => $inventory->items(),
+            'data' => $data,
             'pagination' => [
                 'current_page' => $inventory->currentPage(),
                 'per_page' => $inventory->perPage(),
