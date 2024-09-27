@@ -11,6 +11,9 @@ use App\Helpers\Calculation;
 use App\Models\InventoryPhotos;
 use App\Models\InventoryPIC;
 use App\Models\POInventory;
+use App\Models\POInventoryPIC;
+use App\Models\POItems;
+use App\Models\POLogs;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -30,11 +33,19 @@ class InventoryController extends Controller
 
     public function authenticateUser($token)
     {
-
         if (strpos($token, 'Bearer ') === 0) {
             $token = substr($token, 7);
             $user = User::where('auth_token', $token)->first();
-
+            if (!$user) {
+                $response = [
+                    'data' => '',
+                    'meta' => [
+                        'message' => 'Unauthorized: Invalid token.',
+                        'status_code' => Response::HTTP_UNAUTHORIZED
+                    ]
+                ];
+                return response()->json($response, Response::HTTP_UNAUTHORIZED);
+            }
             return $user;
         }
     }
@@ -723,57 +734,137 @@ class InventoryController extends Controller
         return response()->json($response, Response::HTTP_OK);
     }
 
+    public function getProductBySupplier($id)
+    {
+        $inventory = Inventory::where('supplier_id', $id)
+            ->orderBy('name', 'asc')
+            ->get(['id', 'name', 'code', 'product_cost']);
+
+        $response = [
+            'data' => $inventory,
+            'meta' => [
+                'message' => 'Successfully get inventory by supplier.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
     public function createPOInventory(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'inventory_id' => 'required|string',
             'po_number' => 'required|string|unique:inventory_purchase_order,po_number',
-            'po_description' => 'nullable|string',
-            'quantity' => 'required|integer|min:1'
+            'description' => 'required|string',
+            'date' => 'required|date_format:Y-m-d',
+            'supplier_id' => 'required|exists:suppliers,id',
+            'pic' => 'required',
+            'pic.*.pic_id' => [
+                'required_with:pic',
+                'string',
+                'exists:employee,user_id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $pics = array_column($request->pic, 'pic_id');
+                    if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
+                        $fail('The ' . $attribute . ' has selected duplicate PIC.');
+                    }
+                }
+            ],
+            'pic.*.is_pic_internal' => 'required_with:pic|boolean',
+            'inventories' => 'required',
+            'inventories.*.inventory_id' => [
+                'required_with:inventories',
+                'string',
+                'exists:inventory,id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $inventories = array_column($request->inventories, 'inventory_id');
+                    if (count(array_filter($inventories)) !== count(array_unique(array_filter($inventories)))) {
+                        $fail('The ' . $attribute . ' has selected duplicate Inventory.');
+                    }
+                }
+            ],
+            'inventories.*.qty' => 'required_with:inventories|string'
         ]);
 
         if ($validator->fails()) {
             $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
             ];
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
-        $purchaseOrder = POInventory::create([
-            'inventory_id' => $request->inventory_id,
-            'po_number' => $request->po_number,
-            'po_description' => $request->po_description,
-            'quantity' => $request->quantity,
-            'pic' => $this->user->id,
-        ]);
+        DB::beginTransaction();
 
-        if ($purchaseOrder) {
-            $inventory = Inventory::find($request->inventory_id);
+        try {
 
-            if ($inventory) {
-                $inventory->total_quantity += $request->quantity;
-                $inventory->save();
+            $total_price = 0;
+            $poItemsData = [];
+            //Calculate PO Items
+            foreach ($request->inventories as $item) {
+                $invent = Inventory::where('id', $item->inventory_id)->first();
+                $product_cost = floatval($invent->product_cost);
+                $qty = floatval($item->qty);
+                $total_product_cost = $product_cost * $qty;
+                $total_price += $total_product_cost;
+                //Create PO Items
+                $poItemsData[] = [
+                    'inventory_id' => $item->inventory_id,
+                    'qty' => $item->qty,
+                    'product_cost' => $invent->product_cost,
+                    'total_cost_per_product' => strval($total_product_cost)
+                ];
+            }
 
+            //Create PO
+            $purchaseOrder = POInventory::create([
+                'po_number' => $request->po_number,
+                'description' => $request->description,
+                'total_price' => strval($total_price),
+                'date' => $request->date,
+                'supplier_id' => $request->supplier_id,
+                'status' => 'Open'
+            ]);
+
+            if ($purchaseOrder) {
+
+                //Create PO Items
+                foreach ($poItemsData as $poItem) {
+                    POItems::create([
+                        'po_id' => $purchaseOrder->id,
+                        'inventory_id' => $poItem['inventory_id'],
+                        'qty' => $poItem['qty'],
+                        'product_cost' => $poItem['product_cost'],
+                        'total_cost_per_product' => $poItem['total_cost_per_product']
+                    ]);
+                }
+
+                //Create PO PIC
+                foreach ($request->pic as $p) {
+                    $createPic = POInventoryPIC::create([
+                        'pic_id' => $p['pic_id'],
+                        'po_id' => $purchaseOrder->id,
+                        'is_pic_internal' => $p['is_pic_internal']
+                    ]);
+                }
+
+                $this->createPOLogs('createPO', $purchaseOrder->id, $purchaseOrder->po_number, $this->user->name);
+
+                DB::commit();
                 $response = [
-                    'data' => $inventory,
+                    'data' => '',
                     'meta' => [
-                        'message' => 'Successfully add inventory purchase order.',
+                        'message' => 'Successfully raise new purchase order.',
                         'status_code' => Response::HTTP_OK
                     ]
                 ];
                 return response()->json($response, Response::HTTP_OK);
-            } else {
-                $response = [
-                    'data' => '',
-                    'meta' => [
-                        'message' => 'Inventory not found.',
-                        'status_code' => Response::HTTP_BAD_REQUEST
-                    ]
-                ];
-                return response()->json($response, Response::HTTP_BAD_REQUEST);
             }
-        } else {
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error("Failed to add new purchase order : " . $e->getMessage());
             $response = [
                 'data' => '',
                 'meta' => [
@@ -787,27 +878,76 @@ class InventoryController extends Controller
 
     public function getPOInventory(Request $request)
     {
-        $validator = Validator::make($request->all(), [
-            'inventory_id' => 'required|string',
-        ]);
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+        $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory', 'supplier', 'logs'])
+            ->orderBy('date', 'desc')
+            ->paginate($perPage, ['*'], 'page', $page);
 
-        if ($validator->fails()) {
-            $response = [
-                'message' => $validator->errors()->all()[0],
-                'data' => ''
+        $data = $purchase_order->map(function ($purchase_order) {
+            // Map the PIC information
+            $pic = $purchase_order->pic->map(function ($pic) {
+                return [
+                    'pic_id' => $pic->pic_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
+                ];
+            });
+
+            $poItems = $purchase_order->po_items->map(function ($poItem) {
+                return [
+                    'inventory' => $poItem->inventory,
+                    'qty' => $poItem->qty,
+                    'product_cost' => $poItem->product_cost,
+                    'total_cost_per_product' => $poItem->total_cost_per_product
+                ];
+            });
+
+            return [
+                'id' => $purchase_order->id,
+                'po_number' => $purchase_order->po_number,
+                'description' => $purchase_order->description,
+                'total_price' => $purchase_order->total_price,
+                'date' => $purchase_order->date,
+                'supplier_id' => $purchase_order->supplier_id,
+                'status' => $purchase_order->status,
+                'pic' => $pic,
+                'supplier' => $purchase_order->supplier,
+                'po_items' => $poItems,
+                'logs' => $purchase_order->logs
             ];
-            return response()->json($response, Response::HTTP_BAD_REQUEST);
-        }
-
-        $poInventory = POInventory::where('inventory_id', $request->inventory_id)->get();
+        });
 
         $response = [
-            'data' => $poInventory,
+            'data' => $data,
+            'pagination' => [
+                'current_page' => $purchase_order->currentPage(),
+                'per_page' => $purchase_order->perPage(),
+                'total' => $purchase_order->total(),
+                'last_page' => $purchase_order->lastPage(),
+            ],
             'meta' => [
-                'message' => 'Inventory purchase order found.',
+                'message' => 'Purchase Order data retrieved.',
                 'status_code' => Response::HTTP_OK
             ]
         ];
         return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function createPOLogs($action, $po_id, $po_number, $user_name)
+    {
+        switch ($action) {
+            case 'createPO':
+                $message = 'User ' . $user_name . ' just created purchase order with PO Number : ' . $po_number . ' with status OPEN.';
+                break;
+            case 'updatePO':
+                $message = 'User ' . $user_name . ' just updated the purchase order with PO Number : ' . $po_number;
+                break;
+        }
+
+        POLogs::create([
+            'po_id' => $po_id,
+            'message' => $message
+        ]);
     }
 }

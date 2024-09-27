@@ -13,11 +13,12 @@ return new class extends Migration
     {
         Schema::create('inventory_purchase_order', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->string('inventory_id');
             $table->string('po_number');
-            $table->string('po_description');
-            $table->integer('quantity');
-            $table->string('pic');
+            $table->string('description')->nullable();
+            $table->date('date');
+            $table->string('supplier_id');
+            $table->string('total_price');
+            $table->enum('status', ['Open', 'Approved', 'Rejected', 'Revised', 'Canceled', 'Finished'])->default('open');
             $table->timestamps();
         });
     }
