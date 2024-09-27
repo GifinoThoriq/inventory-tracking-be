@@ -17,4 +17,9 @@ class Unit extends Model
         'measurement',
         'unit'
     ];
+
+    protected $hidden = [
+        "created_at",
+        "updated_at"
+    ];
 }

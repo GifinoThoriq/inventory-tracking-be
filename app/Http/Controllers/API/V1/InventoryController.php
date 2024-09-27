@@ -550,6 +550,179 @@ class InventoryController extends Controller
         }
     }
 
+    public function filterInventory(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'status' => 'nullable|boolean',
+            'sort_by' => 'nullable|string|in:asc,desc',
+            'supplier_product' => 'nullable|exists:supplier_product,id',
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+        $status = $request->input('status');
+        $sortBy = $request->input('sort_by');
+        $supplierProduct = $request->input('supplier_product');
+
+        $query = Inventory::with([
+            'pic.employee',
+            'unit',
+            'supplierProduct',
+            'supplier'
+        ]);
+
+        if ($status != null) {
+            $query->where('status', $status);
+        }
+
+        if ($supplierProduct != null) {
+            $query->whereHas('supplierProduct', function ($query) use ($supplierProduct) {
+                $query->where('id', $supplierProduct);
+            });
+        }
+
+        if ($sortBy != null) {
+            $query->orderBy('created_at', $sortBy);
+        } else {
+            $query->orderBy('created_at', 'asc');
+        }
+
+        $inventory = $query->paginate($perPage, ['*'], 'page', $page);
+
+        $data = $inventory->map(function ($inventory) {
+            // Map the PIC information
+            $pic = $inventory->pic->map(function ($pic) {
+                return [
+                    'pic_id' => $pic->pic_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
+                ];
+            });
+
+            return [
+                'id' => $inventory->id,
+                'name' => $inventory->name,
+                'code' => $inventory->code,
+                'description' => $inventory->description,
+                'unit_id' => $inventory->unit_id,
+                'supplier_product_id' => $inventory->supplier_product_id,
+                'supplier_id' => $inventory->supplier_id,
+                'product_cost' => $inventory->product_cost,
+                'selling_price' => $inventory->selling_price,
+                'status' => $inventory->status,
+                'qty' => $inventory->qty,
+                'pic' => $pic,
+                'unit' => $inventory->unit,
+                'supplier_product' => $inventory->supplierProduct,
+                'supplier' => $inventory->supplier
+            ];
+        });
+
+        $response = [
+            'data' => $data,
+            'pagination' => [
+                'current_page' => $inventory->currentPage(),
+                'per_page' => $inventory->perPage(),
+                'total' => $inventory->total(),
+                'last_page' => $inventory->lastPage(),
+            ],
+            'meta' => [
+                'message' => 'Inventory data retrieved.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function searchSupplier(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'search' => 'nullable|string',
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+
+        $searchTerm = $request->input('search');
+
+        if ($request->filled('search')) {
+            $inventory = Inventory::with(['pic.employee', 'unit', 'supplierProduct', 'supplier'])
+                ->where('name', 'LIKE', "%{$searchTerm}%")
+                ->orderBy('code', 'asc')
+                ->paginate($perPage, ['*'], 'page', $page);
+        } else {
+            $inventory = Inventory::with(['pic.employee', 'unit', 'supplierProduct', 'supplier'])
+                ->orderBy('code', 'asc')
+                ->paginate($perPage, ['*'], 'page', $page);
+        }
+
+        $data = $inventory->map(function ($inventory) {
+            // Map the PIC information
+            $pic = $inventory->pic->map(function ($pic) {
+                return [
+                    'pic_id' => $pic->pic_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
+                ];
+            });
+
+            return [
+                'id' => $inventory->id,
+                'name' => $inventory->name,
+                'code' => $inventory->code,
+                'description' => $inventory->description,
+                'unit_id' => $inventory->unit_id,
+                'supplier_product_id' => $inventory->supplier_product_id,
+                'supplier_id' => $inventory->supplier_id,
+                'product_cost' => $inventory->product_cost,
+                'selling_price' => $inventory->selling_price,
+                'status' => $inventory->status,
+                'qty' => $inventory->qty,
+                'pic' => $pic,
+                'unit' => $inventory->unit,
+                'supplier_product' => $inventory->supplierProduct,
+                'supplier' => $inventory->supplier
+            ];
+        });
+
+        $response = [
+            'data' => $data,
+            'pagination' => [
+                'current_page' => $inventory->currentPage(),
+                'per_page' => $inventory->perPage(),
+                'total' => $inventory->total(),
+                'last_page' => $inventory->lastPage(),
+            ],
+            'meta' => [
+                'message' => 'Inventory data retrieved.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
     public function createPOInventory(Request $request)
     {
         $validator = Validator::make($request->all(), [
