@@ -645,7 +645,7 @@ class InventoryController extends Controller
         return response()->json($response, Response::HTTP_OK);
     }
 
-    public function searchSupplier(Request $request)
+    public function searchInventory(Request $request)
     {
         $validator = Validator::make($request->all(), [
             'search' => 'nullable|string',
