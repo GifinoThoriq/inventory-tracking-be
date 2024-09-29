@@ -19,7 +19,10 @@ class Inventory extends Model
         'unit_id',
         'supplier_product_id',
         'supplier_id',
+        'price_list',
+        'discount',
         'product_cost',
+        'price_factor',
         'selling_price',
         'status',
         'qty'

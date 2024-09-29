@@ -4,12 +4,20 @@ namespace App\Helpers;
 
 class Calculation
 {
-    public static function calculateSellingPrice($unit_cost)
+    public static function calculateSellingPrice($product_cost, $price_factor)
     {
-        $unitCost = floatval($unit_cost);
-        $sellingPrice = ($unitCost * 2);
+        $price = $product_cost * $price_factor;
+        $sellingPrice = strval($price);
 
         return $sellingPrice;
+    }
+
+    public static function calculateProductCostAfterDiscount($price_list, $discount)
+    {
+        $product_cost = $price_list - ($price_list * ($discount / 100));
+        $productCost = strval($product_cost);
+
+        return $productCost;
     }
 
     public static function calculateSellingPriceAfterDiscount($selling_price, $discount)
@@ -26,7 +34,7 @@ class Calculation
         $unitCost = floatval($unit_cost);
         $price = ($final_selling_price - $unitCost) / $final_selling_price;
         $grossMargin = $price * 100;
-        
+
         return $grossMargin;
     }
 }

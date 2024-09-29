@@ -19,7 +19,10 @@ return new class extends Migration
             $table->integer('unit_id');
             $table->integer('supplier_product_id');
             $table->string('supplier_id');
+            $table->string('price_list');
+            $table->string('discount');
             $table->string('product_cost');
+            $table->string('price_factor');
             $table->string('selling_price');
             $table->boolean('status');
             $table->string('qty');

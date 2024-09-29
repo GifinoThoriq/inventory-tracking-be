@@ -16,6 +16,7 @@ class POInventory extends Model
         'po_number',
         'description',
         'total_price',
+        'additional_cost',
         'date',
         'supplier_id',
         'status'

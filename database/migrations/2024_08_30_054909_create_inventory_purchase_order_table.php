@@ -17,6 +17,7 @@ return new class extends Migration
             $table->string('description')->nullable();
             $table->date('date');
             $table->string('supplier_id');
+            $table->string('additional_cost');
             $table->string('total_price');
             $table->enum('status', ['Open', 'Approved', 'Rejected', 'Revised', 'Canceled', 'Finished'])->default('open');
             $table->timestamps();

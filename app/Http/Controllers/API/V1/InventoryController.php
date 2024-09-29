@@ -317,7 +317,10 @@ class InventoryController extends Controller
             'unit_id' => 'required|exists:unit_of_measurement,id',
             'supplier_product_id' => 'required|exists:supplier_product,id',
             'supplier_id' => 'required|exists:suppliers,id',
+            'price_list' => 'required',
+            'discount' => 'nullable',
             'product_cost' => 'required',
+            'price_factor' => 'required',
             'selling_price' => 'required',
             'status' => 'required|boolean',
             'pic' => 'required',
@@ -349,6 +352,19 @@ class InventoryController extends Controller
         DB::beginTransaction();
 
         try {
+            $discount = $request->input('discount');
+            $price_list = floatval($request->price_list);
+
+            if (!is_null($discount) && $discount !== '') {
+                $discount = floatval($discount);
+                $product_cost = Calculation::calculateProductCostAfterDiscount($price_list, $discount);
+            } else {
+                $product_cost = strval($price_list);
+                $discount = 0;
+            }
+
+            $selling_price = Calculation::calculateSellingPrice($product_cost, floatval($request->price_factor));
+
             //Add inventory
             $createInventory = Inventory::create([
                 'name' => $request->name,
@@ -357,8 +373,11 @@ class InventoryController extends Controller
                 'unit_id' => $request->unit_id,
                 'supplier_product_id' => $request->supplier_product_id,
                 'supplier_id' => $request->supplier_id,
-                'product_cost' => $request->product_cost,
-                'selling_price' => $request->selling_price,
+                'discount' => strval($discount),
+                'price_list' => $request->price_list,
+                'product_cost' => $product_cost,
+                'price_factor' => $request->price_factor,
+                'selling_price' => $selling_price,
                 'status' => $request->status,
                 'qty' => 0
             ]);
@@ -424,7 +443,10 @@ class InventoryController extends Controller
                 'unit_id' => $inventory->unit_id,
                 'supplier_product_id' => $inventory->supplier_product_id,
                 'supplier_id' => $inventory->supplier_id,
+                'price_list' => $inventory->price_list,
+                'discount' => $inventory->discount,
                 'product_cost' => $inventory->product_cost,
+                'price_factor' => $inventory->price_factor,
                 'selling_price' => $inventory->selling_price,
                 'status' => $inventory->status,
                 'qty' => $inventory->qty,
@@ -465,7 +487,10 @@ class InventoryController extends Controller
             'unit_id' => 'required|exists:unit_of_measurement,id',
             'supplier_product_id' => 'required|exists:supplier_product,id',
             'supplier_id' => 'required|exists:suppliers,id',
+            'price_list' => 'required',
+            'discount' => 'nullable',
             'product_cost' => 'required',
+            'price_factor' => 'required',
             'selling_price' => 'required',
             'status' => 'required|boolean',
             'pic_new' => 'required',
@@ -497,14 +522,31 @@ class InventoryController extends Controller
 
         try {
             $inventory = Inventory::where('id', $request->id)->first();
+
+            $discount = $request->input('discount');
+            $price_list = floatval($request->price_list);
+
+            if (!is_null($discount) && $discount !== '') {
+                $discount = floatval($discount);
+                $product_cost = Calculation::calculateProductCostAfterDiscount($price_list, $discount);
+            } else {
+                $product_cost = strval($price_list);
+                $discount = 0;
+            }
+
+            $selling_price = Calculation::calculateSellingPrice($product_cost, floatval($request->price_factor));
+
             $inventory->name = $request->name;
             $inventory->code = $request->code;
             $inventory->description = $request->description;
             $inventory->unit_id = $request->unit_id;
             $inventory->supplier_product_id = $request->supplier_product_id;
             $inventory->supplier_id = $request->supplier_id;
-            $inventory->product_cost = $request->product_cost;
-            $inventory->selling_price = $request->selling_price;
+            $inventory->price_list = $request->price_list;
+            $inventory->discount = strval($discount);
+            $inventory->product_cost = $product_cost;
+            $inventory->price_factor = $request->price_factor;
+            $inventory->selling_price = $selling_price;
             $inventory->status = $request->status;
             $inventory->save();
 
@@ -629,7 +671,10 @@ class InventoryController extends Controller
                 'unit_id' => $inventory->unit_id,
                 'supplier_product_id' => $inventory->supplier_product_id,
                 'supplier_id' => $inventory->supplier_id,
+                'price_list' => $inventory->price_list,
+                'discount' => $inventory->discount,
                 'product_cost' => $inventory->product_cost,
+                'price_factor' => $inventory->price_factor,
                 'selling_price' => $inventory->selling_price,
                 'status' => $inventory->status,
                 'qty' => $inventory->qty,
@@ -707,7 +752,10 @@ class InventoryController extends Controller
                 'unit_id' => $inventory->unit_id,
                 'supplier_product_id' => $inventory->supplier_product_id,
                 'supplier_id' => $inventory->supplier_id,
+                'price_list' => $inventory->price_list,
+                'discount' => $inventory->discount,
                 'product_cost' => $inventory->product_cost,
+                'price_factor' => $inventory->price_factor,
                 'selling_price' => $inventory->selling_price,
                 'status' => $inventory->status,
                 'qty' => $inventory->qty,
@@ -757,6 +805,7 @@ class InventoryController extends Controller
             'description' => 'required|string',
             'date' => 'required|date_format:Y-m-d',
             'supplier_id' => 'required|exists:suppliers,id',
+            'additional_cost' => 'nullable',
             'pic' => 'required',
             'pic.*.pic_id' => [
                 'required_with:pic',
@@ -799,7 +848,7 @@ class InventoryController extends Controller
         DB::beginTransaction();
 
         try {
-
+            $additional_cost = $request->input('additional_cost');
             $total_price = 0;
             $poItemsData = [];
             //Calculate PO Items
@@ -818,11 +867,20 @@ class InventoryController extends Controller
                 ];
             }
 
+            if (!is_null($additional_cost) && $additional_cost !== '') {
+                $final_total_price = $total_price + floatval($additional_cost);
+                $additionalCost = $request->additional_cost;
+            } else {
+                $final_total_price = $total_price;
+                $additionalCost = 0;
+            }
+
             //Create PO
             $purchaseOrder = POInventory::create([
                 'po_number' => $request->po_number,
                 'description' => $request->description,
-                'total_price' => strval($total_price),
+                'additional_cost' => $additionalCost,
+                'total_price' => strval($final_total_price),
                 'date' => $request->date,
                 'supplier_id' => $request->supplier_id,
                 'status' => 'Open'
@@ -907,6 +965,7 @@ class InventoryController extends Controller
                 'id' => $purchase_order->id,
                 'po_number' => $purchase_order->po_number,
                 'description' => $purchase_order->description,
+                'additional_cost' => $purchase_order->additional_cost,
                 'total_price' => $purchase_order->total_price,
                 'date' => $purchase_order->date,
                 'supplier_id' => $purchase_order->supplier_id,
