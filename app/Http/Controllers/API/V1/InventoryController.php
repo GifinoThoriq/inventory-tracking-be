@@ -869,7 +869,7 @@ class InventoryController extends Controller
 
             if (!is_null($additional_cost) && $additional_cost !== '') {
                 $final_total_price = $total_price + floatval($additional_cost);
-                $additionalCost = $request->additional_cost;
+                $additionalCost = $additional_cost;
             } else {
                 $final_total_price = $total_price;
                 $additionalCost = 0;
