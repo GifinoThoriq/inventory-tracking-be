@@ -849,15 +849,15 @@ class InventoryController extends Controller
             $poItemsData = [];
             //Calculate PO Items
             foreach ($request->inventories as $item) {
-                $invent = Inventory::where('id', $item->inventory_id)->first();
+                $invent = Inventory::where('id', $item['inventory_id'])->first();
                 $product_cost = floatval($invent->product_cost);
-                $qty = floatval($item->qty);
+                $qty = floatval($item['qty']);
                 $total_product_cost = $product_cost * $qty;
                 $total_price += $total_product_cost;
                 //Create PO Items
                 $poItemsData[] = [
-                    'inventory_id' => $item->inventory_id,
-                    'qty' => $item->qty,
+                    'inventory_id' => $item['inventory_id'],
+                    'qty' => $item['qty'],
                     'product_cost' => $invent->product_cost,
                     'total_cost_per_product' => strval($total_product_cost)
                 ];
