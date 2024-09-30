@@ -319,9 +319,7 @@ class InventoryController extends Controller
             'supplier_id' => 'required|exists:suppliers,id',
             'price_list' => 'required',
             'discount' => 'nullable',
-            'product_cost' => 'required',
             'price_factor' => 'required',
-            'selling_price' => 'required',
             'status' => 'required|boolean',
             'pic' => 'required',
             'pic.*.pic_id' => [
@@ -489,9 +487,7 @@ class InventoryController extends Controller
             'supplier_id' => 'required|exists:suppliers,id',
             'price_list' => 'required',
             'discount' => 'nullable',
-            'product_cost' => 'required',
             'price_factor' => 'required',
-            'selling_price' => 'required',
             'status' => 'required|boolean',
             'pic_new' => 'required',
             'pic_new.*.pic_id' => [
