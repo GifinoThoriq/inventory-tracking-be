@@ -778,7 +778,7 @@ class InventoryController extends Controller
         return response()->json($response, Response::HTTP_OK);
     }
 
-    public function getProductBySupplier($id)
+    public function getInventoryBySupplier($id)
     {
         $inventory = Inventory::where('supplier_id', $id)
             ->orderBy('name', 'asc')

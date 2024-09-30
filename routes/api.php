@@ -101,10 +101,11 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('create-inventory', [InventoryController::class, 'createInventory']);
     Route::get('inventory', [InventoryController::class, 'getInventory']);
     Route::get('supplier-byproduct/{id}', [UsersController::class, 'getSupplierByProduct']);
+    Route::get('supplier-list', [UsersController::class, 'getSupplierList']);
     Route::post('update-inventory', [InventoryController::class, 'updateInventory']);
     Route::post('filter-inventory', [InventoryController::class, 'filterInventory']);
     Route::post('search-inventory', [InventoryController::class, 'searchInventory']);
-    Route::get('product-bysupplier/{id}', [InventoryController::class, 'getProductBySupplier']);
+    Route::get('inventory-bysupplier/{id}', [InventoryController::class, 'getInventoryBySupplier']);
     //PurchaseOrder API
     Route::post('create/po-inventory', [InventoryController::class, 'createPOInventory']);
     Route::get('po-inventory', [InventoryController::class, 'getPOInventory']);
