@@ -9,6 +9,8 @@ class POLogs extends Model
 {
     use HasFactory;
 
+    protected $table = 'purchase_order_logs';
+
     protected $fillable = [
         'po_id',
         'message'
