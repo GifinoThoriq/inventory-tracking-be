@@ -904,7 +904,7 @@ class InventoryController extends Controller
                     ]);
                 }
 
-                $this->createPOLogs('createPO', $purchaseOrder->id, $purchaseOrder->po_number, $this->user->name);
+                // $this->createPOLogs('createPO', $purchaseOrder->id, $purchaseOrder->po_number, $this->user->name);
 
                 DB::commit();
                 $response = [
