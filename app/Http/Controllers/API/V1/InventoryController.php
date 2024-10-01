@@ -930,6 +930,189 @@ class InventoryController extends Controller
         }
     }
 
+    public function updatePOInventory(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|string',
+            'po_number' => [
+                'required',
+                'string',
+                Rule::unique('inventory_purchase_order', 'po_number')->ignore($request->id),
+            ],
+            'description' => 'required|string',
+            'date' => 'required|date_format:Y-m-d',
+            'supplier_id' => 'required|exists:suppliers,id',
+            'additional_cost' => 'nullable',
+            'pic_new' => 'required',
+            'pic_new.*.pic_id' => [
+                'required_with:pic_new',
+                'string',
+                function ($attribute, $value, $fail) use ($request) {
+                    $picsNew = array_column($request->pic_new, 'pic_id');
+                    if (count(array_filter($picsNew)) !== count(array_unique(array_filter($picsNew)))) {
+                        $fail('The ' . $attribute . ' has choosen duplicate PIC.');
+                    }
+                }
+            ],
+            'pic_new.*.is_pic_internal' => 'required_with:pic_new',
+            'inventories_new' => 'required',
+            'inventories_new.*.inventory_id' => [
+                'required_with:inventories_new',
+                'string',
+                'exists:inventory,id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $inventories = array_column($request->inventories_new, 'inventory_id');
+                    if (count(array_filter($inventories)) !== count(array_unique(array_filter($inventories)))) {
+                        $fail('The ' . $attribute . ' has selected duplicate Inventory.');
+                    }
+                }
+            ],
+            'inventories_new.*.qty' => 'required_with:inventories_new|string'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        DB::beginTransaction();
+
+        try {
+            $additional_cost = $request->input('additional_cost');
+            $total_price = 0;
+            $poItemsData = [];
+            $existingItems = POItems::where('po_id', $request->id)->get()->keyBy('inventory_id');
+            $newInventoryIds = array_column($request->inventories_new, 'inventory_id');
+            //Recalculate PO Items
+            foreach ($request->inventories_new as $item) {
+                $invent = Inventory::where('id', $item['inventory_id'])->first();
+                $product_cost = floatval($invent->product_cost);
+                $qty = floatval($item['qty']);
+                $total_product_cost = $product_cost * $qty;
+                $total_price += $total_product_cost;
+
+                // Check if inventory exists in existing PO Items
+                if ($existingItems->has($item['inventory_id'])) {
+                    // Update the existing PO Item
+                    $poItem = $existingItems->get($item['inventory_id']);
+                    $poItem->qty = $item['qty'];
+                    $poItem->total_cost_per_product = strval($total_product_cost);
+                    $poItem->save();
+                } else {
+                    // Add new PO Item
+                    $poItemsData[] = [
+                        'inventory_id' => $item['inventory_id'],
+                        'qty' => $item['qty'],
+                        'product_cost' => $invent->product_cost,
+                        'total_cost_per_product' => strval($total_product_cost)
+                    ];
+                }
+            }
+
+            // Handle deletion of removed PO Items
+            foreach ($existingItems as $existingItem) {
+                if (!in_array($existingItem->inventory_id, $newInventoryIds)) {
+                    // Delete the PO Item if it's not in the new inventories
+                    $existingItem->delete();
+                }
+            }
+
+            // Create new PO Items if any
+            if (!empty($poItemsData)) {
+                foreach ($poItemsData as $poItem) {
+                    POItems::create([
+                        'po_id' => $request->id,
+                        'inventory_id' => $poItem['inventory_id'],
+                        'qty' => $poItem['qty'],
+                        'product_cost' => $poItem['product_cost'],
+                        'total_cost_per_product' => $poItem['total_cost_per_product']
+                    ]);
+                }
+            }
+
+            if (!is_null($additional_cost) && $additional_cost !== '') {
+                $final_total_price = $total_price + floatval($additional_cost);
+                $additionalCost = $additional_cost;
+            } else {
+                $final_total_price = $total_price;
+                $additionalCost = 0;
+            }
+
+            // Update Purchase Order total_price and additional cost
+            $purchaseOrder = POInventory::where('id', $request->id)->first();
+
+            if ($purchaseOrder) {
+
+                $purchaseOrder->po_number = $request->po_number;
+                $purchaseOrder->description = $request->description;
+                $purchaseOrder->total_price = strval($final_total_price);
+                $purchaseOrder->additional_cost = $additionalCost;
+                $purchaseOrder->date = $request->date;
+                $purchaseOrder->supplier_id = $request->supplier_id;
+                $purchaseOrder->save();
+
+                // Get existing PICs for the inventory
+                $existingPics = POInventoryPIC::where('po_id', $request->id)->get()->keyBy('pic_id');
+
+                // Process PIC updates and creations
+                foreach ($request->pic_new as $pic) {
+                    if ($existingPics->has($pic['pic_id'])) {
+                        // Update existing PIC
+                        $existingPic = $existingPics->get($pic['pic_id']);
+                        $existingPic->update([
+                            'is_pic_internal' => $pic['is_pic_internal']
+                        ]);
+                    } else {
+                        // Create new PIC
+                        InventoryPIC::create([
+                            'pic_id' => $pic['pic_id'],
+                            'po_id' => $request->id,
+                            'is_pic_internal' => $pic['is_pic_internal']
+                        ]);
+                    }
+                }
+
+                // Determine PICs to delete (those not in the `pic_new` array)
+                $picNewIds = array_column($request->pic_new, 'pic_id');
+                $picsToDelete = $existingPics->filter(function ($pic) use ($picNewIds) {
+                    return !in_array($pic->pic_id, $picNewIds);
+                })->pluck('id');
+
+                // Delete obsolete PICs
+                POInventoryPIC::whereIn('id', $picsToDelete)->delete();
+
+                $this->createPOLogs('updatePO', $purchaseOrder->id, $purchaseOrder->po_number, $this->user->name);
+
+                DB::commit();
+                $response = [
+                    'data' => '',
+                    'meta' => [
+                        'message' => 'Successfully raise new purchase order.',
+                        'status_code' => Response::HTTP_OK
+                    ]
+                ];
+                return response()->json($response, Response::HTTP_OK);
+            }
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error("Failed to add new purchase order : " . $e->getMessage());
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to add purchase order.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
+    }
+
     public function getPOInventory(Request $request)
     {
         $perPage = $request->query('per_page', 10);
