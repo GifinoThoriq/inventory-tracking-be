@@ -1186,6 +1186,9 @@ class InventoryController extends Controller
                     $query->where('description', 'LIKE', "%{$searchTerm}%")
                         ->orWhere('po_number', 'LIKE', "%{$searchTerm}%");
                 })
+                ->orWhereHas('supplier', function ($query) use ($searchTerm) {
+                    $query->where('name', 'LIKE', "%{$searchTerm}%");
+                })
                 ->orderBy('date', 'desc')
                 ->paginate($perPage, ['*'], 'page', $page);
         } else {
