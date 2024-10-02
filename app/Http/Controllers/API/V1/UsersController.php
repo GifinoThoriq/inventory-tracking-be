@@ -955,22 +955,22 @@ class UsersController extends Controller
                     // Update existing contact person
                     $contactPerson = CustomerContactPerson::find($cp['cp_id']);
                     if ($contactPerson) {
-                        $contactPerson->name = $cp['cp_name'];
-                        $contactPerson->email = $cp['cp_email'];
-                        $contactPerson->nik = $cp['cp_nik'];
-                        $contactPerson->customer_category_id = $cp['cp_category_id'];
-                        $contactPerson->phone = $cp['cp_phone'];
-                        $contactPerson->wa_phone = $cp['cp_wa_phone'];
-                        $contactPerson->address = $cp['cp_address'];
-                        $contactPerson->city = $cp['cp_city'];
-                        $contactPerson->province = $cp['cp_province'];
-                        $contactPerson->country = $cp['cp_country'];
-                        $contactPerson->postal_code = $cp['cp_postal_code'];
-                        $contactPerson->is_pic_company = $cp['is_pic_company'];
-                        $contactPerson->loyal_customer_program_id = $cp['cp_loyal_customer_program_id'];
-                        $contactPerson->save();
-
                         if ($customer->type == 'person') {
+                            $contactPerson->name = $request->name;
+                            $contactPerson->email = $request->email;
+                            $contactPerson->nik = $request->nib;
+                            $contactPerson->customer_category_id = $cp['cp_category_id'];
+                            $contactPerson->phone = $request->phone;
+                            $contactPerson->wa_phone = $request->wa_phone;
+                            $contactPerson->address = $request->address;
+                            $contactPerson->city = $request->city;
+                            $contactPerson->province = $request->province;
+                            $contactPerson->country = $request->country;
+                            $contactPerson->postal_code = $request->postal_code;
+                            $contactPerson->is_pic_company = $cp['is_pic_company'];
+                            $contactPerson->loyal_customer_program_id = $request->loyal_customer_program_id;
+                            $contactPerson->save();
+
                             foreach ($request->attachments as $attachment) {
                                 if (empty($attachment['id'])) {
                                     if (isset($attachment['attachment_file'])) {
@@ -1005,6 +1005,21 @@ class UsersController extends Controller
                                 Storage::disk('s3')->delete($oldFilePath);
                                 $existingAttachment->delete();
                             }
+                        } else {
+                            $contactPerson->name = $cp['cp_name'];
+                            $contactPerson->email = $cp['cp_email'];
+                            $contactPerson->nik = $cp['cp_nik'];
+                            $contactPerson->customer_category_id = $cp['cp_category_id'];
+                            $contactPerson->phone = $cp['cp_phone'];
+                            $contactPerson->wa_phone = $cp['cp_wa_phone'];
+                            $contactPerson->address = $cp['cp_address'];
+                            $contactPerson->city = $cp['cp_city'];
+                            $contactPerson->province = $cp['cp_province'];
+                            $contactPerson->country = $cp['cp_country'];
+                            $contactPerson->postal_code = $cp['cp_postal_code'];
+                            $contactPerson->is_pic_company = $cp['is_pic_company'];
+                            $contactPerson->loyal_customer_program_id = $cp['cp_loyal_customer_program_id'];
+                            $contactPerson->save();
                         }
                     }
                 } else {
@@ -3296,22 +3311,20 @@ class UsersController extends Controller
                     // Update existing contact person
                     $contactPerson = SupplierContactPerson::find($cp['cp_id']);
                     if ($contactPerson) {
-                        $contactPerson->name = $cp['cp_name'];
-                        $contactPerson->email = $cp['cp_email'];
-                        $contactPerson->nik = $cp['cp_nik'];
-                        $contactPerson->phone = $cp['cp_phone'];
-                        $contactPerson->wa_phone = $cp['cp_wa_phone'];
-                        $contactPerson->address = $cp['cp_address'];
-                        $contactPerson->city = $cp['cp_city'];
-                        $contactPerson->province = $cp['cp_province'];
-                        $contactPerson->country = $cp['cp_country'];
-                        $contactPerson->postal_code = $cp['cp_postal_code'];
-                        $contactPerson->is_pic_company = $cp['is_pic_company'];
-                        $contactPerson->save();
-
                         if ($supplier->type == 'person') {
+                            $contactPerson->name = $request->name;
+                            $contactPerson->email = $request->email;
+                            $contactPerson->nik = $request->nib;
+                            $contactPerson->phone = $request->phone;
+                            $contactPerson->wa_phone = $request->wa_phone;
+                            $contactPerson->address = $request->address;
+                            $contactPerson->city = $request->city;
+                            $contactPerson->province = $request->province;
+                            $contactPerson->country = $request->country;
+                            $contactPerson->postal_code = $request->postal_code;
+                            $contactPerson->is_pic_company = $cp['is_pic_company'];
+                            $contactPerson->save();
                             foreach ($request->attachments as $attachment) {
-
                                 if (empty($attachment['id'])) {
                                     if (isset($attachment['attachment_file'])) {
                                         $file = $attachment['attachment_file'];
@@ -3345,6 +3358,19 @@ class UsersController extends Controller
                                 Storage::disk('s3')->delete($oldFilePath);
                                 $existingAttachment->delete();
                             }
+                        } else {
+                            $contactPerson->name = $cp['cp_name'];
+                            $contactPerson->email = $cp['cp_email'];
+                            $contactPerson->nik = $cp['cp_nik'];
+                            $contactPerson->phone = $cp['cp_phone'];
+                            $contactPerson->wa_phone = $cp['cp_wa_phone'];
+                            $contactPerson->address = $cp['cp_address'];
+                            $contactPerson->city = $cp['cp_city'];
+                            $contactPerson->province = $cp['cp_province'];
+                            $contactPerson->country = $cp['cp_country'];
+                            $contactPerson->postal_code = $cp['cp_postal_code'];
+                            $contactPerson->is_pic_company = $cp['is_pic_company'];
+                            $contactPerson->save();
                         }
                     }
                 } else {
