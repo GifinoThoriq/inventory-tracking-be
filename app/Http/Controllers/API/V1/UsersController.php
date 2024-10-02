@@ -1042,34 +1042,67 @@ class UsersController extends Controller
                 }
 
                 // Process PICs for the contact person
-                $existingContactPersonPics = CustomerContactPersonPIC::where('contact_person_id', $contactPerson->id)
-                    ->get()->keyBy('pic_id');
+                if ($customer->type == 'company') {
+                    $existingContactPersonPics = CustomerContactPersonPIC::where('contact_person_id', $contactPerson->id)
+                        ->get()->keyBy('pic_id');
 
-                $cp_pic_new = json_decode($cp['cp_pic_new'], true);
-                foreach ($cp_pic_new as $cpPicNew) {
-                    if ($existingContactPersonPics->has($cpPicNew['pic_id'])) {
-                        // Update existing contactPerson PIC
-                        $existingCpPic = $existingContactPersonPics->get($cpPicNew['pic_id']);
-                        $existingCpPic->update([
-                            'is_pic_head' => $cpPicNew['is_pic_head']
-                        ]);
-                    } else {
-                        // Create new contactPerson PIC
-                        CustomerContactPersonPIC::create([
-                            'contact_person_id' => $contactPerson->id,
-                            'pic_id' => $cpPicNew['pic_id'],
-                            'is_pic_head' => $cpPicNew['is_pic_head']
-                        ]);
+                    $cp_pic_new = json_decode($cp['cp_pic_new'], true);
+                    foreach ($cp_pic_new as $cpPicNew) {
+                        if ($existingContactPersonPics->has($cpPicNew['pic_id'])) {
+                            // Update existing contactPerson PIC
+                            $existingCpPic = $existingContactPersonPics->get($cpPicNew['pic_id']);
+                            $existingCpPic->update([
+                                'is_pic_head' => $cpPicNew['is_pic_head']
+                            ]);
+                        } else {
+                            // Create new contactPerson PIC
+                            CustomerContactPersonPIC::create([
+                                'contact_person_id' => $contactPerson->id,
+                                'pic_id' => $cpPicNew['pic_id'],
+                                'is_pic_head' => $cpPicNew['is_pic_head']
+                            ]);
+                        }
                     }
+
+                    $cpPicNewIds = array_column($cp_pic_new, 'pic_id');
+                    $cpPicsToDelete = $existingContactPersonPics->filter(function ($cpPic) use ($cpPicNewIds) {
+                        return !in_array($cpPic->pic_id, $cpPicNewIds);
+                    })->pluck('id');
+
+                    // Delete obsolete PICs for the contactPerson
+                    CustomerContactPersonPIC::whereIn('id', $cpPicsToDelete)->delete();
+                } else {
+                    $existingPics = CustomerContactPersonPIC::where('contact_person_id', $contactPerson->id)
+                        ->get()->keyBy('pic_id');
+
+                    // Process PIC updates and creations
+                    $pic_new = json_decode($request->pic_new, true);
+                    foreach ($pic_new as $pic) {
+                        if ($existingPics->has($pic['pic_id'])) {
+                            // Update existing PIC
+                            $existingPic = $existingPics->get($pic['pic_id']);
+                            $existingPic->update([
+                                'is_pic_head' => $pic['is_pic_internal']
+                            ]);
+                        } else {
+                            // Create new PIC
+                            CustomerContactPersonPIC::create([
+                                'contact_person_id' => $contactPerson->id,
+                                'pic_id' => $pic['pic_id'],
+                                'is_pic_head' => $pic['is_pic_internal']
+                            ]);
+                        }
+                    }
+
+                    // Determine PICs to delete (those not in the `pic_new` array)
+                    $picNewIds = array_column($pic_new, 'pic_id');
+                    $picsToDelete = $existingPics->filter(function ($pic) use ($picNewIds) {
+                        return !in_array($pic->pic_id, $picNewIds);
+                    })->pluck('id');
+
+                    // Delete obsolete PICs
+                    CustomerContactPersonPIC::whereIn('id', $picsToDelete)->delete();
                 }
-
-                $cpPicNewIds = array_column($cp_pic_new, 'pic_id');
-                $cpPicsToDelete = $existingContactPersonPics->filter(function ($cpPic) use ($cpPicNewIds) {
-                    return !in_array($cpPic->pic_id, $cpPicNewIds);
-                })->pluck('id');
-
-                // Delete obsolete PICs for the contactPerson
-                CustomerContactPersonPIC::whereIn('id', $cpPicsToDelete)->delete();
 
                 //Handle attachment
                 if ($customer->type == 'company') {

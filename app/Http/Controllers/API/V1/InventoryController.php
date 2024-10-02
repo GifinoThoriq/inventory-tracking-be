@@ -1162,7 +1162,7 @@ class InventoryController extends Controller
     {
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
-        $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory', 'supplier', 'logs'])
+        $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs'])
             ->orderBy('date', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
 
