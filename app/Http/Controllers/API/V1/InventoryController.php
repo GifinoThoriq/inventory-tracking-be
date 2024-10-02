@@ -1190,6 +1190,7 @@ class InventoryController extends Controller
                 'po_number' => $purchase_order->po_number,
                 'description' => $purchase_order->description,
                 'additional_cost' => $purchase_order->additional_cost,
+                'tax' => $purchase_order->tax,
                 'total_price' => $purchase_order->total_price,
                 'date' => $purchase_order->date,
                 'supplier_id' => $purchase_order->supplier_id,
