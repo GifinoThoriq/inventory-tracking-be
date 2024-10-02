@@ -419,7 +419,7 @@ class InventoryController extends Controller
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
 
-        $inventory = Inventory::with(['pic.employee', 'unit', 'supplierProduct', 'supplier'])
+        $inventory = Inventory::with(['pic.employee', 'unit', 'supplierProduct', 'supplier.supplierSource'])
             ->orderBy('code', 'asc')
             ->paginate($perPage, ['*'], 'page', $page);
 
@@ -628,7 +628,7 @@ class InventoryController extends Controller
             'pic.employee',
             'unit',
             'supplierProduct',
-            'supplier'
+            'supplier.supplierSource'
         ]);
 
         if ($status != null) {
@@ -720,12 +720,12 @@ class InventoryController extends Controller
         $searchTerm = $request->input('search');
 
         if ($request->filled('search')) {
-            $inventory = Inventory::with(['pic.employee', 'unit', 'supplierProduct', 'supplier'])
+            $inventory = Inventory::with(['pic.employee', 'unit', 'supplierProduct', 'supplier.supplierSource'])
                 ->where('name', 'LIKE', "%{$searchTerm}%")
                 ->orderBy('code', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         } else {
-            $inventory = Inventory::with(['pic.employee', 'unit', 'supplierProduct', 'supplier'])
+            $inventory = Inventory::with(['pic.employee', 'unit', 'supplierProduct', 'supplier.supplierSource'])
                 ->orderBy('code', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         }
@@ -780,12 +780,29 @@ class InventoryController extends Controller
 
     public function getInventoryBySupplier($id)
     {
-        $inventory = Inventory::where('supplier_id', $id)
+        $inventory = Inventory::with('unit')
+            ->where('supplier_id', $id)
             ->orderBy('name', 'asc')
-            ->get(['id', 'name', 'code', 'product_cost']);
+            ->get(['id', 'name', 'code', 'product_cost', 'description', 'unit_id']);
+
+        $data = $inventory->map(function ($item) {
+            return [
+                'id' => $item->id,
+                'name' => $item->name,
+                'code' => $item->code,
+                'product_cost' => $item->product_cost,
+                'description' => $item->description,
+                'unit' => $item->unit ? [
+                    'id' => $item->unit->id,
+                    'name' => $item->unit->name,
+                    'measurement' => $item->unit->measurement,
+                    'unit' => $item->unit->unit,
+                ] : null,
+            ];
+        });
 
         $response = [
-            'data' => $inventory,
+            'data' => $data,
             'meta' => [
                 'message' => 'Successfully get inventory by supplier.',
                 'status_code' => Response::HTTP_OK
