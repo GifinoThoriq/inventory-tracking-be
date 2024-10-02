@@ -605,6 +605,8 @@ class InventoryController extends Controller
             'status' => 'nullable|boolean',
             'sort_by' => 'nullable|string|in:asc,desc',
             'supplier_product' => 'nullable|exists:supplier_product,id',
+            'supplier_source' => 'nullable|exists:supplier_source,id',
+            'supplier' => 'nullable|exists:suppliers,id',
         ]);
 
         if ($validator->fails()) {
@@ -623,6 +625,8 @@ class InventoryController extends Controller
         $status = $request->input('status');
         $sortBy = $request->input('sort_by');
         $supplierProduct = $request->input('supplier_product');
+        $supplierSource = $request->input('supplier_source');
+        $supplierId = $request->input('supplier');
 
         $query = Inventory::with([
             'pic.employee',
@@ -639,6 +643,16 @@ class InventoryController extends Controller
             $query->whereHas('supplierProduct', function ($query) use ($supplierProduct) {
                 $query->where('id', $supplierProduct);
             });
+        }
+
+        if ($supplierSource !== null) {
+            $query->whereHas('supplier.supplierSource', function ($query) use ($supplierSource) {
+                $query->where('id', $supplierSource);
+            });
+        }
+
+        if ($supplierId !== null) {
+            $query->where('supplier_id', $supplierId);
         }
 
         if ($sortBy != null) {
@@ -814,7 +828,6 @@ class InventoryController extends Controller
     public function createPOInventory(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'po_number' => 'required|string|unique:inventory_purchase_order,po_number',
             'description' => 'required|string',
             'date' => 'required|date_format:Y-m-d',
             'supplier_id' => 'required|exists:suppliers,id',
@@ -890,7 +903,6 @@ class InventoryController extends Controller
 
             //Create PO
             $purchaseOrder = POInventory::create([
-                'po_number' => $request->po_number,
                 'description' => $request->description,
                 'additional_cost' => $additionalCost,
                 'total_price' => strval($final_total_price),
@@ -951,11 +963,6 @@ class InventoryController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'id' => 'required|string',
-            'po_number' => [
-                'required',
-                'string',
-                Rule::unique('inventory_purchase_order', 'po_number')->ignore($request->id),
-            ],
             'description' => 'required|string',
             'date' => 'required|date_format:Y-m-d',
             'supplier_id' => 'required|exists:suppliers,id',
@@ -1066,7 +1073,6 @@ class InventoryController extends Controller
 
             if ($purchaseOrder) {
 
-                $purchaseOrder->po_number = $request->po_number;
                 $purchaseOrder->description = $request->description;
                 $purchaseOrder->total_price = strval($final_total_price);
                 $purchaseOrder->additional_cost = $additionalCost;

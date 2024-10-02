@@ -2853,6 +2853,22 @@ class UsersController extends Controller
         return response()->json($response, Response::HTTP_OK);
     }
 
+    public function getSupplierBySource($id)
+    {
+        $suppliers = Supplier::where('supplier_source_id', $id)
+            ->orderBy('supplier_pid', 'asc')
+            ->get(['id', 'name']);
+
+        $response = [
+            'data' => $suppliers,
+            'meta' => [
+                'message' => 'Successfully get suppliers by source.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
     public function getSupplierList()
     {
         $suppliers = Supplier::orderBy('supplier_pid', 'asc')
