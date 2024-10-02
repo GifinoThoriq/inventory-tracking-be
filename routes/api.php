@@ -110,6 +110,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     //PurchaseOrder API
     Route::post('create/po-inventory', [InventoryController::class, 'createPOInventory']);
     Route::post('update/po-inventory', [InventoryController::class, 'updatePOInventory']);
+    Route::post('search/po-inventory', [InventoryController::class, 'searchPurchaseOrder']);
     Route::get('po-inventory', [InventoryController::class, 'getPOInventory']);
     Route::post('logout', [AwsCognitoAuthController::class, 'logout']);
 });
