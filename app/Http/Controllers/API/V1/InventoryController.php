@@ -832,6 +832,7 @@ class InventoryController extends Controller
             'date' => 'required|date_format:Y-m-d',
             'supplier_id' => 'required|exists:suppliers,id',
             'additional_cost' => 'nullable',
+            'tax' => 'nullable',
             'pic' => 'required',
             'pic.*.pic_id' => [
                 'required_with:pic',
@@ -875,6 +876,7 @@ class InventoryController extends Controller
 
         try {
             $additional_cost = $request->input('additional_cost');
+            $tax = $request->input('tax');
             $total_price = 0;
             $poItemsData = [];
             //Calculate PO Items
@@ -901,11 +903,20 @@ class InventoryController extends Controller
                 $additionalCost = 0;
             }
 
+            if (!is_null($tax) && $tax !== '') {
+                $total_price_after_tax = $final_total_price + ($final_total_price * (floatval($tax) / 100));
+                $taxes = $tax;
+            } else {
+                $total_price_after_tax = $final_total_price;
+                $taxes = 0;
+            }
+
             //Create PO
             $purchaseOrder = POInventory::create([
                 'description' => $request->description,
                 'additional_cost' => $additionalCost,
-                'total_price' => strval($final_total_price),
+                'total_price' => strval($total_price_after_tax),
+                'tax' => $taxes,
                 'date' => $request->date,
                 'supplier_id' => $request->supplier_id,
                 'status' => 'Open'
@@ -967,6 +978,7 @@ class InventoryController extends Controller
             'date' => 'required|date_format:Y-m-d',
             'supplier_id' => 'required|exists:suppliers,id',
             'additional_cost' => 'nullable',
+            'tax' => 'nullable',
             'pic_new' => 'required',
             'pic_new.*.pic_id' => [
                 'required_with:pic_new',
@@ -1009,6 +1021,7 @@ class InventoryController extends Controller
 
         try {
             $additional_cost = $request->input('additional_cost');
+            $tax = $request->input('tax');
             $total_price = 0;
             $poItemsData = [];
             $existingItems = POItems::where('po_id', $request->id)->get()->keyBy('inventory_id');
@@ -1068,14 +1081,23 @@ class InventoryController extends Controller
                 $additionalCost = 0;
             }
 
+            if (!is_null($tax) && $tax !== '') {
+                $total_price_after_tax = $final_total_price + ($final_total_price * (floatval($tax) / 100));
+                $taxes = $tax;
+            } else {
+                $total_price_after_tax = $final_total_price;
+                $taxes = 0;
+            }
+
             // Update Purchase Order total_price and additional cost
             $purchaseOrder = POInventory::where('id', $request->id)->first();
 
             if ($purchaseOrder) {
 
                 $purchaseOrder->description = $request->description;
-                $purchaseOrder->total_price = strval($final_total_price);
+                $purchaseOrder->total_price = strval($total_price_after_tax);
                 $purchaseOrder->additional_cost = $additionalCost;
+                $purchaseOrder->tax = $taxes;
                 $purchaseOrder->date = $request->date;
                 $purchaseOrder->supplier_id = $request->supplier_id;
                 $purchaseOrder->save();
