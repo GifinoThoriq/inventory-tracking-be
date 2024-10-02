@@ -3423,35 +3423,69 @@ class UsersController extends Controller
                     ]);
                 }
 
-                // Process PICs for the contact person
-                $existingContactPersonPics = SupplierContactPersonPIC::where('contact_person_id', $contactPerson->id)
-                    ->get()->keyBy('pic_id');
+                if ($supplier->type == 'company') {
+                    // Process PICs for the contact person
+                    $existingContactPersonPics = SupplierContactPersonPIC::where('contact_person_id', $contactPerson->id)
+                        ->get()->keyBy('pic_id');
 
-                $cp_pic_new = json_decode($cp['cp_pic_new'], true);
-                foreach ($cp_pic_new as $cpPicNew) {
-                    if ($existingContactPersonPics->has($cpPicNew['pic_id'])) {
-                        // Update existing contactPerson PIC
-                        $existingCpPic = $existingContactPersonPics->get($cpPicNew['pic_id']);
-                        $existingCpPic->update([
-                            'is_pic_head' => $cpPicNew['is_pic_head']
-                        ]);
-                    } else {
-                        // Create new contactPerson PIC
-                        SupplierContactPersonPIC::create([
-                            'contact_person_id' => $contactPerson->id,
-                            'pic_id' => $cpPicNew['pic_id'],
-                            'is_pic_head' => $cpPicNew['is_pic_head']
-                        ]);
+                    $cp_pic_new = json_decode($cp['cp_pic_new'], true);
+                    foreach ($cp_pic_new as $cpPicNew) {
+                        if ($existingContactPersonPics->has($cpPicNew['pic_id'])) {
+                            // Update existing contactPerson PIC
+                            $existingCpPic = $existingContactPersonPics->get($cpPicNew['pic_id']);
+                            $existingCpPic->update([
+                                'is_pic_head' => $cpPicNew['is_pic_head']
+                            ]);
+                        } else {
+                            // Create new contactPerson PIC
+                            SupplierContactPersonPIC::create([
+                                'contact_person_id' => $contactPerson->id,
+                                'pic_id' => $cpPicNew['pic_id'],
+                                'is_pic_head' => $cpPicNew['is_pic_head']
+                            ]);
+                        }
                     }
+
+                    $cpPicNewIds = array_column($cp_pic_new, 'pic_id');
+                    $cpPicsToDelete = $existingContactPersonPics->filter(function ($cpPic) use ($cpPicNewIds) {
+                        return !in_array($cpPic->pic_id, $cpPicNewIds);
+                    })->pluck('id');
+
+                    // Delete obsolete PICs for the contactPerson
+                    SupplierContactPersonPIC::whereIn('id', $cpPicsToDelete)->delete();
+                } else {
+                    // Get existing PICs for the supplier contact person
+                    $existingPics = SupplierContactPersonPIC::where('contact_person_id', $contactPerson->id)
+                        ->get()->keyBy('pic_id');
+
+                    // Process PIC updates and creations
+                    $pic_new = json_decode($request->pic_new, true);
+                    foreach ($pic_new as $pic) {
+                        if ($existingPics->has($pic['pic_id'])) {
+                            // Update existing PIC
+                            $existingPic = $existingPics->get($pic['pic_id']);
+                            $existingPic->update([
+                                'is_pic_head' => $pic['is_pic_internal']
+                            ]);
+                        } else {
+                            // Create new PIC
+                            SupplierContactPersonPIC::create([
+                                'pic_id' => $pic['pic_id'],
+                                'contact_person_id' => $contactPerson->id,
+                                'is_pic_head' => $pic['is_pic_internal']
+                            ]);
+                        }
+                    }
+
+                    // Determine PICs to delete (those not in the `pic_new` array)
+                    $picNewIds = array_column($pic_new, 'pic_id');
+                    $picsToDelete = $existingPics->filter(function ($pic) use ($picNewIds) {
+                        return !in_array($pic->pic_id, $picNewIds);
+                    })->pluck('id');
+
+                    // Delete obsolete PICs
+                    SupplierContactPersonPIC::whereIn('id', $picsToDelete)->delete();
                 }
-
-                $cpPicNewIds = array_column($cp_pic_new, 'pic_id');
-                $cpPicsToDelete = $existingContactPersonPics->filter(function ($cpPic) use ($cpPicNewIds) {
-                    return !in_array($cpPic->pic_id, $cpPicNewIds);
-                })->pluck('id');
-
-                // Delete obsolete PICs for the contactPerson
-                SupplierContactPersonPIC::whereIn('id', $cpPicsToDelete)->delete();
             }
 
             // Get existing PICs for the supplier
