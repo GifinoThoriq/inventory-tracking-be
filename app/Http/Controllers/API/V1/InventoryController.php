@@ -1249,6 +1249,100 @@ class InventoryController extends Controller
         return response()->json($response, Response::HTTP_OK);
     }
 
+    public function filterPurchaseOrder(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'status' => 'nullable|in:Open,Approved,Rejected,Revised,Canceled,Finished',
+            'sort_by' => 'nullable|string|in:asc,desc',
+            'supplier' => 'nullable|exists:suppliers,id',
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+        $status = $request->input('status');
+        $sortBy = $request->input('sort_by');
+        $supplierId = $request->input('supplier');
+
+        $query = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs']);
+
+        if ($status != null) {
+            $query->where('status', $status);
+        }
+
+        if ($supplierId !== null) {
+            $query->where('supplier_id', $supplierId);
+        }
+
+        if ($sortBy != null) {
+            $query->orderBy('created_at', $sortBy);
+        } else {
+            $query->orderBy('created_at', 'asc');
+        }
+
+        $purchase_order = $query->paginate($perPage, ['*'], 'page', $page);
+
+        $data = $purchase_order->map(function ($purchase_order) {
+            // Map the PIC information
+            $pic = $purchase_order->pic->map(function ($pic) {
+                return [
+                    'pic_id' => $pic->pic_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
+                ];
+            });
+
+            $poItems = $purchase_order->po_items->map(function ($poItem) {
+                return [
+                    'inventory' => $poItem->inventory,
+                    'qty' => $poItem->qty,
+                    'product_cost' => $poItem->product_cost,
+                    'total_cost_per_product' => $poItem->total_cost_per_product
+                ];
+            });
+
+            return [
+                'id' => $purchase_order->id,
+                'po_number' => $purchase_order->po_number,
+                'description' => $purchase_order->description,
+                'additional_cost' => $purchase_order->additional_cost,
+                'tax' => $purchase_order->tax,
+                'total_price' => $purchase_order->total_price,
+                'date' => $purchase_order->date,
+                'supplier_id' => $purchase_order->supplier_id,
+                'status' => $purchase_order->status,
+                'pic' => $pic,
+                'supplier' => $purchase_order->supplier,
+                'po_items' => $poItems,
+                'logs' => $purchase_order->logs
+            ];
+        });
+        $response = [
+            'data' => $data,
+            'pagination' => [
+                'current_page' => $purchase_order->currentPage(),
+                'per_page' => $purchase_order->perPage(),
+                'total' => $purchase_order->total(),
+                'last_page' => $purchase_order->lastPage(),
+            ],
+            'meta' => [
+                'message' => 'Purchase order data retrieved.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
     public function getPOInventory(Request $request)
     {
         $perPage = $request->query('per_page', 10);

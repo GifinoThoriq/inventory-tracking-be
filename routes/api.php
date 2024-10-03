@@ -111,6 +111,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('create/po-inventory', [InventoryController::class, 'createPOInventory']);
     Route::post('update/po-inventory', [InventoryController::class, 'updatePOInventory']);
     Route::post('search/po-inventory', [InventoryController::class, 'searchPurchaseOrder']);
+    Route::post('filter/po-inventory', [InventoryController::class, 'filterPurchaseOrder']);
     Route::get('po-inventory', [InventoryController::class, 'getPOInventory']);
     Route::post('logout', [AwsCognitoAuthController::class, 'logout']);
 });
