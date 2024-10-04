@@ -797,7 +797,7 @@ class InventoryController extends Controller
         $inventory = Inventory::with('unit')
             ->where('supplier_id', $id)
             ->orderBy('name', 'asc')
-            ->get(['id', 'name', 'code', 'product_cost', 'description', 'unit_id']);
+            ->get(['id', 'name', 'code', 'price_list', 'discount', 'product_cost', 'description', 'unit_id']);
 
         $data = $inventory->map(function ($item) {
             return [
