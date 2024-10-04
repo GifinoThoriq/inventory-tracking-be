@@ -1376,7 +1376,7 @@ class InventoryController extends Controller
                         $qty = floatval($item->qty);
                         $invent_qty = floatval($inventory->qty);
                         $new_qty = $invent_qty + $qty;
-                        $inventory->qty = $new_qty;
+                        $inventory->qty = strval($new_qty);
                         $inventory->save();
                     }
                 }
