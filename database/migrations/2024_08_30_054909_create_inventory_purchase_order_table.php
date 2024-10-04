@@ -20,7 +20,7 @@ return new class extends Migration
             $table->string('additional_cost');
             $table->string('tax');
             $table->string('total_price');
-            $table->enum('status', ['Open', 'Approved', 'Rejected', 'Revised', 'Canceled', 'Finished'])->default('open');
+            $table->enum('status', ['Open', 'Approved', 'Rejected', 'Revised', 'Hold', 'Finished'])->default('Open');
             $table->timestamps();
         });
     }

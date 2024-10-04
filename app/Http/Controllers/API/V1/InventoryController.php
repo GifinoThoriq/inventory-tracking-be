@@ -1252,7 +1252,7 @@ class InventoryController extends Controller
     public function filterPurchaseOrder(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'status' => 'nullable|in:Open,Approved,Rejected,Revised,Canceled,Finished',
+            'status' => 'nullable|in:Open,Hold,Revised,Approved,Rejected,Finished',
             'sort_by' => 'nullable|string|in:asc,desc',
             'supplier' => 'nullable|exists:suppliers,id',
         ]);
@@ -1341,6 +1341,71 @@ class InventoryController extends Controller
             ]
         ];
         return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function changePOStatus(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required',
+            'status' => 'nullable|in:Open,Hold,Revised,Approved,Rejected,Finished',
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        DB::beginTransaction();
+
+        try {
+            $purchase_order = POInventory::where('id', $request->id)->first();
+
+            if ($purchase_order) {
+
+                if ($request->status == 'Finished') {
+                    $po_items = POItems::where('po_id', $purchase_order->id)->get();
+
+                    foreach ($po_items as $item) {
+                        $inventory = Inventory::where('id', $item->inventory_id)->first();
+                        $qty = floatval($item->qty);
+                        $invent_qty = floatval($inventory->qty);
+                        $new_qty = $invent_qty + $qty;
+                        $inventory->qty = $new_qty;
+                        $inventory->save();
+                    }
+                }
+
+                $purchase_order->status = $request->status;
+                $purchase_order->save();
+            }
+
+            DB::commit();
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Purchase order status successfully updated.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+
+        } catch (Exception $e) {
+            DB::rollBack();
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Purchase order status failed to update.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
     }
 
     public function getPOInventory(Request $request)
