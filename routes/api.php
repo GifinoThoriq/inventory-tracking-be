@@ -107,6 +107,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('filter-inventory', [InventoryController::class, 'filterInventory']);
     Route::post('search-inventory', [InventoryController::class, 'searchInventory']);
     Route::get('inventory-bysupplier/{id}', [InventoryController::class, 'getInventoryBySupplier']);
+
     //PurchaseOrder API
     Route::post('create/po-inventory', [InventoryController::class, 'createPOInventory']);
     Route::post('update/po-inventory', [InventoryController::class, 'updatePOInventory']);
@@ -114,6 +115,9 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('filter/po-inventory', [InventoryController::class, 'filterPurchaseOrder']);
     Route::post('change-postatus', [InventoryController::class, 'changePOStatus']);
     Route::get('po-inventory', [InventoryController::class, 'getPOInventory']);
+    Route::post('create-warehouse', [InventoryController::class, 'createWarehouse']);
+    Route::get('warehouse', [InventoryController::class, 'getWarehouse']);
+    Route::post('update-warehouse', [InventoryController::class, 'updateWarehouse']);
     Route::post('logout', [AwsCognitoAuthController::class, 'logout']);
 });
 

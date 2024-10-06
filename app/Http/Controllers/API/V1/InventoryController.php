@@ -14,6 +14,7 @@ use App\Models\POInventory;
 use App\Models\POInventoryPIC;
 use App\Models\POItems;
 use App\Models\POLogs;
+use App\Models\Warehouse;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -1394,7 +1395,6 @@ class InventoryController extends Controller
                 ]
             ];
             return response()->json($response, Response::HTTP_OK);
-
         } catch (Exception $e) {
             DB::rollBack();
             $response = [
@@ -1483,5 +1483,125 @@ class InventoryController extends Controller
             'po_id' => $po_id,
             'message' => $message
         ]);
+    }
+
+    public function createWarehouse(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string|unique:warehouse,name',
+            'description' => 'string|nullable',
+            'address' => 'required|string',
+            'city' => 'required|string',
+            'province' => 'required|string',
+            'country' => 'required|string',
+            'postal_code' => 'required|string|regex:/^\d+$/',
+            'maps_url' => 'required|string'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $warehouse = Warehouse::create([
+            'name' => $request->name,
+            'description' => $request->description,
+            'address' => $request->address,
+            'city' => $request->city,
+            'province' => $request->province,
+            'country' => $request->country,
+            'postal_code' => $request->postal_code,
+            'maps_url' => $request->maps_url
+        ]);
+
+        if ($warehouse) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully create warehouse.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        } else {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to create warehouse.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
+    }
+
+    public function getWarehouse(Request $request)
+    {
+        $warehouse = Warehouse::orderBy('name', 'asc')->get();
+
+        $response = [
+            'data' => $warehouse,
+            'meta' => [
+                'message' => 'Successfully get warehouse.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function updateWarehouse(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:warehouse,id',
+            'name' => [
+                'required',
+                'string',
+                Rule::unique('warehouse', 'name')->ignore($request->id)
+            ],
+            'description' => 'nullable|string',
+            'address' => 'required|string',
+            'city' => 'required|string',
+            'province' => 'required|string',
+            'country' => 'required|string',
+            'postal_code' => 'required|string|regex:/^\d+$/',
+            'maps_url' => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $warehouse = Warehouse::where('id', $request->id)->first();
+        $warehouse->name = $request->name;
+        $warehouse->description = $request->description;
+        $warehouse->address = $request->address;
+        $warehouse->city = $request->city;
+        $warehouse->province = $request->province;
+        $warehouse->country = $request->country;
+        $warehouse->postal_code = $request->postal_code;
+        $warehouse->maps_url = $request->maps_url;
+        $warehouse->save();
+
+        $response = [
+            'data' => '',
+            'meta' => [
+                'message' => 'Successfully update warehouse.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
     }
 }
