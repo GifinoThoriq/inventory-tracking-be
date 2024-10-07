@@ -805,6 +805,8 @@ class InventoryController extends Controller
                 'id' => $item->id,
                 'name' => $item->name,
                 'code' => $item->code,
+                'price_list' => $item->price_list,
+                'discount' => $item->discount,
                 'product_cost' => $item->product_cost,
                 'description' => $item->description,
                 'unit' => $item->unit ? [

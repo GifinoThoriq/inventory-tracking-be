@@ -58,8 +58,8 @@ class CustomerCategorySeeder extends Seeder
 
         $supplierSource = [
             [
-                'name' => 'Glodok',
-                'description' => 'Nyolong di bangunan.',
+                'name' => 'Manufacturer',
+                'description' => 'Manufacturer supplier.',
             ]
         ];
 
