@@ -8,6 +8,7 @@ use App\Models\ProductCategory;
 use App\Models\Unit;
 use App\Models\User;
 use App\Helpers\Calculation;
+use App\Models\BillingAddress;
 use App\Models\InventoryPhotos;
 use App\Models\InventoryPIC;
 use App\Models\POInventory;
@@ -1543,7 +1544,7 @@ class InventoryController extends Controller
         }
     }
 
-    public function getWarehouse(Request $request)
+    public function getWarehouse()
     {
         $warehouse = Warehouse::orderBy('name', 'asc')->get();
 
@@ -1601,6 +1602,127 @@ class InventoryController extends Controller
             'data' => '',
             'meta' => [
                 'message' => 'Successfully update warehouse.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function createBillingAddress(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string|unique:billing_address,name',
+            'description' => 'string|nullable',
+            'address' => 'required|string',
+            'city' => 'required|string',
+            'province' => 'required|string',
+            'country' => 'required|string',
+            'postal_code' => 'required|string|regex:/^\d+$/',
+            'maps_url' => 'required|string'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $billing = BillingAddress::create([
+            'name' => $request->name,
+            'description' => $request->description,
+            'address' => $request->address,
+            'city' => $request->city,
+            'province' => $request->province,
+            'country' => $request->country,
+            'postal_code' => $request->postal_code,
+            'maps_url' => $request->maps_url
+        ]);
+
+        if ($billing) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully create billing address.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+
+        } else {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to create billing address.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
+    }
+
+    public function updateBillingAddress(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:billing_address,id',
+            'name' => [
+                'required',
+                'string',
+                Rule::unique('billing_address', 'name')->ignore($request->id)
+            ],
+            'description' => 'nullable|string',
+            'address' => 'required|string',
+            'city' => 'required|string',
+            'province' => 'required|string',
+            'country' => 'required|string',
+            'postal_code' => 'required|string|regex:/^\d+$/',
+            'maps_url' => 'required|string',
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $billing = BillingAddress::where('id', $request->id)->first();
+        $billing->name = $request->name;
+        $billing->description = $request->description;
+        $billing->address = $request->address;
+        $billing->city = $request->city;
+        $billing->province = $request->province;
+        $billing->country = $request->country;
+        $billing->postal_code = $request->postal_code;
+        $billing->maps_url = $request->maps_url;
+        $billing->save();
+
+        $response = [
+            'data' => '',
+            'meta' => [
+                'message' => 'Successfully update billing address.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function getBillingAddress()
+    {
+        $billing = BillingAddress::orderBy('name', 'asc')->get();
+
+        $response = [
+            'data' => $billing,
+            'meta' => [
+                'message' => 'Successfully get billing address.',
                 'status_code' => Response::HTTP_OK
             ]
         ];

@@ -118,6 +118,9 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('create-warehouse', [InventoryController::class, 'createWarehouse']);
     Route::get('warehouse', [InventoryController::class, 'getWarehouse']);
     Route::post('update-warehouse', [InventoryController::class, 'updateWarehouse']);
+    Route::post('create/billing-address', [InventoryController::class, 'createBillingAddress']);
+    Route::post('update/billing-address', [InventoryController::class, 'updateBillingAddress']);
+    Route::get('billing-address', [InventoryController::class, 'getBillingAddress']);
     Route::post('logout', [AwsCognitoAuthController::class, 'logout']);
 });
 
