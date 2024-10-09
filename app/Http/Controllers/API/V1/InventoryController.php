@@ -1241,7 +1241,13 @@ class InventoryController extends Controller
         $searchTerm = $request->input('search');
 
         if ($request->filled('search')) {
-            $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'shipping', 'billing', 'billing_pic', 'shipping_pic'])
+            $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'billing', 'billing_pic', 'shipping_pic'])
+                ->when($request->type === 'stock', function ($query) {
+                    $query->with('shipping');
+                })
+                ->when($request->type === 'project', function ($query) {
+                    $query->with('shipping');
+                })
                 ->where(function ($query) use ($searchTerm) {
                     $query->where('description', 'LIKE', "%{$searchTerm}%")
                         ->orWhere('po_number', 'LIKE', "%{$searchTerm}%");
@@ -1357,7 +1363,13 @@ class InventoryController extends Controller
         $sortBy = $request->input('sort_by');
         $supplierId = $request->input('supplier');
 
-        $query = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'shipping', 'billing', 'billing_pic', 'shipping_pic']);
+        $query = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'billing', 'billing_pic', 'shipping_pic'])
+            ->when($request->type === 'stock', function ($query) {
+                $query->with('shipping');
+            })
+            ->when($request->type === 'project', function ($query) {
+                $query->with('shipping');
+            });
 
         if ($status != null) {
             $query->where('status', $status);
@@ -1518,7 +1530,13 @@ class InventoryController extends Controller
     {
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
-        $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'shipping', 'billing', 'billing_pic', 'shipping_pic'])
+        $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'billing', 'billing_pic', 'shipping_pic'])
+            ->when($request->type === 'stock', function ($query) {
+                $query->with('shipping');
+            })
+            ->when($request->type === 'project', function ($query) {
+                $query->with('shipping');
+            })
             ->orderBy('date', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
 
@@ -1778,7 +1796,6 @@ class InventoryController extends Controller
                 ]
             ];
             return response()->json($response, Response::HTTP_OK);
-
         } else {
             $response = [
                 'data' => '',

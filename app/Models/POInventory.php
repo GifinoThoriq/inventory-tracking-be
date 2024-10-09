@@ -99,17 +99,17 @@ class POInventory extends Model
 
     public function shipping()
     {
-        // if ($this->type === 'stock') {
-            return $this->warehouse();
+        if ($this->type === 'stock') {
+            return $this->warehouse();  // Return Warehouse if 'stock'
+        }// } elseif ($this->type === 'project') {
+        //     return $this->project();  // Return Project if 'project'
         // }
-
-        // return $this->project();
     }
 
     public function billing()
     {
         // if ($this->type === 'stock') {
-            return $this->sfm_billing_address();
+        return $this->sfm_billing_address();
         // }
 
         // return $this->project();
