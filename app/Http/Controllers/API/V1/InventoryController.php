@@ -1243,10 +1243,10 @@ class InventoryController extends Controller
         if ($request->filled('search')) {
             $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'billing', 'billing_pic', 'shipping_pic'])
                 ->when($request->type === 'stock', function ($query) {
-                    $query->with('shipping');
+                    $query->with(['shipping','billing']);
                 })
                 ->when($request->type === 'project', function ($query) {
-                    $query->with('shipping');
+                    $query->with(['shipping','billing']);
                 })
                 ->where(function ($query) use ($searchTerm) {
                     $query->where('description', 'LIKE', "%{$searchTerm}%")
@@ -1365,10 +1365,10 @@ class InventoryController extends Controller
 
         $query = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'billing', 'billing_pic', 'shipping_pic'])
             ->when($request->type === 'stock', function ($query) {
-                $query->with('shipping');
+                $query->with(['shipping','billing']);
             })
             ->when($request->type === 'project', function ($query) {
-                $query->with('shipping');
+                $query->with(['shipping','billing']);
             });
 
         if ($status != null) {
@@ -1530,12 +1530,12 @@ class InventoryController extends Controller
     {
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
-        $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'billing', 'billing_pic', 'shipping_pic'])
+        $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'billing_pic', 'shipping_pic'])
             ->when($request->type === 'stock', function ($query) {
-                $query->with('shipping');
+                $query->with(['shipping','billing']);
             })
             ->when($request->type === 'project', function ($query) {
-                $query->with('shipping');
+                $query->with(['shipping','billing']);
             })
             ->orderBy('date', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);

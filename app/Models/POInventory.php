@@ -108,9 +108,9 @@ class POInventory extends Model
 
     public function billing()
     {
-        // if ($this->type === 'stock') {
+        if ($this->type === 'stock') {
         return $this->sfm_billing_address();
-        // }
+        }
 
         // return $this->project();
     }
