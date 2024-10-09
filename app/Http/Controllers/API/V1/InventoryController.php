@@ -11,10 +11,12 @@ use App\Helpers\Calculation;
 use App\Models\BillingAddress;
 use App\Models\InventoryPhotos;
 use App\Models\InventoryPIC;
+use App\Models\POBillingPIC;
 use App\Models\POInventory;
 use App\Models\POInventoryPIC;
 use App\Models\POItems;
 use App\Models\POLogs;
+use App\Models\POShippingPIC;
 use App\Models\Warehouse;
 use Exception;
 use Illuminate\Http\Request;
@@ -862,7 +864,38 @@ class InventoryController extends Controller
                     }
                 }
             ],
-            'inventories.*.qty' => 'required_with:inventories|string'
+            'inventories.*.qty' => 'required_with:inventories|string',
+            'type' => 'required|in:stock,project',
+            'telephone_billing' => 'required|regex:/^\d+$/',
+            'telephone_shipping' => 'required|regex:/^\d+$/',
+            'billing_id' => 'required',
+            'shipping_id' => 'required',
+            'po_billing_pic' => 'required',
+            'po_billing_pic.*.pic_id' => [
+                'required_with:po_billing_pic',
+                'string',
+                'exists:employee,user_id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $pics = array_column($request->pic, 'pic_id');
+                    if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
+                        $fail('The ' . $attribute . ' has selected duplicate PIC.');
+                    }
+                }
+            ],
+            'po_billing_pic.*.is_pic_internal' => 'required_with:po_billing_pic|boolean',
+            'po_shipping_pic' => 'required',
+            'po_shipping_pic.*.pic_id' => [
+                'required_with:po_shipping_pic',
+                'string',
+                'exists:employee,user_id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $pics = array_column($request->pic, 'pic_id');
+                    if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
+                        $fail('The ' . $attribute . ' has selected duplicate PIC.');
+                    }
+                }
+            ],
+            'po_shipping_pic.*.is_pic_internal' => 'required_with:po_shipping_pic|boolean',
         ]);
 
         if ($validator->fails()) {
@@ -923,7 +956,12 @@ class InventoryController extends Controller
                 'tax' => $taxes,
                 'date' => $request->date,
                 'supplier_id' => $request->supplier_id,
-                'status' => 'Open'
+                'status' => 'Open',
+                'telephone_billing' => $request->telephone_billing,
+                'telephone_shipping' => $request->telephone_shipping,
+                'billing_id' => $request->billing_id,
+                'shipping_id' => $request->shipping_id,
+                'type' => $request->type,
             ]);
 
             if ($purchaseOrder) {
@@ -941,7 +979,25 @@ class InventoryController extends Controller
 
                 //Create PO PIC
                 foreach ($request->pic as $p) {
-                    $createPic = POInventoryPIC::create([
+                    POInventoryPIC::create([
+                        'pic_id' => $p['pic_id'],
+                        'po_id' => $purchaseOrder->id,
+                        'is_pic_internal' => $p['is_pic_internal']
+                    ]);
+                }
+
+                //Create Billing PIC
+                foreach ($request->po_billing_pic as $p) {
+                    POBillingPIC::create([
+                        'pic_id' => $p['pic_id'],
+                        'po_id' => $purchaseOrder->id,
+                        'is_pic_internal' => $p['is_pic_internal']
+                    ]);
+                }
+
+                //Create Shipping PIC
+                foreach ($request->po_shipping_pic as $p) {
+                    POShippingPIC::create([
                         'pic_id' => $p['pic_id'],
                         'po_id' => $purchaseOrder->id,
                         'is_pic_internal' => $p['is_pic_internal']
@@ -1185,7 +1241,7 @@ class InventoryController extends Controller
         $searchTerm = $request->input('search');
 
         if ($request->filled('search')) {
-            $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs'])
+            $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'shipping', 'billing', 'billing_pic', 'shipping_pic'])
                 ->where(function ($query) use ($searchTerm) {
                     $query->where('description', 'LIKE', "%{$searchTerm}%")
                         ->orWhere('po_number', 'LIKE', "%{$searchTerm}%");
@@ -1196,7 +1252,7 @@ class InventoryController extends Controller
                 ->orderBy('date', 'desc')
                 ->paginate($perPage, ['*'], 'page', $page);
         } else {
-            $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs'])
+            $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'shipping', 'billing', 'billing_pic', 'shipping_pic'])
                 ->orderBy('date', 'desc')
                 ->paginate($perPage, ['*'], 'page', $page);
         }
@@ -1204,6 +1260,22 @@ class InventoryController extends Controller
         $data = $purchase_order->map(function ($purchase_order) {
             // Map the PIC information
             $pic = $purchase_order->pic->map(function ($pic) {
+                return [
+                    'pic_id' => $pic->pic_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
+                ];
+            });
+
+            $billing_pic = $purchase_order->billing_pic->map(function ($pic) {
+                return [
+                    'pic_id' => $pic->pic_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
+                ];
+            });
+
+            $shipping_pic = $purchase_order->shipping_pic->map(function ($pic) {
                 return [
                     'pic_id' => $pic->pic_id,
                     'is_pic_internal' => $pic->is_pic_internal,
@@ -1233,7 +1305,14 @@ class InventoryController extends Controller
                 'pic' => $pic,
                 'supplier' => $purchase_order->supplier,
                 'po_items' => $poItems,
-                'logs' => $purchase_order->logs
+                'logs' => $purchase_order->logs,
+                'telephone_billing' => $purchase_order->telephone_billing,
+                'telephone_shipping' => $purchase_order->telephone_shipping,
+                'type' => $purchase_order->type,
+                'billing_pic' => $billing_pic,
+                'shipping_pic' => $shipping_pic,
+                'shipping' => $purchase_order->shipping,
+                'billing' => $purchase_order->billing
             ];
         });
 
@@ -1278,7 +1357,7 @@ class InventoryController extends Controller
         $sortBy = $request->input('sort_by');
         $supplierId = $request->input('supplier');
 
-        $query = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs']);
+        $query = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'shipping', 'billing', 'billing_pic', 'shipping_pic']);
 
         if ($status != null) {
             $query->where('status', $status);
@@ -1299,6 +1378,22 @@ class InventoryController extends Controller
         $data = $purchase_order->map(function ($purchase_order) {
             // Map the PIC information
             $pic = $purchase_order->pic->map(function ($pic) {
+                return [
+                    'pic_id' => $pic->pic_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
+                ];
+            });
+
+            $billing_pic = $purchase_order->billing_pic->map(function ($pic) {
+                return [
+                    'pic_id' => $pic->pic_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
+                ];
+            });
+
+            $shipping_pic = $purchase_order->shipping_pic->map(function ($pic) {
                 return [
                     'pic_id' => $pic->pic_id,
                     'is_pic_internal' => $pic->is_pic_internal,
@@ -1328,9 +1423,17 @@ class InventoryController extends Controller
                 'pic' => $pic,
                 'supplier' => $purchase_order->supplier,
                 'po_items' => $poItems,
-                'logs' => $purchase_order->logs
+                'logs' => $purchase_order->logs,
+                'telephone_billing' => $purchase_order->telephone_billing,
+                'telephone_shipping' => $purchase_order->telephone_shipping,
+                'type' => $purchase_order->type,
+                'billing_pic' => $billing_pic,
+                'shipping_pic' => $shipping_pic,
+                'shipping' => $purchase_order->shipping,
+                'billing' => $purchase_order->billing
             ];
         });
+
         $response = [
             'data' => $data,
             'pagination' => [
@@ -1415,13 +1518,29 @@ class InventoryController extends Controller
     {
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
-        $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs'])
+        $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'shipping', 'billing', 'billing_pic', 'shipping_pic'])
             ->orderBy('date', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
 
         $data = $purchase_order->map(function ($purchase_order) {
             // Map the PIC information
             $pic = $purchase_order->pic->map(function ($pic) {
+                return [
+                    'pic_id' => $pic->pic_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
+                ];
+            });
+
+            $billing_pic = $purchase_order->billing_pic->map(function ($pic) {
+                return [
+                    'pic_id' => $pic->pic_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
+                ];
+            });
+
+            $shipping_pic = $purchase_order->shipping_pic->map(function ($pic) {
                 return [
                     'pic_id' => $pic->pic_id,
                     'is_pic_internal' => $pic->is_pic_internal,
@@ -1451,7 +1570,14 @@ class InventoryController extends Controller
                 'pic' => $pic,
                 'supplier' => $purchase_order->supplier,
                 'po_items' => $poItems,
-                'logs' => $purchase_order->logs
+                'logs' => $purchase_order->logs,
+                'telephone_billing' => $purchase_order->telephone_billing,
+                'telephone_shipping' => $purchase_order->telephone_shipping,
+                'type' => $purchase_order->type,
+                'billing_pic' => $billing_pic,
+                'shipping_pic' => $shipping_pic,
+                'shipping' => $purchase_order->shipping,
+                'billing' => $purchase_order->billing
             ];
         });
 

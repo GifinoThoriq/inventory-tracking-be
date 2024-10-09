@@ -20,7 +20,12 @@ class POInventory extends Model
         'tax',
         'date',
         'supplier_id',
-        'status'
+        'status',
+        'telephone_billing',
+        'telephone_shipping',
+        'billing_id',
+        'shipping_id',
+        'type'
     ];
 
     protected $hidden = [
@@ -75,5 +80,48 @@ class POInventory extends Model
     public function logs()
     {
         return $this->hasMany(POLogs::class, 'po_id', 'id');
+    }
+
+    public function warehouse()
+    {
+        return $this->belongsTo(Warehouse::class, 'shipping_id');
+    }
+
+    // public function project()
+    // {
+    //     return $this->belongsTo(Project::class, 'shipping_id');
+    // }
+
+    public function sfm_billing_address()
+    {
+        return $this->belongsTo(BillingAddress::class, 'billing_id');
+    }
+
+    public function shipping()
+    {
+        if ($this->type === 'stock') {
+            return $this->warehouse();
+        }
+
+        // return $this->project();
+    }
+
+    public function billing()
+    {
+        if ($this->type === 'stock') {
+            return $this->sfm_billing_address();
+        }
+
+        // return $this->project();
+    }
+
+    public function billing_pic()
+    {
+        return $this->hasMany(POBillingPIC::class, 'po_id', 'id');
+    }
+
+    public function shipping_pic()
+    {
+        return $this->hasMany(POShippingPIC::class, 'po_id', 'id');
     }
 }

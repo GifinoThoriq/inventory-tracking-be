@@ -54,6 +54,10 @@ class CustomerCategorySeeder extends Seeder
                 'name' => 'Pipe 1M',
                 'description' => 'Pipe for Rainwater.',
             ],
+            [
+                'name' => 'Pipa uPVC',
+                'description' => 'Pipa Pralon.',
+            ],
         ];
 
         $supplierSource = [

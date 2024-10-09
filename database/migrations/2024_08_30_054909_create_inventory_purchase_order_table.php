@@ -20,6 +20,11 @@ return new class extends Migration
             $table->string('additional_cost');
             $table->string('tax');
             $table->string('total_price');
+            $table->string('telephone_billing');
+            $table->string('telephone_shipping');
+            $table->string('billing_id');
+            $table->string('shipping_id');
+            $table->enum('type', ['project', 'stock'])->default('stock');
             $table->enum('status', ['Open', 'Approved', 'Rejected', 'Revised', 'Hold', 'Finished'])->default('Open');
             $table->timestamps();
         });

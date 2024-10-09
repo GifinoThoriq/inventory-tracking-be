@@ -17,7 +17,7 @@ class InventorySeeder extends Seeder
             'name' => 'Meter',
             'measurement' => 'M',
             'unit' => '2',
-            'description' => 'Nyolong di bangunan.',
+            'description' => 'Meter Persegi.',
         ];
 
         DB::table('unit_of_measurement')->insert($unit);
