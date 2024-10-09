@@ -84,7 +84,7 @@ class POInventory extends Model
 
     public function warehouse()
     {
-        return $this->belongsTo(Warehouse::class, 'shipping_id');
+        return $this->belongsTo(Warehouse::class, 'shipping_id', 'id');
     }
 
     // public function project()
@@ -94,23 +94,23 @@ class POInventory extends Model
 
     public function sfm_billing_address()
     {
-        return $this->belongsTo(BillingAddress::class, 'billing_id');
+        return $this->belongsTo(BillingAddress::class, 'billing_id', 'id');
     }
 
     public function shipping()
     {
-        if ($this->type === 'stock') {
+        // if ($this->type === 'stock') {
             return $this->warehouse();
-        }
+        // }
 
         // return $this->project();
     }
 
     public function billing()
     {
-        if ($this->type === 'stock') {
+        // if ($this->type === 'stock') {
             return $this->sfm_billing_address();
-        }
+        // }
 
         // return $this->project();
     }
