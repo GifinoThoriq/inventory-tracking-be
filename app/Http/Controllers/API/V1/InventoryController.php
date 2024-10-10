@@ -1084,7 +1084,7 @@ class InventoryController extends Controller
                 'string',
                 'exists:employee,user_id',
                 function ($attribute, $value, $fail) use ($request) {
-                    $pics = array_column($request->pic, 'pic_id');
+                    $pics = array_column($request->po_billing_pic_new, 'pic_id');
                     if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
                         $fail('The ' . $attribute . ' has selected duplicate PIC.');
                     }
@@ -1097,7 +1097,7 @@ class InventoryController extends Controller
                 'string',
                 'exists:employee,user_id',
                 function ($attribute, $value, $fail) use ($request) {
-                    $pics = array_column($request->pic, 'pic_id');
+                    $pics = array_column($request->po_shipping_pic_new, 'pic_id');
                     if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
                         $fail('The ' . $attribute . ' has selected duplicate PIC.');
                     }
