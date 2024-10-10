@@ -1045,6 +1045,14 @@ class InventoryController extends Controller
             'supplier_id' => 'required|exists:suppliers,id',
             'additional_cost' => 'nullable',
             'tax' => 'nullable',
+            'type' => 'required|in:stock,project',
+            'telephone_billing' => 'required|regex:/^\d+$/',
+            'telephone_shipping' => 'required|regex:/^\d+$/',
+            'billing_id' => 'required',
+            'shipping_id' => 'required',
+            'payment_term' => 'required',
+            'shipping_term' => 'required',
+            'remarks' => 'required',
             'pic_new' => 'required',
             'pic_new.*.pic_id' => [
                 'required_with:pic_new',
@@ -1069,7 +1077,33 @@ class InventoryController extends Controller
                     }
                 }
             ],
-            'inventories_new.*.qty' => 'required_with:inventories_new|string'
+            'inventories_new.*.qty' => 'required_with:inventories_new|string',
+            'po_billing_pic_new' => 'required',
+            'po_billing_pic_new.*.pic_id' => [
+                'required_with:po_billing_pic_new',
+                'string',
+                'exists:employee,user_id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $pics = array_column($request->pic, 'pic_id');
+                    if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
+                        $fail('The ' . $attribute . ' has selected duplicate PIC.');
+                    }
+                }
+            ],
+            'po_billing_pic_new.*.is_pic_internal' => 'required_with:po_billing_pic_new|boolean',
+            'po_shipping_pic_new' => 'required',
+            'po_shipping_pic_new.*.pic_id' => [
+                'required_with:po_shipping_pic_new',
+                'string',
+                'exists:employee,user_id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $pics = array_column($request->pic, 'pic_id');
+                    if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
+                        $fail('The ' . $attribute . ' has selected duplicate PIC.');
+                    }
+                }
+            ],
+            'po_shipping_pic_new.*.is_pic_internal' => 'required_with:po_shipping_pic_new|boolean',
         ]);
 
         if ($validator->fails()) {
@@ -1166,6 +1200,14 @@ class InventoryController extends Controller
                 $purchaseOrder->tax = $taxes;
                 $purchaseOrder->date = $request->date;
                 $purchaseOrder->supplier_id = $request->supplier_id;
+                $purchaseOrder->telephone_billing = $request->telephone_billing;
+                $purchaseOrder->telephone_shipping = $request->telephone_shipping;
+                $purchaseOrder->billing_id = $request->billing_id;
+                $purchaseOrder->shipping_id = $request->shipping_id;
+                $purchaseOrder->type = $request->type;
+                $purchaseOrder->payment_term = $request->payment_term;
+                $purchaseOrder->shipping_term = $request->shipping_term;
+                $purchaseOrder->remarks = $request->remarks;
                 $purchaseOrder->save();
 
                 // Get existing PICs for the inventory
@@ -1181,7 +1223,7 @@ class InventoryController extends Controller
                         ]);
                     } else {
                         // Create new PIC
-                        InventoryPIC::create([
+                        POInventoryPIC::create([
                             'pic_id' => $pic['pic_id'],
                             'po_id' => $request->id,
                             'is_pic_internal' => $pic['is_pic_internal']
@@ -1197,6 +1239,66 @@ class InventoryController extends Controller
 
                 // Delete obsolete PICs
                 POInventoryPIC::whereIn('id', $picsToDelete)->delete();
+
+                // Get existing PICs for the PO Billing
+                $existingBillingPics = POBillingPIC::where('po_id', $request->id)->get()->keyBy('pic_id');
+
+                // Process PIC updates and creations
+                foreach ($request->po_billing_pic_new as $pic) {
+                    if ($existingBillingPics->has($pic['pic_id'])) {
+                        // Update existing PIC
+                        $existingBillingPic = $existingBillingPics->get($pic['pic_id']);
+                        $existingBillingPic->update([
+                            'is_pic_internal' => $pic['is_pic_internal']
+                        ]);
+                    } else {
+                        // Create new PIC
+                        POBillingPIC::create([
+                            'pic_id' => $pic['pic_id'],
+                            'po_id' => $request->id,
+                            'is_pic_internal' => $pic['is_pic_internal']
+                        ]);
+                    }
+                }
+
+                // Determine PICs to delete (those not in the `pic_new` array)
+                $picBillingNewIds = array_column($request->po_billing_pic_new, 'pic_id');
+                $picsBillingToDelete = $existingBillingPics->filter(function ($pic) use ($picBillingNewIds) {
+                    return !in_array($pic->pic_id, $picBillingNewIds);
+                })->pluck('id');
+
+                // Delete obsolete PICs
+                POBillingPIC::whereIn('id', $picsBillingToDelete)->delete();
+
+                //Existing PIC For Shipping PIC
+                $existingShippingPics = POShippingPIC::where('po_id', $request->id)->get()->keyBy('pic_id');
+
+                // Process PIC updates and creations
+                foreach ($request->po_shipping_pic_new as $pic) {
+                    if ($existingShippingPics->has($pic['pic_id'])) {
+                        // Update existing PIC
+                        $existingShippingPic = $existingShippingPics->get($pic['pic_id']);
+                        $existingShippingPic->update([
+                            'is_pic_internal' => $pic['is_pic_internal']
+                        ]);
+                    } else {
+                        // Create new PIC
+                        POShippingPIC::create([
+                            'pic_id' => $pic['pic_id'],
+                            'po_id' => $request->id,
+                            'is_pic_internal' => $pic['is_pic_internal']
+                        ]);
+                    }
+                }
+
+                // Determine PICs to delete (those not in the `pic_new` array)
+                $picShippingNewIds = array_column($request->po_shipping_pic_new, 'pic_id');
+                $picsShippingToDelete = $existingShippingPics->filter(function ($pic) use ($picShippingNewIds) {
+                    return !in_array($pic->pic_id, $picShippingNewIds);
+                })->pluck('id');
+
+                // Delete obsolete PICs
+                POShippingPIC::whereIn('id', $picsShippingToDelete)->delete();
 
                 $this->createPOLogs('updatePO', $purchaseOrder->id, $purchaseOrder->po_number, $this->user->name);
 
