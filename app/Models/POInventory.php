@@ -25,7 +25,10 @@ class POInventory extends Model
         'telephone_shipping',
         'billing_id',
         'shipping_id',
-        'type'
+        'type',
+        'payment_term',
+        'shipping_term',
+        'remarks'
     ];
 
     protected $hidden = [
@@ -92,7 +95,7 @@ class POInventory extends Model
     //     return $this->belongsTo(Project::class, 'shipping_id');
     // }
 
-    public function sfm_billing_address()
+    public function billing()
     {
         return $this->belongsTo(BillingAddress::class, 'billing_id', 'id');
     }
@@ -101,18 +104,9 @@ class POInventory extends Model
     {
         if ($this->type === 'stock') {
             return $this->warehouse();  // Return Warehouse if 'stock'
-        }// } elseif ($this->type === 'project') {
+        } // } elseif ($this->type === 'project') {
         //     return $this->project();  // Return Project if 'project'
         // }
-    }
-
-    public function billing()
-    {
-        if ($this->type === 'stock') {
-        return $this->sfm_billing_address();
-        }
-
-        // return $this->project();
     }
 
     public function billing_pic()

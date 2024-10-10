@@ -24,6 +24,9 @@ return new class extends Migration
             $table->string('telephone_shipping');
             $table->string('billing_id');
             $table->string('shipping_id');
+            $table->string('payment_term');
+            $table->string('remarks');
+            $table->string('shipping_term');
             $table->enum('type', ['project', 'stock'])->default('stock');
             $table->enum('status', ['Open', 'Approved', 'Rejected', 'Revised', 'Hold', 'Finished'])->default('Open');
             $table->timestamps();

@@ -870,6 +870,9 @@ class InventoryController extends Controller
             'telephone_shipping' => 'required|regex:/^\d+$/',
             'billing_id' => 'required',
             'shipping_id' => 'required',
+            'payment_term' => 'required',
+            'shipping_term' => 'required',
+            'remarks' => 'required',
             'po_billing_pic' => 'required',
             'po_billing_pic.*.pic_id' => [
                 'required_with:po_billing_pic',
@@ -962,6 +965,9 @@ class InventoryController extends Controller
                 'billing_id' => $request->billing_id,
                 'shipping_id' => $request->shipping_id,
                 'type' => $request->type,
+                'payment_term' => $request->payment_term,
+                'shipping_term' => $request->shipping_term,
+                'remarks' => $request->remarks,
             ]);
 
             if ($purchaseOrder) {
@@ -1243,10 +1249,10 @@ class InventoryController extends Controller
         if ($request->filled('search')) {
             $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'billing', 'billing_pic', 'shipping_pic'])
                 ->when($request->type === 'stock', function ($query) {
-                    $query->with(['shipping','billing']);
+                    $query->with('shipping');
                 })
                 ->when($request->type === 'project', function ($query) {
-                    $query->with(['shipping','billing']);
+                    $query->with('shipping');
                 })
                 ->where(function ($query) use ($searchTerm) {
                     $query->where('description', 'LIKE', "%{$searchTerm}%")
@@ -1258,7 +1264,13 @@ class InventoryController extends Controller
                 ->orderBy('date', 'desc')
                 ->paginate($perPage, ['*'], 'page', $page);
         } else {
-            $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'shipping', 'billing', 'billing_pic', 'shipping_pic'])
+            $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'billing', 'billing_pic', 'shipping_pic'])
+                ->when($request->type === 'stock', function ($query) {
+                    $query->with('shipping');
+                })
+                ->when($request->type === 'project', function ($query) {
+                    $query->with('shipping');
+                })
                 ->orderBy('date', 'desc')
                 ->paginate($perPage, ['*'], 'page', $page);
         }
@@ -1318,7 +1330,10 @@ class InventoryController extends Controller
                 'billing_pic' => $billing_pic,
                 'shipping_pic' => $shipping_pic,
                 'shipping' => $purchase_order->shipping,
-                'billing' => $purchase_order->billing
+                'billing' => $purchase_order->billing,
+                'payment_term' => $purchase_order->payment_term,
+                'shipping_term' => $purchase_order->shipping_term,
+                'remarks' => $purchase_order->remarks,
             ];
         });
 
@@ -1365,10 +1380,10 @@ class InventoryController extends Controller
 
         $query = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'billing', 'billing_pic', 'shipping_pic'])
             ->when($request->type === 'stock', function ($query) {
-                $query->with(['shipping','billing']);
+                $query->with('shipping');
             })
             ->when($request->type === 'project', function ($query) {
-                $query->with(['shipping','billing']);
+                $query->with('shipping');
             });
 
         if ($status != null) {
@@ -1442,7 +1457,10 @@ class InventoryController extends Controller
                 'billing_pic' => $billing_pic,
                 'shipping_pic' => $shipping_pic,
                 'shipping' => $purchase_order->shipping,
-                'billing' => $purchase_order->billing
+                'billing' => $purchase_order->billing,
+                'payment_term' => $purchase_order->payment_term,
+                'shipping_term' => $purchase_order->shipping_term,
+                'remarks' => $purchase_order->remarks,
             ];
         });
 
@@ -1530,12 +1548,12 @@ class InventoryController extends Controller
     {
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
-        $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'billing_pic', 'shipping_pic'])
+        $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'billing_pic', 'shipping_pic', 'billing'])
             ->when($request->type === 'stock', function ($query) {
-                $query->with(['shipping','billing']);
+                $query->with('shipping');
             })
             ->when($request->type === 'project', function ($query) {
-                $query->with(['shipping','billing']);
+                $query->with('shipping');
             })
             ->orderBy('date', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
@@ -1595,7 +1613,10 @@ class InventoryController extends Controller
                 'billing_pic' => $billing_pic,
                 'shipping_pic' => $shipping_pic,
                 'shipping' => $purchase_order->shipping,
-                'billing' => $purchase_order->billing
+                'billing' => $purchase_order->billing,
+                'payment_term' => $purchase_order->payment_term,
+                'shipping_term' => $purchase_order->shipping_term,
+                'remarks' => $purchase_order->remarks,
             ];
         });
 
