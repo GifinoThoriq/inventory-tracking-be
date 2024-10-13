@@ -2932,6 +2932,21 @@ class UsersController extends Controller
         return response()->json($response, Response::HTTP_OK);
     }
 
+    public function getCustomerList()
+    {
+        $customers = Customer::orderBy('customer_pid', 'asc')
+            ->get(['id', 'name']);
+
+        $response = [
+            'data' => $customers,
+            'meta' => [
+                'message' => 'Successfully get customers list.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
     public function updateSupplier(Request $request)
     {
         $validator = Validator::make($request->all(), [
