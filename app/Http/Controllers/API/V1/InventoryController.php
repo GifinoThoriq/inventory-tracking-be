@@ -1306,7 +1306,7 @@ class InventoryController extends Controller
                 $response = [
                     'data' => '',
                     'meta' => [
-                        'message' => 'Successfully raise new purchase order.',
+                        'message' => 'Successfully update purchase order.',
                         'status_code' => Response::HTTP_OK
                     ]
                 ];
@@ -1314,11 +1314,11 @@ class InventoryController extends Controller
             }
         } catch (Exception $e) {
             DB::rollBack();
-            Log::error("Failed to add new purchase order : " . $e->getMessage());
+            Log::error("Failed to update purchase order : " . $e->getMessage());
             $response = [
                 'data' => '',
                 'meta' => [
-                    'message' => 'Failed to add purchase order.',
+                    'message' => 'Failed to update purchase order.',
                     'status_code' => Response::HTTP_FORBIDDEN
                 ]
             ];

@@ -3,6 +3,7 @@
 use App\Http\Controllers\API\V1\AwsCognitoAuthController;
 use App\Http\Controllers\API\V1\InventoryController;
 use App\Http\Controllers\API\V1\ProfileController;
+use App\Http\Controllers\API\V1\ProjectController;
 use App\Http\Controllers\API\V1\RoleController;
 use App\Http\Controllers\API\V1\UsersController;
 use Illuminate\Http\Request;
@@ -115,6 +116,12 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('filter/po-inventory', [InventoryController::class, 'filterPurchaseOrder']);
     Route::post('change-postatus', [InventoryController::class, 'changePOStatus']);
     Route::get('po-inventory', [InventoryController::class, 'getPOInventory']);
+
+    //Project API
+    Route::post('create-project', [ProjectController::class, 'createProject']);
+    Route::get('project', [ProjectController::class, 'getProject']);
+    Route::post('update-project', [ProjectController::class, 'updateProject']);
+
     Route::post('create-warehouse', [InventoryController::class, 'createWarehouse']);
     Route::get('warehouse', [InventoryController::class, 'getWarehouse']);
     Route::post('update-warehouse', [InventoryController::class, 'updateWarehouse']);
