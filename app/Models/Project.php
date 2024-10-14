@@ -19,7 +19,8 @@ class Project extends Model
         'order_date',
         'delivery_date',
         'customer_id',
-        'status'
+        'status',
+        'progress'
     ];
 
     protected $hidden = [

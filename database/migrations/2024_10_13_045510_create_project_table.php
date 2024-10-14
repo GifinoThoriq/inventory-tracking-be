@@ -19,7 +19,8 @@ return new class extends Migration
             $table->date('order_date');
             $table->date('delivery_date');
             $table->string('customer_id');
-            $table->enum('status', ['active', 'inactive'])->default('active');
+            $table->string('progress');
+            $table->boolean('status')->default(0);
             $table->timestamps();
         });
     }
