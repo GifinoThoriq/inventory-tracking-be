@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('project_pic', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->string('pic_id');
-            $table->string('po_id');
+            $table->string('project_id');
             $table->boolean('is_pic_internal')->default(0);
             $table->timestamps();
         });
