@@ -103,7 +103,7 @@ class ProjectController extends Controller
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
         $project = Project::with(['pic.employee', 'customer',])
-            ->orderBy('date', 'desc')
+            ->orderBy('project_pid', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
 
         $data = $project->map(function ($project) {
