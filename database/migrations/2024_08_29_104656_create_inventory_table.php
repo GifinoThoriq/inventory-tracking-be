@@ -21,6 +21,9 @@ return new class extends Migration
             $table->string('supplier_id');
             $table->string('price_list');
             $table->string('discount');
+            $table->string('discount_price');
+            $table->string('tax');
+            $table->enum('discount_type', ['percent', 'price'])->default('percent');
             $table->string('product_cost');
             $table->string('price_factor');
             $table->string('selling_price');

@@ -322,7 +322,10 @@ class InventoryController extends Controller
             'supplier_product_id' => 'required|exists:supplier_product,id',
             'supplier_id' => 'required|exists:suppliers,id',
             'price_list' => 'required',
-            'discount' => 'nullable',
+            'discount' => 'nullable|string',
+            'discount_price' => 'nullable|string',
+            'tax' => 'nullable|string',
+            'discount_type' => 'required|in:percent,price',
             'price_factor' => 'required',
             'status' => 'required|boolean',
             'pic' => 'required',
@@ -355,17 +358,31 @@ class InventoryController extends Controller
 
         try {
             $discount = $request->input('discount');
+            $discount_price = $request->input('discount_price');
+            $tax = $request->input('tax');
             $price_list = floatval($request->price_list);
 
-            if (!is_null($discount) && $discount !== '') {
+            if (!is_null($discount) || $discount !== '' || $discount != '0') {
                 $discount = floatval($discount);
+                $discount_price = 0;
                 $product_cost = Calculation::calculateProductCostAfterDiscount($price_list, $discount);
+            } elseif (!is_null($discount_price) || $discount_price !== '' || $discount_price != '0') {
+                $discount_price = floatval($discount_price);
+                $discount = 0;
+                $product_cost = Calculation::calculateProductCostAfterDiscountPrice($price_list, $discount_price);
             } else {
                 $product_cost = strval($price_list);
                 $discount = 0;
+                $discount_price = 0;
             }
 
-            $selling_price = Calculation::calculateSellingPrice($product_cost, floatval($request->price_factor));
+            if (!is_null($tax) || $tax !== '' || $tax != '0') {
+                $tax = floatval($tax);
+                $cost = floatval($product_cost);
+                $product_cost = Calculation::calculateProductCostAfterTax($cost, $tax);
+            }
+
+            $selling_price = Calculation::calculateSellingPrice(floatval($product_cost), floatval($request->price_factor));
 
             //Add inventory
             $createInventory = Inventory::create([
@@ -376,6 +393,9 @@ class InventoryController extends Controller
                 'supplier_product_id' => $request->supplier_product_id,
                 'supplier_id' => $request->supplier_id,
                 'discount' => strval($discount),
+                'discount_price' => strval($discount_price),
+                'tax' => strval($tax),
+                'discount_type' => $request->discount_type,
                 'price_list' => $request->price_list,
                 'product_cost' => $product_cost,
                 'price_factor' => $request->price_factor,
@@ -447,6 +467,9 @@ class InventoryController extends Controller
                 'supplier_id' => $inventory->supplier_id,
                 'price_list' => $inventory->price_list,
                 'discount' => $inventory->discount,
+                'discount_price' => $inventory->discount_price,
+                'tax' => $inventory->tax,
+                'discount_type' => $inventory->discount_type,
                 'product_cost' => $inventory->product_cost,
                 'price_factor' => $inventory->price_factor,
                 'selling_price' => $inventory->selling_price,
@@ -490,7 +513,10 @@ class InventoryController extends Controller
             'supplier_product_id' => 'required|exists:supplier_product,id',
             'supplier_id' => 'required|exists:suppliers,id',
             'price_list' => 'required',
-            'discount' => 'nullable',
+            'discount' => 'nullable|string',
+            'discount_price' => 'nullable|string',
+            'tax' => 'nullable|string',
+            'discount_type' => 'required|in:percent,price',
             'price_factor' => 'required',
             'status' => 'required|boolean',
             'pic_new' => 'required',
@@ -524,17 +550,31 @@ class InventoryController extends Controller
             $inventory = Inventory::where('id', $request->id)->first();
 
             $discount = $request->input('discount');
+            $discount_price = $request->input('discount_price');
+            $tax = $request->input('tax');
             $price_list = floatval($request->price_list);
 
-            if (!is_null($discount) && $discount !== '') {
+            if (!is_null($discount) || $discount !== '' || $discount != '0') {
                 $discount = floatval($discount);
+                $discount_price = 0;
                 $product_cost = Calculation::calculateProductCostAfterDiscount($price_list, $discount);
+            } elseif (!is_null($discount_price) || $discount_price !== '' || $discount_price != '0') {
+                $discount_price = floatval($discount_price);
+                $discount = 0;
+                $product_cost = Calculation::calculateProductCostAfterDiscountPrice($price_list, $discount_price);
             } else {
                 $product_cost = strval($price_list);
                 $discount = 0;
+                $discount_price = 0;
             }
 
-            $selling_price = Calculation::calculateSellingPrice($product_cost, floatval($request->price_factor));
+            if (!is_null($tax) || $tax !== '' || $tax != '0') {
+                $tax = floatval($tax);
+                $cost = floatval($product_cost);
+                $product_cost = Calculation::calculateProductCostAfterTax($cost, $tax);
+            }
+
+            $selling_price = Calculation::calculateSellingPrice(floatval($product_cost), floatval($request->price_factor));
 
             $inventory->name = $request->name;
             $inventory->code = $request->code;
@@ -544,6 +584,9 @@ class InventoryController extends Controller
             $inventory->supplier_id = $request->supplier_id;
             $inventory->price_list = $request->price_list;
             $inventory->discount = strval($discount);
+            $inventory->discount_price = strval($discount_price);
+            $inventory->tax = strval($tax);
+            $inventory->discount_type = $request->discount_type;
             $inventory->product_cost = $product_cost;
             $inventory->price_factor = $request->price_factor;
             $inventory->selling_price = $selling_price;
@@ -687,6 +730,9 @@ class InventoryController extends Controller
                 'supplier_id' => $inventory->supplier_id,
                 'price_list' => $inventory->price_list,
                 'discount' => $inventory->discount,
+                'discount_price' => $inventory->discount_price,
+                'tax' => $inventory->tax,
+                'discount_type' => $inventory->discount_type,
                 'product_cost' => $inventory->product_cost,
                 'price_factor' => $inventory->price_factor,
                 'selling_price' => $inventory->selling_price,
@@ -768,6 +814,9 @@ class InventoryController extends Controller
                 'supplier_id' => $inventory->supplier_id,
                 'price_list' => $inventory->price_list,
                 'discount' => $inventory->discount,
+                'discount_price' => $inventory->discount_price,
+                'tax' => $inventory->tax,
+                'discount_type' => $inventory->discount_type,
                 'product_cost' => $inventory->product_cost,
                 'price_factor' => $inventory->price_factor,
                 'selling_price' => $inventory->selling_price,
@@ -801,7 +850,7 @@ class InventoryController extends Controller
         $inventory = Inventory::with('unit')
             ->where('supplier_id', $id)
             ->orderBy('name', 'asc')
-            ->get(['id', 'name', 'code', 'price_list', 'discount', 'product_cost', 'description', 'unit_id']);
+            ->get(['id', 'name', 'code', 'price_list', 'discount', 'discount_type', 'discount_price', 'tax', 'product_cost', 'description', 'unit_id']);
 
         $data = $inventory->map(function ($item) {
             return [
@@ -810,6 +859,9 @@ class InventoryController extends Controller
                 'code' => $item->code,
                 'price_list' => $item->price_list,
                 'discount' => $item->discount,
+                'discount_price' => $item->discount_price,
+                'discount_type' => $item->discount_type,
+                'tax' => $item->tax,
                 'product_cost' => $item->product_cost,
                 'description' => $item->description,
                 'unit' => $item->unit ? [

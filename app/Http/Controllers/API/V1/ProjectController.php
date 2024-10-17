@@ -19,8 +19,8 @@ class ProjectController extends Controller
         $validator = Validator::make($request->all(), [
             'name' => 'required|string',
             'description' => 'required|string',
-            'order_date' => 'required|date_format:Y-m-d',
-            'delivery_date' => 'required|date_format:Y-m-d',
+            // 'order_date' => 'nullable|date_format:Y-m-d',
+            // 'delivery_date' => 'nullable|date_format:Y-m-d',
             'customer_id' => 'required|exists:customers,id',
             'pic' => 'required',
             'pic.*.pic_id' => [
@@ -36,7 +36,7 @@ class ProjectController extends Controller
             ],
             'pic.*.is_pic_internal' => 'required_with:pic|boolean',
             'status' => 'required|boolean',
-            'progress' => 'required'
+            // 'progress' => 'nullable'
         ]);
 
         if ($validator->fails()) {
@@ -57,11 +57,11 @@ class ProjectController extends Controller
             $project = Project::create([
                 'name' => $request->name,
                 'description' => $request->description,
-                'order_date' => $request->order_date,
-                'delivery_date' => $request->delivery_date,
+                // 'order_date' => $request->order_date,
+                // 'delivery_date' => $request->delivery_date,
                 'customer_id' => $request->customer_id,
-                'status' => $request->status,
-                'progress' => $request->progress
+                'status' => $request->status
+                // 'progress' => $request->progress
             ]);
 
             if ($project) {
@@ -121,11 +121,11 @@ class ProjectController extends Controller
                 'project_pid' => $project->project_pid,
                 'name' => $project->name,
                 'description' => $project->description,
-                'order_date' => $project->order_date,
-                'delivery_date' => $project->delivery_date,
+                // 'order_date' => $project->order_date,
+                // 'delivery_date' => $project->delivery_date,
                 'customer' => $project->customer,
                 'status' => $project->status,
-                'progress' => $project->progress,
+                // 'progress' => $project->progress,
                 'pic' => $pic
             ];
         });
@@ -152,8 +152,8 @@ class ProjectController extends Controller
             'id' => 'required|string',
             'name' => 'required|string',
             'description' => 'required|string',
-            'order_date' => 'required|date_format:Y-m-d',
-            'delivery_date' => 'required|date_format:Y-m-d',
+            // 'order_date' => 'required|date_format:Y-m-d',
+            // 'delivery_date' => 'required|date_format:Y-m-d',
             'customer_id' => 'required|exists:customers,id',
             'pic_new' => 'required',
             'pic_new.*.pic_id' => [
@@ -169,7 +169,7 @@ class ProjectController extends Controller
             ],
             'pic_new.*.is_pic_internal' => 'required_with:pic_new|boolean',
             'status' => 'required|boolean',
-            'progress' => 'required|string'
+            // 'progress' => 'required|string'
         ]);
 
         if ($validator->fails()) {
@@ -193,11 +193,11 @@ class ProjectController extends Controller
 
                 $project->name = $request->name;
                 $project->description = $request->description;
-                $project->order_date = $request->order_date;
-                $project->delivery_date = $request->delivery_date;
+                // $project->order_date = $request->order_date;
+                // $project->delivery_date = $request->delivery_date;
                 $project->customer_id = $request->customer_id;
                 $project->status = $request->status;
-                $project->progress = $request->progress;
+                // $project->progress = $request->progress;
                 $project->save();
 
                 // Get existing PICs for the project

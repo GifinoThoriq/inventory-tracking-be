@@ -20,6 +20,23 @@ class Calculation
         return $productCost;
     }
 
+    public static function calculateProductCostAfterTax($product_cost, $tax)
+    {
+        $total_product_cost = $product_cost - ($product_cost * ($tax / 100));
+        $totalProductCost = strval($total_product_cost);
+
+        return $totalProductCost;
+    }
+
+
+    public static function calculateProductCostAfterDiscountPrice($price_list, $discount_price)
+    {
+        $product_cost = $price_list - $discount_price;
+        $productCost = strval($product_cost);
+
+        return $productCost;
+    }
+
     public static function calculateSellingPriceAfterDiscount($selling_price, $discount)
     {
         $discountPercentage = floatval($discount);

@@ -107,7 +107,7 @@ class UsersController extends Controller
             'billing_postal_code' => 'nullable|regex:/^\d+$/|max:10',
             'billing_country' => 'nullable|string',
             'attachments' => 'required',
-            'attachments.*' => 'required|file|mimes:pdf,jpg,png|max:10240',
+            'attachments.*' => 'required|file|max:10240',
             'profile_picture' => 'nullable|required_if:type,person',
             'profile_picture.*' => 'required_with:profile_picture|file|mimes:jpg,png|max:5120',
             'pic' => 'required',
@@ -165,7 +165,7 @@ class UsersController extends Controller
             ],
             'contactPerson.*.cp_pic.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic',
             'contactPerson.*.cp_attachments' => 'required_with:contactPerson',
-            'contactPerson.*.cp_attachments.*' => 'required_with:contactPerson.*.cp_attachments|file|mimes:pdf,jpg,png|max:10240',
+            'contactPerson.*.cp_attachments.*' => 'required_with:contactPerson.*.cp_attachments|file|max:10240',
             'contactPerson.*.cp_profile_picture' => 'required_with:contactPerson',
             'contactPerson.*.cp_profile_picture.*' => 'required_with:contactPerson.*.cp_profile_picture|file|mimes:jpg,png|max:5120'
         ]);
@@ -740,19 +740,7 @@ class UsersController extends Controller
                     return response()->json($response, Response::HTTP_BAD_REQUEST);
                 }
 
-                // Check file type (e.g., only PDFs are allowed)
-                if ($file->getClientOriginalExtension() !== 'pdf') {
-                    $response = [
-                        'data' => '',
-                        'meta' => [
-                            'message' => 'Attachment file ' . $index . ' must be a PDF.',
-                            'status_code' => Response::HTTP_BAD_REQUEST
-                        ]
-                    ];
-                    return response()->json($response, Response::HTTP_BAD_REQUEST);
-                }
-
-                // Check file size (e.g., max 10MB)
+                // Check file size (e.g., max 5MB)
                 if ($file->getSize() > 5120 * 1024) {
                     $response = [
                         'data' => '',
@@ -788,19 +776,8 @@ class UsersController extends Controller
                                 return response()->json($response, Response::HTTP_BAD_REQUEST);
                             }
 
-                            if ($file->getClientOriginalExtension() !== 'pdf') {
-                                $response = [
-                                    'data' => '',
-                                    'meta' => [
-                                        'message' => 'Attachment file ' . $index . ' must be a PDF.',
-                                        'status_code' => Response::HTTP_BAD_REQUEST
-                                    ]
-                                ];
-                                return response()->json($response, Response::HTTP_BAD_REQUEST);
-                            }
-
-                            // Check file size (e.g., max 10MB)
-                            if ($file->getSize() > 5120 * 1024) {  // 10MB limit
+                            // Check file size (e.g., max 5MB)
+                            if ($file->getSize() > 5120 * 1024) {
                                 $response = [
                                     'data' => '',
                                     'meta' => [
@@ -835,7 +812,7 @@ class UsersController extends Controller
                         }
 
                         // Check file type (allowing jpg, png)
-                        $allowedExtensions = ['jpg', 'png'];
+                        $allowedExtensions = ['jpg', 'png', 'jpeg'];
                         if (!in_array($file->getClientOriginalExtension(), $allowedExtensions)) {
                             $response = [
                                 'data' => '',
@@ -2414,7 +2391,7 @@ class UsersController extends Controller
             'supplier_source_id' => 'required|exists:supplier_source,id',
             'type' => 'required|in:person,company',
             'attachments' => 'required',
-            'attachments.*' => 'required|file|mimes:pdf,jpg,png|max:10240',
+            'attachments.*' => 'required|file|max:10240',
             'profile_picture' => 'nullable|required_if:type,person',
             'profile_picture.*' => 'required_with:profile_picture|file|mimes:jpg,png|max:5120',
             'supplier_product_id' => [
@@ -2479,7 +2456,7 @@ class UsersController extends Controller
             ],
             'contactPerson.*.cp_pic.*.is_pic_head' => 'required_with:contactPerson.*.cp_pic|boolean',
             'contactPerson.*.cp_attachments' => 'required_with:contactPerson',
-            'contactPerson.*.cp_attachments.*' => 'required_with:contactPerson.*.cp_attachments|file|mimes:pdf,jpg,png|max:10240',
+            'contactPerson.*.cp_attachments.*' => 'required_with:contactPerson.*.cp_attachments|file|max:10240',
             'contactPerson.*.cp_profile_picture' => 'required_with:contactPerson',
             'contactPerson.*.cp_profile_picture.*' => 'required_with:contactPerson.*.cp_profile_picture|file|mimes:jpg,png|max:5120'
         ]);
@@ -2934,8 +2911,18 @@ class UsersController extends Controller
 
     public function getCustomerList()
     {
-        $customers = Customer::orderBy('customer_pid', 'asc')
-            ->get(['id', 'name']);
+        $customers = Customer::with([
+            'billingAddresses',
+            'pic.employee',
+            'contactPerson.customerCategory',
+            'contactPerson.pic.employee',
+            'contactPerson.loyalCustomer',
+            'loyalCustomer',
+            'customerSector',
+            'customerFirm'
+        ])
+            ->orderBy('customer_pid', 'asc')
+            ->get();
 
         $response = [
             'data' => $customers,
@@ -3137,18 +3124,6 @@ class UsersController extends Controller
                     return response()->json($response, Response::HTTP_BAD_REQUEST);
                 }
 
-                // Check file type (e.g., only PDFs are allowed)
-                if ($file->getClientOriginalExtension() !== 'pdf') {
-                    $response = [
-                        'data' => '',
-                        'meta' => [
-                            'message' => 'Attachment file ' . $index . ' must be a PDF.',
-                            'status_code' => Response::HTTP_BAD_REQUEST
-                        ]
-                    ];
-                    return response()->json($response, Response::HTTP_BAD_REQUEST);
-                }
-
                 // Check file size (e.g., max 10MB)
                 if ($file->getSize() > 5120 * 1024) {
                     $response = [
@@ -3178,17 +3153,6 @@ class UsersController extends Controller
                                     'data' => '',
                                     'meta' => [
                                         'message' => 'Attachment file ' . $index . ' is not valid.',
-                                        'status_code' => Response::HTTP_BAD_REQUEST
-                                    ]
-                                ];
-                                return response()->json($response, Response::HTTP_BAD_REQUEST);
-                            }
-
-                            if ($file->getClientOriginalExtension() !== 'pdf') {
-                                $response = [
-                                    'data' => '',
-                                    'meta' => [
-                                        'message' => 'Attachment file ' . $index . ' must be a PDF.',
                                         'status_code' => Response::HTTP_BAD_REQUEST
                                     ]
                                 ];
@@ -3231,7 +3195,7 @@ class UsersController extends Controller
                         }
 
                         // Check file type (allowing jpg, png)
-                        $allowedExtensions = ['jpg', 'png'];
+                        $allowedExtensions = ['jpg', 'png', 'jpeg'];
                         if (!in_array($file->getClientOriginalExtension(), $allowedExtensions)) {
                             $response = [
                                 'data' => '',

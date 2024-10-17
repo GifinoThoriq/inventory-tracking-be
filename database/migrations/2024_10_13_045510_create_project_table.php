@@ -16,10 +16,10 @@ return new class extends Migration
             $table->string('project_pid')->unique();
             $table->string('name');
             $table->longText('description');
-            $table->date('order_date');
-            $table->date('delivery_date');
+            $table->date('order_date')->nullable();
+            $table->date('delivery_date')->nullable();
             $table->string('customer_id');
-            $table->string('progress');
+            $table->string('progress')->nullable();
             $table->boolean('status')->default(0);
             $table->timestamps();
         });
