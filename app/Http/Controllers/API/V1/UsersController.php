@@ -572,7 +572,7 @@ class UsersController extends Controller
 
     public function getCustomerDetailById($id)
     {
-        $customers = Customer::with([
+        $customer = Customer::with([
             'billingAddresses',
             'pic.employee',
             'contactPerson.customerCategory',
@@ -590,79 +590,26 @@ class UsersController extends Controller
             ->first();
 
 
-        $data = $customers->map(function ($customer) {
-            // Map the PIC information
-            $pic = $customer->pic->map(function ($pic) {
+        // Map the PIC information
+        $pic = $customer->pic->map(function ($pic) {
+            return [
+                'pic_id' => $pic->pic_id,
+                'is_pic_internal' => $pic->is_pic_internal,
+                'name' => $pic->employee->name,
+            ];
+        });
+
+        // Map contact person details including their PIC and related data
+        $contactPerson = $customer->contactPerson->map(function ($contactPerson) {
+            $pic = $contactPerson->pic->map(function ($pic) {
                 return [
                     'pic_id' => $pic->pic_id,
-                    'is_pic_internal' => $pic->is_pic_internal,
+                    'is_pic_head' => $pic->is_pic_head,
                     'name' => $pic->employee->name,
                 ];
             });
 
-            // Map contact person details including their PIC and related data
-            $contactPerson = $customer->contactPerson->map(function ($contactPerson) {
-                $pic = $contactPerson->pic->map(function ($pic) {
-                    return [
-                        'pic_id' => $pic->pic_id,
-                        'is_pic_head' => $pic->is_pic_head,
-                        'name' => $pic->employee->name,
-                    ];
-                });
-
-                $attachments = $contactPerson->attachments->map(function ($attachment) {
-                    return [
-                        'id' => $attachment->id,
-                        'attachment_path' => $attachment->attachment_path,
-                        'type' => $attachment->type,
-                        'file_name' => basename($attachment->attachment_path), // Extract file name from path
-                        'file_url' => Storage::disk('s3')->url($attachment->attachment_path), // Generate URL for S3 storage
-                    ];
-                });
-
-                $profilePictures = $contactPerson->profilePicture->map(function ($profilePicture) {
-                    return [
-                        'id' => $profilePicture->id,
-                        'attachment_path' => $profilePicture->attachment_path,
-                        'type' => $profilePicture->type,
-                        'file_name' => basename($profilePicture->attachment_path), // Extract file name from path
-                        'file_url' => Storage::disk('s3')->url($profilePicture->attachment_path), // Generate URL for S3 storage
-                    ];
-                });
-
-                return [
-                    'id' => $contactPerson->id,
-                    'name' => $contactPerson->name,
-                    'customer_id' => $contactPerson->customer_id,
-                    'customer_category_id' => $contactPerson->customer_category_id,
-                    'email' => $contactPerson->email,
-                    'nik' => $contactPerson->nik,
-                    'phone' => $contactPerson->phone,
-                    'wa_phone' => $contactPerson->wa_phone,
-                    'address' => $contactPerson->address,
-                    'city' => $contactPerson->city,
-                    'province' => $contactPerson->province,
-                    'country' => $contactPerson->country,
-                    'postal_code' => $contactPerson->postal_code,
-                    'is_pic_company' => $contactPerson->is_pic_company,
-                    'loyal_customer_program_id' => $contactPerson->loyal_customer_program_id,
-                    'customer_category' => [
-                        'id' => $contactPerson->customerCategory->id,
-                        'name' => $contactPerson->customerCategory->name,
-                        'description' => $contactPerson->customerCategory->description,
-                    ],
-                    'cp_loyal_customer' => [
-                        'id' => $contactPerson->loyalCustomer->id,
-                        'name' => $contactPerson->loyalCustomer->name,
-                        'description' => $contactPerson->loyalCustomer->description,
-                    ],
-                    'pic' => $pic,
-                    'cp_attachments' => $attachments,
-                    'cp_profile_picture' => $profilePictures
-                ];
-            });
-
-            $attachments = $customer->attachments->map(function ($attachment) {
+            $attachments = $contactPerson->attachments->map(function ($attachment) {
                 return [
                     'id' => $attachment->id,
                     'attachment_path' => $attachment->attachment_path,
@@ -672,34 +619,85 @@ class UsersController extends Controller
                 ];
             });
 
+            $profilePictures = $contactPerson->profilePicture->map(function ($profilePicture) {
+                return [
+                    'id' => $profilePicture->id,
+                    'attachment_path' => $profilePicture->attachment_path,
+                    'type' => $profilePicture->type,
+                    'file_name' => basename($profilePicture->attachment_path), // Extract file name from path
+                    'file_url' => Storage::disk('s3')->url($profilePicture->attachment_path), // Generate URL for S3 storage
+                ];
+            });
+
             return [
-                'id' => $customer->id,
-                'customer_pid' => $customer->customer_pid,
-                'name' => $customer->name,
-                'email' => $customer->email,
-                'nib' => $customer->nib,
-                'phone' => $customer->phone,
-                'wa_phone' => $customer->wa_phone,
-                'type' => $customer->type,
-                'address' => $customer->address,
-                'city' => $customer->city,
-                'province' => $customer->province,
-                'country' => $customer->country,
-                'postal_code' => $customer->postal_code,
-                'website' => $customer->website,
-                'maps_url' => $customer->maps_url,
-                'status' => $customer->status,
-                'created_at' => $customer->created_at,
-                'updated_at' => $customer->updated_at,
-                'billing_addresses' => $customer->billingAddresses,
+                'id' => $contactPerson->id,
+                'name' => $contactPerson->name,
+                'customer_id' => $contactPerson->customer_id,
+                'customer_category_id' => $contactPerson->customer_category_id,
+                'email' => $contactPerson->email,
+                'nik' => $contactPerson->nik,
+                'phone' => $contactPerson->phone,
+                'wa_phone' => $contactPerson->wa_phone,
+                'address' => $contactPerson->address,
+                'city' => $contactPerson->city,
+                'province' => $contactPerson->province,
+                'country' => $contactPerson->country,
+                'postal_code' => $contactPerson->postal_code,
+                'is_pic_company' => $contactPerson->is_pic_company,
+                'loyal_customer_program_id' => $contactPerson->loyal_customer_program_id,
+                'customer_category' => [
+                    'id' => $contactPerson->customerCategory->id,
+                    'name' => $contactPerson->customerCategory->name,
+                    'description' => $contactPerson->customerCategory->description,
+                ],
+                'cp_loyal_customer' => [
+                    'id' => $contactPerson->loyalCustomer->id,
+                    'name' => $contactPerson->loyalCustomer->name,
+                    'description' => $contactPerson->loyalCustomer->description,
+                ],
                 'pic' => $pic,
-                'contactPerson' => $contactPerson, // Use the mapped contact person data
-                'loyal_customer' => $customer->loyalCustomer,
-                'customer_sector' => $customer->customerSector,
-                'customer_firm' => $customer->customerFirm,
-                'attachments' => $attachments,
+                'cp_attachments' => $attachments,
+                'cp_profile_picture' => $profilePictures
             ];
         });
+
+        $attachments = $customer->attachments->map(function ($attachment) {
+            return [
+                'id' => $attachment->id,
+                'attachment_path' => $attachment->attachment_path,
+                'type' => $attachment->type,
+                'file_name' => basename($attachment->attachment_path), // Extract file name from path
+                'file_url' => Storage::disk('s3')->url($attachment->attachment_path), // Generate URL for S3 storage
+            ];
+        });
+
+        $data = [
+            'id' => $customer->id,
+            'customer_pid' => $customer->customer_pid,
+            'name' => $customer->name,
+            'email' => $customer->email,
+            'nib' => $customer->nib,
+            'phone' => $customer->phone,
+            'wa_phone' => $customer->wa_phone,
+            'type' => $customer->type,
+            'address' => $customer->address,
+            'city' => $customer->city,
+            'province' => $customer->province,
+            'country' => $customer->country,
+            'postal_code' => $customer->postal_code,
+            'website' => $customer->website,
+            'maps_url' => $customer->maps_url,
+            'status' => $customer->status,
+            'created_at' => $customer->created_at,
+            'updated_at' => $customer->updated_at,
+            'billing_addresses' => $customer->billingAddresses,
+            'pic' => $pic,
+            'contactPerson' => $contactPerson,
+            'loyal_customer' => $customer->loyalCustomer,
+            'customer_sector' => $customer->customerSector,
+            'customer_firm' => $customer->customerFirm,
+            'attachments' => $attachments,
+        ];
 
         $response = [
             'data' => $data
