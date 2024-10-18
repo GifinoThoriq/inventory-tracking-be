@@ -1001,10 +1001,10 @@ class InventoryController extends Controller
                 $qty = floatval($item['qty']);
                 $total_product_cost = $product_cost * $qty;
 
-                if (!is_null($discount) || $discount !== '' || $discount != '0') {
+                if ($discount != '0') {
                     $discount = floatval($discount);
                     $total_product_cost = floatval(Calculation::calculateProductCostAfterDiscount($total_product_cost, $discount));
-                } elseif (!is_null($discount_price) || $discount_price !== '' || $discount_price != '0') {
+                } elseif ($discount_price != '0') {
                     $discount_price = floatval($discount_price);
                     $total_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($total_product_cost, $discount_price));
                 }
@@ -1032,10 +1032,10 @@ class InventoryController extends Controller
                     $qty = floatval($i['qty']);
                     $additional_product_cost = $additional_price_list * $qty;
 
-                    if (!is_null($discount) || $discount !== '' || $discount != '0') {
+                    if ($discount != '0') {
                         $discount = floatval($discount);
                         $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscount($additional_product_cost, $discount));
-                    } elseif (!is_null($discount_price) || $discount_price !== '' || $discount_price != '0') {
+                    } elseif ($discount_price != '0') {
                         $discount_price = floatval($discount_price);
                         $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($additional_product_cost, $discount_price));
                     }
@@ -1058,7 +1058,7 @@ class InventoryController extends Controller
 
             $grand_total_price = $total_inventory_price + $total_additional_price;
 
-            if (!is_null($tax) && $tax !== '') {
+            if ($tax != '0') {
                 $total_price_after_tax = $grand_total_price + ($grand_total_price * (floatval($tax) / 100));
                 $taxes = $tax;
             } else {
