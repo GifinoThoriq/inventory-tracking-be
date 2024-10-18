@@ -383,8 +383,8 @@ class InventoryController extends Controller
                 $product_cost = Calculation::calculateProductCostAfterTax($cost, $tax);
             }
 
-            Log::info('Price List = '. $request->price_list);
-            Log::info('Tax = '. strval($tax));
+            Log::info('Price List = ' . $request->price_list);
+            Log::info('Tax = ' . strval($tax));
             Log::info('Discount = ' . strval($discount));
             Log::info('Discount Price = ' . strval($discount_price));
             Log::info('Product Cost = ' . $product_cost);
@@ -984,7 +984,6 @@ class InventoryController extends Controller
         DB::beginTransaction();
 
         try {
-            $additional_cost = $request->input('additional_cost');
             $tax = $request->input('tax');
             $grand_total_price = 0;
             $total_inventory_price = 0;
@@ -1051,7 +1050,7 @@ class InventoryController extends Controller
                         'discount' => $i['discount'],
                         'discount_price' => $i['discount_price'],
                         'discount_type' => $i['discount_type'],
-                        'total_cost_per_product' => strval($total_additional_price)
+                        'total_cost_per_product' => strval($additional_product_cost)
                     ];
                 }
             }
@@ -1212,6 +1211,19 @@ class InventoryController extends Controller
                 }
             ],
             'inventories_new.*.qty' => 'required_with:inventories_new|string',
+            'inventories_new.*.discount_type' => 'required_with:inventories_new|in:percent,price',
+            'inventories_new.*.discount' => 'nullable|string',
+            'inventories_new.*.discount_price' => 'nullable|string',
+            'additional_items_new' => 'nullable',
+            'additional_items_new.*.id' => 'nullable|exists:purchase_order_additional_items,id',
+            'additional_items_new.*.product_description' => 'required_with:additional_items_new|string',
+            'additional_items_new.*.qty' => 'required_with:additional_items_new|string',
+            'additional_items_new.*.unit_id' => 'required_with:additional_items_new|exists:unit_of_measurement,id',
+            'additional_items_new.*.price_list' => 'required_with:additional_items_new|string',
+            'additional_items_new.*.discount_type' => 'required_with:additional_items_new|in:percent,price',
+            'additional_items_new.*.discount' => 'required_with:additional_items_new|string',
+            'additional_items_new.*.discount_price' => 'required_with:additional_items_new|string',
+            'deleted_additional_item_ids' => 'nullable',
             'po_billing_pic_new' => 'required',
             'po_billing_pic_new.*.pic_id' => [
                 'required_with:po_billing_pic_new',
@@ -1254,25 +1266,42 @@ class InventoryController extends Controller
         DB::beginTransaction();
 
         try {
-            $additional_cost = $request->input('additional_cost');
             $tax = $request->input('tax');
-            $total_price = 0;
+            $grand_total_price = 0;
+            $total_inventory_price = 0;
+            $total_additional_price = 0;
             $poItemsData = [];
+            $poAdditionalItemsData = [];
+            $additional_product_cost = 0;
             $existingItems = POItems::where('po_id', $request->id)->get()->keyBy('inventory_id');
             $newInventoryIds = array_column($request->inventories_new, 'inventory_id');
             //Recalculate PO Items
             foreach ($request->inventories_new as $item) {
+                $discount = $item['discount'];
+                $discount_price = $item['discount_price'];
                 $invent = Inventory::where('id', $item['inventory_id'])->first();
                 $product_cost = floatval($invent->product_cost);
                 $qty = floatval($item['qty']);
                 $total_product_cost = $product_cost * $qty;
-                $total_price += $total_product_cost;
+
+                if ($discount != '0') {
+                    $discount = floatval($discount);
+                    $total_product_cost = floatval(Calculation::calculateProductCostAfterDiscount($total_product_cost, $discount));
+                } elseif ($discount_price != '0') {
+                    $discount_price = floatval($discount_price);
+                    $total_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($total_product_cost, $discount_price));
+                }
+
+                $total_inventory_price += $total_product_cost;
 
                 // Check if inventory exists in existing PO Items
                 if ($existingItems->has($item['inventory_id'])) {
                     // Update the existing PO Item
                     $poItem = $existingItems->get($item['inventory_id']);
                     $poItem->qty = $item['qty'];
+                    $poItem->discount_type = $item['discount_type'];
+                    $poItem->discount = $item['discount'];
+                    $poItem->discount_price = $item['discount_price'];
                     $poItem->total_cost_per_product = strval($total_product_cost);
                     $poItem->save();
                 } else {
@@ -1281,6 +1310,9 @@ class InventoryController extends Controller
                         'inventory_id' => $item['inventory_id'],
                         'qty' => $item['qty'],
                         'product_cost' => $invent->product_cost,
+                        'discount_type' => $item['discount_type'],
+                        'discount' => $item['discount'],
+                        'discount_price' => $item['discount_price'],
                         'total_cost_per_product' => strval($total_product_cost)
                     ];
                 }
@@ -1301,25 +1333,70 @@ class InventoryController extends Controller
                         'po_id' => $request->id,
                         'inventory_id' => $poItem['inventory_id'],
                         'qty' => $poItem['qty'],
+                        'discount_type' => $poItem['discount_type'],
+                        'discount' => $poItem['discount'],
+                        'discount_price' => $poItem['discount_price'],
                         'product_cost' => $poItem['product_cost'],
                         'total_cost_per_product' => $poItem['total_cost_per_product']
                     ]);
                 }
             }
 
-            if (!is_null($additional_cost) && $additional_cost !== '') {
-                $final_total_price = $total_price + floatval($additional_cost);
-                $additionalCost = $additional_cost;
-            } else {
-                $final_total_price = $total_price;
-                $additionalCost = 0;
+            if (isset($request->deleted_additional_item_ids)) {
+                $deleteAdditionalItems = POAdditionalItems::whereIn('id', $request->deleted_additional_item_ids)->delete();
             }
 
+            if (isset($request->additional_items_new)) {
+                foreach ($request->additional_items_new as $i) {
+                    $additional_price_list = floatval($i['price_list']);
+                    $discount = $i['discount'];
+                    $discount_price = $i['discount_price'];
+                    $qty = floatval($i['qty']);
+                    $additional_product_cost = $additional_price_list * $qty;
+
+                    if ($discount != '0') {
+                        $discount = floatval($discount);
+                        $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscount($additional_product_cost, $discount));
+                    } elseif ($discount_price != '0') {
+                        $discount_price = floatval($discount_price);
+                        $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($additional_product_cost, $discount_price));
+                    }
+
+                    if (isset($i['id'])) {
+                        $additional_item_po = POAdditionalItems::where('id', $i['id'])->first();
+                        $additional_item_po->product_description = $i['product_description'];
+                        $additional_item_po->qty = $i['qty'];
+                        $additional_item_po->unit_id = $i['unit_id'];
+                        $additional_item_po->price_list = $i['price_list'];
+                        $additional_item_po->discount_type = $i['discount_type'];
+                        $additional_item_po->discount = $i['discount'];
+                        $additional_item_po->discount_price = $i['discount_price'];
+                        $additional_item_po->total_cost_per_product = $i['total_cost_per_product'];
+                    }
+
+                    $total_additional_price += $additional_product_cost;
+
+                    //Create PO Items
+                    $poAdditionalItemsData[] = [
+                        'product_description' => $i['product_description'],
+                        'qty' => $i['qty'],
+                        'unit_id' => $i['unit_id'],
+                        'price_list' => $i['price_list'],
+                        'discount' => $i['discount'],
+                        'discount_price' => $i['discount_price'],
+                        'discount_type' => $i['discount_type'],
+                        'total_cost_per_product' => strval($total_additional_price)
+                    ];
+                }
+            }
+
+            $grand_total_price = $total_inventory_price + $total_additional_price;
+
             if (!is_null($tax) && $tax !== '') {
-                $total_price_after_tax = $final_total_price + ($final_total_price * (floatval($tax) / 100));
+                $total_price_after_tax = $grand_total_price + ($grand_total_price * (floatval($tax) / 100));
                 $taxes = $tax;
             } else {
-                $total_price_after_tax = $final_total_price;
+                $total_price_after_tax = $grand_total_price;
                 $taxes = 0;
             }
 
@@ -1330,7 +1407,8 @@ class InventoryController extends Controller
 
                 $purchaseOrder->description = $request->description;
                 $purchaseOrder->total_price = strval($total_price_after_tax);
-                $purchaseOrder->additional_cost = $additionalCost;
+                $purchaseOrder->total_inventory_price = strval($total_inventory_price);
+                $purchaseOrder->total_additional_price = strval($total_additional_price);
                 $purchaseOrder->tax = $taxes;
                 $purchaseOrder->date = $request->date;
                 $purchaseOrder->supplier_id = $request->supplier_id;
