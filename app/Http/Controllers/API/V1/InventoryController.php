@@ -1270,8 +1270,6 @@ class InventoryController extends Controller
             $grand_total_price = 0;
             $total_inventory_price = 0;
             $total_additional_price = 0;
-            $poItemsData = [];
-            $poAdditionalItemsData = [];
             $additional_product_cost = 0;
             $existingItems = POItems::where('po_id', $request->id)->get()->keyBy('inventory_id');
             $newInventoryIds = array_column($request->inventories_new, 'inventory_id');
@@ -1304,9 +1302,11 @@ class InventoryController extends Controller
                     $poItem->discount_price = $item['discount_price'];
                     $poItem->total_cost_per_product = strval($total_product_cost);
                     $poItem->save();
+
                 } else {
                     // Add new PO Item
-                    $poItemsData[] = [
+                    POItems::create([
+                        'po_id' => $request->id,
                         'inventory_id' => $item['inventory_id'],
                         'qty' => $item['qty'],
                         'product_cost' => $invent->product_cost,
@@ -1314,7 +1314,7 @@ class InventoryController extends Controller
                         'discount' => $item['discount'],
                         'discount_price' => $item['discount_price'],
                         'total_cost_per_product' => strval($total_product_cost)
-                    ];
+                    ]);
                 }
             }
 
@@ -1326,24 +1326,8 @@ class InventoryController extends Controller
                 }
             }
 
-            // Create new PO Items if any
-            if (!empty($poItemsData)) {
-                foreach ($poItemsData as $poItem) {
-                    POItems::create([
-                        'po_id' => $request->id,
-                        'inventory_id' => $poItem['inventory_id'],
-                        'qty' => $poItem['qty'],
-                        'discount_type' => $poItem['discount_type'],
-                        'discount' => $poItem['discount'],
-                        'discount_price' => $poItem['discount_price'],
-                        'product_cost' => $poItem['product_cost'],
-                        'total_cost_per_product' => $poItem['total_cost_per_product']
-                    ]);
-                }
-            }
-
             if (isset($request->deleted_additional_item_ids)) {
-                $deleteAdditionalItems = POAdditionalItems::whereIn('id', $request->deleted_additional_item_ids)->delete();
+                POAdditionalItems::whereIn('id', $request->deleted_additional_item_ids)->delete();
             }
 
             if (isset($request->additional_items_new)) {
@@ -1362,6 +1346,8 @@ class InventoryController extends Controller
                         $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($additional_product_cost, $discount_price));
                     }
 
+                    $total_additional_price += $additional_product_cost;
+
                     if (isset($i['id'])) {
                         $additional_item_po = POAdditionalItems::where('id', $i['id'])->first();
                         $additional_item_po->product_description = $i['product_description'];
@@ -1371,22 +1357,22 @@ class InventoryController extends Controller
                         $additional_item_po->discount_type = $i['discount_type'];
                         $additional_item_po->discount = $i['discount'];
                         $additional_item_po->discount_price = $i['discount_price'];
-                        $additional_item_po->total_cost_per_product = $i['total_cost_per_product'];
+                        $additional_item_po->total_cost_per_product = strval($additional_product_cost);
+
+                    } else {
+                        //Create PO Items
+                        POAdditionalItems::create([
+                            'po_id' => $request->id,
+                            'product_description' => $i['product_description'],
+                            'qty' => $i['qty'],
+                            'unit_id' => $i['unit_id'],
+                            'price_list' => $i['price_list'],
+                            'discount' => $i['discount'],
+                            'discount_price' => $i['discount_price'],
+                            'discount_type' => $i['discount_type'],
+                            'total_cost_per_product' => strval($additional_product_cost)
+                        ]);
                     }
-
-                    $total_additional_price += $additional_product_cost;
-
-                    //Create PO Items
-                    $poAdditionalItemsData[] = [
-                        'product_description' => $i['product_description'],
-                        'qty' => $i['qty'],
-                        'unit_id' => $i['unit_id'],
-                        'price_list' => $i['price_list'],
-                        'discount' => $i['discount'],
-                        'discount_price' => $i['discount_price'],
-                        'discount_type' => $i['discount_type'],
-                        'total_cost_per_product' => strval($total_additional_price)
-                    ];
                 }
             }
 
