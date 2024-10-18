@@ -17,6 +17,9 @@ class POItems extends Model
         'inventory_id',
         'qty',
         'product_cost',
+        'discount_type',
+        'discount',
+        'discount_price',
         'total_cost_per_product'
     ];
 

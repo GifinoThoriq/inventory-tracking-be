@@ -11,6 +11,7 @@ use App\Helpers\Calculation;
 use App\Models\BillingAddress;
 use App\Models\InventoryPhotos;
 use App\Models\InventoryPIC;
+use App\Models\POAdditionalItems;
 use App\Models\POBillingPIC;
 use App\Models\POInventory;
 use App\Models\POInventoryPIC;
@@ -889,7 +890,6 @@ class InventoryController extends Controller
             'description' => 'required|string',
             'date' => 'required|date_format:Y-m-d',
             'supplier_id' => 'required|exists:suppliers,id',
-            'additional_cost' => 'nullable',
             'tax' => 'nullable',
             'pic' => 'required',
             'pic.*.pic_id' => [
@@ -917,6 +917,17 @@ class InventoryController extends Controller
                 }
             ],
             'inventories.*.qty' => 'required_with:inventories|string',
+            'inventories.*.discount_type' => 'required_with:inventories|in:percent,price',
+            'inventories.*.discount' => 'nullable|string',
+            'inventories.*.discount_price' => 'nullable|string',
+            'additional_items' => 'nullable',
+            'additional_items.*.product_description' => 'required_with:additional_items|string',
+            'additional_items.*.qty' => 'required_with:additional_items|string',
+            'additional_items.*.unit_id' => 'required_with:additional_items|exists:unit_of_measurement,id',
+            'additional_items.*.price_list' => 'required_with:additional_items|string',
+            'additional_items.*.discount_type' => 'required_with:additional_items|in:percent,price',
+            'additional_items.*.discount' => 'required_with:additional_items|string',
+            'additional_items.*.discount_price' => 'required_with:additional_items|string',
             'type' => 'required|in:stock,project',
             'telephone_billing' => 'required|regex:/^\d+$/',
             'telephone_shipping' => 'required|regex:/^\d+$/',
@@ -969,44 +980,91 @@ class InventoryController extends Controller
         try {
             $additional_cost = $request->input('additional_cost');
             $tax = $request->input('tax');
-            $total_price = 0;
+            $grand_total_price = 0;
+            $total_inventory_price = 0;
+            $total_additional_price = 0;
             $poItemsData = [];
+            $poAdditionalItemsData = [];
+            $additional_product_cost = 0;
             //Calculate PO Items
             foreach ($request->inventories as $item) {
+                $discount = $item['discount'];
+                $discount_price = $item['discount_price'];
                 $invent = Inventory::where('id', $item['inventory_id'])->first();
                 $product_cost = floatval($invent->product_cost);
                 $qty = floatval($item['qty']);
                 $total_product_cost = $product_cost * $qty;
-                $total_price += $total_product_cost;
+
+                if (!is_null($discount) || $discount !== '' || $discount != '0') {
+                    $discount = floatval($discount);
+                    $total_product_cost = floatval(Calculation::calculateProductCostAfterDiscount($total_product_cost, $discount));
+                } elseif (!is_null($discount_price) || $discount_price !== '' || $discount_price != '0') {
+                    $discount_price = floatval($discount_price);
+                    $total_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($total_product_cost, $discount_price));
+                }
+
+                $total_inventory_price += $total_product_cost;
+
                 //Create PO Items
                 $poItemsData[] = [
                     'inventory_id' => $item['inventory_id'],
                     'qty' => $item['qty'],
                     'product_cost' => $invent->product_cost,
+                    'discount_type' => $item['discount_type'],
+                    'discount' => $item['discount'],
+                    'discount_price' => $item['discount_price'],
                     'total_cost_per_product' => strval($total_product_cost)
                 ];
             }
 
-            if (!is_null($additional_cost) && $additional_cost !== '') {
-                $final_total_price = $total_price + floatval($additional_cost);
-                $additionalCost = $additional_cost;
-            } else {
-                $final_total_price = $total_price;
-                $additionalCost = 0;
+            //Calculate PO Additional Items
+            if (isset($request->additional_items)) {
+                foreach ($request->additional_items as $i) {
+                    $additional_price_list = floatval($i['price_list']);
+                    $discount = $i['discount'];
+                    $discount_price = $i['discount_price'];
+                    $qty = floatval($i['qty']);
+                    $additional_product_cost = $additional_price_list * $qty;
+
+                    if (!is_null($discount) || $discount !== '' || $discount != '0') {
+                        $discount = floatval($discount);
+                        $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscount($additional_product_cost, $discount));
+                    } elseif (!is_null($discount_price) || $discount_price !== '' || $discount_price != '0') {
+                        $discount_price = floatval($discount_price);
+                        $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($additional_product_cost, $discount_price));
+                    }
+
+                    $total_additional_price += $additional_product_cost;
+
+                    //Create PO Items
+                    $poAdditionalItemsData[] = [
+                        'product_description' => $i['product_description'],
+                        'qty' => $i['qty'],
+                        'unit_id' => $i['unit_id'],
+                        'price_list' => $i['price_list'],
+                        'discount' => $i['discount'],
+                        'discount_price' => $i['discount_price'],
+                        'discount_type' => $i['discount_type'],
+                        'total_cost_per_product' => strval($total_additional_price)
+                    ];
+                }
             }
 
+            $grand_total_price = $total_inventory_price + $total_additional_price;
+
             if (!is_null($tax) && $tax !== '') {
-                $total_price_after_tax = $final_total_price + ($final_total_price * (floatval($tax) / 100));
+                $total_price_after_tax = $grand_total_price + ($grand_total_price * (floatval($tax) / 100));
                 $taxes = $tax;
             } else {
-                $total_price_after_tax = $final_total_price;
+                $total_price_after_tax = $grand_total_price;
                 $taxes = 0;
             }
 
             //Create PO
             $purchaseOrder = POInventory::create([
                 'description' => $request->description,
-                'additional_cost' => $additionalCost,
+                'total_inventory_price' => strval($total_inventory_price),
+                'total_additional_price' => strval($total_additional_price),
                 'total_price' => strval($total_price_after_tax),
                 'tax' => $taxes,
                 'date' => $request->date,
@@ -1031,7 +1089,25 @@ class InventoryController extends Controller
                         'inventory_id' => $poItem['inventory_id'],
                         'qty' => $poItem['qty'],
                         'product_cost' => $poItem['product_cost'],
+                        'discount_type' => $poItem['discount_type'],
+                        'discount' => $poItem['discount'],
+                        'discount_price' => $poItem['discount_price'],
                         'total_cost_per_product' => $poItem['total_cost_per_product']
+                    ]);
+                }
+
+                //Create PO Additional Items
+                foreach ($poAdditionalItemsData as $poAdditionalItem) {
+                    POAdditionalItems::create([
+                        'po_id' => $purchaseOrder->id,
+                        'product_description' => $poAdditionalItem['product_description'],
+                        'qty' => $poAdditionalItem['qty'],
+                        'unit_id' => $poAdditionalItem['unit_id'],
+                        'price_list' => $poAdditionalItem['price_list'],
+                        'discount_type' => $poAdditionalItem['discount_type'],
+                        'discount' => $poAdditionalItem['discount'],
+                        'discount_price' => $poAdditionalItem['discount_price'],
+                        'total_cost_per_product' => $poAdditionalItem['total_cost_per_product']
                     ]);
                 }
 
@@ -1702,7 +1778,7 @@ class InventoryController extends Controller
     {
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
-        $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'billing_pic', 'shipping_pic', 'billing'])
+        $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'po_additional_items.unit', 'supplier', 'logs', 'billing_pic', 'shipping_pic', 'billing'])
             ->when($request->type === 'stock', function ($query) {
                 $query->with('shipping');
             })
@@ -1743,7 +1819,23 @@ class InventoryController extends Controller
                     'inventory' => $poItem->inventory,
                     'qty' => $poItem->qty,
                     'product_cost' => $poItem->product_cost,
+                    'discount_type' => $poItem->discount_type,
+                    'discount' => $poItem->discount,
+                    'discount_price' => $poItem->discount_price,
                     'total_cost_per_product' => $poItem->total_cost_per_product
+                ];
+            });
+
+            $poAdditionalItems = $purchase_order->po_additional_items->map(function ($item) {
+                return [
+                    'product_description' => $item->product_description,
+                    'qty' => $item->qty,
+                    'unit' => $item->unit,
+                    'price_list' => $item->price_list,
+                    'discount_type' => $item->discount_type,
+                    'discount' => $item->discount,
+                    'discount_price' => $item->discount_price,
+                    'total_cost_per_product' => $item->total_cost_per_product
                 ];
             });
 
@@ -1751,15 +1843,17 @@ class InventoryController extends Controller
                 'id' => $purchase_order->id,
                 'po_number' => $purchase_order->po_number,
                 'description' => $purchase_order->description,
-                'additional_cost' => $purchase_order->additional_cost,
                 'tax' => $purchase_order->tax,
                 'total_price' => $purchase_order->total_price,
+                'total_inventory_price' => $purchase_order->total_inventory_price,
+                'total_additional_price' => $purchase_order->total_additional_price,
                 'date' => $purchase_order->date,
                 'supplier_id' => $purchase_order->supplier_id,
                 'status' => $purchase_order->status,
                 'pic' => $pic,
                 'supplier' => $purchase_order->supplier,
                 'po_items' => $poItems,
+                'po_additonal_items' => $poAdditionalItems,
                 'logs' => $purchase_order->logs,
                 'telephone_billing' => $purchase_order->telephone_billing,
                 'telephone_shipping' => $purchase_order->telephone_shipping,

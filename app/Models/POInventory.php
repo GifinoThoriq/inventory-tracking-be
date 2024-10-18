@@ -16,7 +16,8 @@ class POInventory extends Model
         'po_number',
         'description',
         'total_price',
-        'additional_cost',
+        'total_inventory_price',
+        'total_additional_price',
         'tax',
         'date',
         'supplier_id',
@@ -73,6 +74,11 @@ class POInventory extends Model
     public function po_items()
     {
         return $this->hasMany(POItems::class, 'po_id', 'id');
+    }
+
+    public function po_additional_items()
+    {
+        return $this->hasMany(POAdditionalItems::class, 'po_id', 'id');
     }
 
     public function supplier()

@@ -17,9 +17,10 @@ return new class extends Migration
             $table->string('description')->nullable();
             $table->date('date');
             $table->string('supplier_id');
-            $table->string('additional_cost');
             $table->string('tax');
             $table->string('total_price');
+            $table->string('total_inventory_price');
+            $table->string('total_additional_price');
             $table->string('telephone_billing');
             $table->string('telephone_shipping');
             $table->string('billing_id');

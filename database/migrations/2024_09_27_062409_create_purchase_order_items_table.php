@@ -17,6 +17,9 @@ return new class extends Migration
             $table->string('inventory_id');
             $table->string('qty');
             $table->string('product_cost');
+            $table->enum('discount_type', ['percent', 'price'])->default('percent');
+            $table->string('discount');
+            $table->string('discount_price');
             $table->string('total_cost_per_product');
             $table->timestamps();
         });
