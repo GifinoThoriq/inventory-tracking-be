@@ -363,11 +363,11 @@ class InventoryController extends Controller
             $tax = $request->input('tax');
             $price_list = floatval($request->price_list);
 
-            if (!is_null($discount) || $discount !== '' || $discount != '0') {
+            if ($discount != '0') {
                 $discount = floatval($discount);
                 $discount_price = 0;
                 $product_cost = Calculation::calculateProductCostAfterDiscount($price_list, $discount);
-            } elseif (!is_null($discount_price) || $discount_price !== '' || $discount_price != '0') {
+            } elseif ($discount_price != '0') {
                 $discount_price = floatval($discount_price);
                 $discount = 0;
                 $product_cost = Calculation::calculateProductCostAfterDiscountPrice($price_list, $discount_price);
@@ -377,14 +377,20 @@ class InventoryController extends Controller
                 $discount_price = 0;
             }
 
-            if (!is_null($tax) || $tax !== '' || $tax != '0') {
+            if ($tax != '0') {
                 $tax = floatval($tax);
                 $cost = floatval($product_cost);
                 $product_cost = Calculation::calculateProductCostAfterTax($cost, $tax);
             }
 
+            Log::info('Price List = '. $request->price_list);
+            Log::info('Tax = '. strval($tax));
+            Log::info('Discount = ' . strval($discount));
+            Log::info('Discount Price = ' . strval($discount_price));
+            Log::info('Product Cost = ' . $product_cost);
             $selling_price = Calculation::calculateSellingPrice(floatval($product_cost), floatval($request->price_factor));
 
+            Log::info('Selling Price = ' . $selling_price);
             //Add inventory
             $createInventory = Inventory::create([
                 'name' => $request->name,
@@ -555,11 +561,11 @@ class InventoryController extends Controller
             $tax = $request->input('tax');
             $price_list = floatval($request->price_list);
 
-            if (!is_null($discount) || $discount !== '' || $discount != '0') {
+            if ($discount != '0') {
                 $discount = floatval($discount);
                 $discount_price = 0;
                 $product_cost = Calculation::calculateProductCostAfterDiscount($price_list, $discount);
-            } elseif (!is_null($discount_price) || $discount_price !== '' || $discount_price != '0') {
+            } elseif ($discount_price != '0') {
                 $discount_price = floatval($discount_price);
                 $discount = 0;
                 $product_cost = Calculation::calculateProductCostAfterDiscountPrice($price_list, $discount_price);
@@ -569,7 +575,7 @@ class InventoryController extends Controller
                 $discount_price = 0;
             }
 
-            if (!is_null($tax) || $tax !== '' || $tax != '0') {
+            if ($tax != '0') {
                 $tax = floatval($tax);
                 $cost = floatval($product_cost);
                 $product_cost = Calculation::calculateProductCostAfterTax($cost, $tax);

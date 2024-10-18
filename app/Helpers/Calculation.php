@@ -22,7 +22,7 @@ class Calculation
 
     public static function calculateProductCostAfterTax($product_cost, $tax)
     {
-        $total_product_cost = $product_cost - ($product_cost * ($tax / 100));
+        $total_product_cost = $product_cost + ($product_cost * ($tax / 100));
         $totalProductCost = strval($total_product_cost);
 
         return $totalProductCost;
