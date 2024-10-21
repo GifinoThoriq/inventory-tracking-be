@@ -121,7 +121,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::get('po-inventory', [InventoryController::class, 'getPOInventory']);
 
     //Assembly API
-    // Route::post('create/assembly-inventory', [InventoryController::class, 'createAssemblyInventory']);
+    Route::post('create/assembly-inventory', [InventoryController::class, 'createAssemblyInventory']);
 
     //Project API
     Route::post('create-project', [ProjectController::class, 'createProject']);
