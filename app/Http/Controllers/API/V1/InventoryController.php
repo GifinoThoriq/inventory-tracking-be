@@ -2051,189 +2051,189 @@ class InventoryController extends Controller
         ]);
     }
 
-    public function createAssemblyInventory(Request $request)
-    {
-        $validator = Validator::make($request->all(), [
-            'description' => 'required|string',
-            'date' => 'required|date_format:Y-m-d',
-            'status' => 'required|boolean',
-            'pic' => 'required',
-            'pic.*.pic_id' => [
-                'required_with:pic',
-                'string',
-                'exists:employee,user_id',
-                function ($attribute, $value, $fail) use ($request) {
-                    $pics = array_column($request->pic, 'pic_id');
-                    if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
-                        $fail('The ' . $attribute . ' has selected duplicate PIC.');
-                    }
-                }
-            ],
-            'pic.*.is_pic_internal' => 'required_with:pic|boolean',
-            'inventories' => 'required',
-            'inventories.*.inventory_id' => [
-                'required_with:inventories',
-                'string',
-                'exists:inventory,id',
-                function ($attribute, $value, $fail) use ($request) {
-                    $inventories = array_column($request->inventories, 'inventory_id');
-                    if (count(array_filter($inventories)) !== count(array_unique(array_filter($inventories)))) {
-                        $fail('The ' . $attribute . ' has selected duplicate Inventory.');
-                    }
-                }
-            ],
-            'inventories.*.qty' => 'required_with:inventories|string',
-            'additional_items' => 'nullable',
-            'additional_items.*.product_description' => 'required_with:additional_items|string',
-            'additional_items.*.qty' => 'required_with:additional_items|string',
-            'additional_items.*.unit_id' => 'required_with:additional_items|exists:unit_of_measurement,id',
-            'additional_items.*.price_list' => 'required_with:additional_items|string',
-            'additional_items.*.discount_type' => 'required_with:additional_items|in:percent,price',
-            'additional_items.*.discount' => 'required_with:additional_items|string',
-            'additional_items.*.discount_price' => 'required_with:additional_items|string'
-        ]);
+    // public function createAssemblyInventory(Request $request)
+    // {
+    //     $validator = Validator::make($request->all(), [
+    //         'description' => 'required|string',
+    //         'date' => 'required|date_format:Y-m-d',
+    //         'status' => 'required|boolean',
+    //         'pic' => 'required',
+    //         'pic.*.pic_id' => [
+    //             'required_with:pic',
+    //             'string',
+    //             'exists:employee,user_id',
+    //             function ($attribute, $value, $fail) use ($request) {
+    //                 $pics = array_column($request->pic, 'pic_id');
+    //                 if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
+    //                     $fail('The ' . $attribute . ' has selected duplicate PIC.');
+    //                 }
+    //             }
+    //         ],
+    //         'pic.*.is_pic_internal' => 'required_with:pic|boolean',
+    //         'inventories' => 'required',
+    //         'inventories.*.inventory_id' => [
+    //             'required_with:inventories',
+    //             'string',
+    //             'exists:inventory,id',
+    //             function ($attribute, $value, $fail) use ($request) {
+    //                 $inventories = array_column($request->inventories, 'inventory_id');
+    //                 if (count(array_filter($inventories)) !== count(array_unique(array_filter($inventories)))) {
+    //                     $fail('The ' . $attribute . ' has selected duplicate Inventory.');
+    //                 }
+    //             }
+    //         ],
+    //         'inventories.*.qty' => 'required_with:inventories|string',
+    //         'additional_items' => 'nullable',
+    //         'additional_items.*.product_description' => 'required_with:additional_items|string',
+    //         'additional_items.*.qty' => 'required_with:additional_items|string',
+    //         'additional_items.*.unit_id' => 'required_with:additional_items|exists:unit_of_measurement,id',
+    //         'additional_items.*.price_list' => 'required_with:additional_items|string',
+    //         'additional_items.*.discount_type' => 'required_with:additional_items|in:percent,price',
+    //         'additional_items.*.discount' => 'required_with:additional_items|string',
+    //         'additional_items.*.discount_price' => 'required_with:additional_items|string'
+    //     ]);
 
-        if ($validator->fails()) {
-            $response = [
-                'data' => '',
-                'meta' => [
-                    'message' => $validator->errors()->all()[0],
-                    'status_code' => Response::HTTP_BAD_REQUEST
-                ]
-            ];
-            return response()->json($response, Response::HTTP_BAD_REQUEST);
-        }
+    //     if ($validator->fails()) {
+    //         $response = [
+    //             'data' => '',
+    //             'meta' => [
+    //                 'message' => $validator->errors()->all()[0],
+    //                 'status_code' => Response::HTTP_BAD_REQUEST
+    //             ]
+    //         ];
+    //         return response()->json($response, Response::HTTP_BAD_REQUEST);
+    //     }
 
-        DB::beginTransaction();
+    //     DB::beginTransaction();
 
-        try {
-            $total_inventory_price = 0;
-            $total_additional_price = 0;
-            $grand_total_price = 0;
-            $assemblyItemsData = [];
-            $assemblyAdditionalItemsData = [];
-            //Calculate Assembly Items
-            foreach ($request->inventories as $item) {
-                $invent = Inventory::where('id', $item['inventory_id'])->first();
-                $product_cost = floatval($invent->product_cost);
-                $qty = floatval($item['qty']);
-                $total_product_cost = $product_cost * $qty;
-                $total_inventory_price += $total_product_cost;
+    //     try {
+    //         $total_inventory_price = 0;
+    //         $total_additional_price = 0;
+    //         $grand_total_price = 0;
+    //         $assemblyItemsData = [];
+    //         $assemblyAdditionalItemsData = [];
+    //         //Calculate Assembly Items
+    //         foreach ($request->inventories as $item) {
+    //             $invent = Inventory::where('id', $item['inventory_id'])->first();
+    //             $product_cost = floatval($invent->product_cost);
+    //             $qty = floatval($item['qty']);
+    //             $total_product_cost = $product_cost * $qty;
+    //             $total_inventory_price += $total_product_cost;
 
-                //Create PO Items
-                $assemblyItemsData[] = [
-                    'inventory_id' => $item['inventory_id'],
-                    'qty' => $item['qty'],
-                    'total_product_cost' => strval($total_product_cost)
-                ];
-            }
+    //             //Create PO Items
+    //             $assemblyItemsData[] = [
+    //                 'inventory_id' => $item['inventory_id'],
+    //                 'qty' => $item['qty'],
+    //                 'total_product_cost' => strval($total_product_cost)
+    //             ];
+    //         }
 
-            //Calculate Assembly Additional Items
-            if (isset($request->additional_items)) {
-                foreach ($request->additional_items as $i) {
-                    $additional_price_list = floatval($i['price_list']);
-                    $discount = $i['discount'];
-                    $discount_price = $i['discount_price'];
-                    $qty = floatval($i['qty']);
-                    $additional_product_cost = $additional_price_list * $qty;
+    //         //Calculate Assembly Additional Items
+    //         if (isset($request->additional_items)) {
+    //             foreach ($request->additional_items as $i) {
+    //                 $additional_price_list = floatval($i['price_list']);
+    //                 $discount = $i['discount'];
+    //                 $discount_price = $i['discount_price'];
+    //                 $qty = floatval($i['qty']);
+    //                 $additional_product_cost = $additional_price_list * $qty;
 
-                    if ($discount != '0') {
-                        $discount = floatval($discount);
-                        $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscount($additional_product_cost, $discount));
-                    } elseif ($discount_price != '0') {
-                        $discount_price = floatval($discount_price);
-                        $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($additional_product_cost, $discount_price));
-                    }
+    //                 if ($discount != '0') {
+    //                     $discount = floatval($discount);
+    //                     $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscount($additional_product_cost, $discount));
+    //                 } elseif ($discount_price != '0') {
+    //                     $discount_price = floatval($discount_price);
+    //                     $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($additional_product_cost, $discount_price));
+    //                 }
 
-                    $total_additional_price += $additional_product_cost;
+    //                 $total_additional_price += $additional_product_cost;
 
-                    //Create PO Items
-                    $assemblyAdditionalItemsData[] = [
-                        'product_description' => $i['product_description'],
-                        'qty' => $i['qty'],
-                        'unit_id' => $i['unit_id'],
-                        'price_list' => $i['price_list'],
-                        'discount' => $i['discount'],
-                        'discount_price' => $i['discount_price'],
-                        'discount_type' => $i['discount_type'],
-                        'total_product_cost' => strval($additional_product_cost)
-                    ];
-                }
-            }
+    //                 //Create PO Items
+    //                 $assemblyAdditionalItemsData[] = [
+    //                     'product_description' => $i['product_description'],
+    //                     'qty' => $i['qty'],
+    //                     'unit_id' => $i['unit_id'],
+    //                     'price_list' => $i['price_list'],
+    //                     'discount' => $i['discount'],
+    //                     'discount_price' => $i['discount_price'],
+    //                     'discount_type' => $i['discount_type'],
+    //                     'total_product_cost' => strval($additional_product_cost)
+    //                 ];
+    //             }
+    //         }
 
-            $grand_total_price = $total_inventory_price + $total_additional_price;
+    //         $grand_total_price = $total_inventory_price + $total_additional_price;
 
-            //Create PO
-            $assemblyInventory = AssemblyInventory::create([
-                'description' => $request->description,
-                'total_inventory_price' => strval($total_inventory_price),
-                'total_additional_items_price' => strval($total_additional_price),
-                'total_price' => strval($grand_total_price),
-                'date' => $request->date,
-                'status' => $request->status
-            ]);
+    //         //Create PO
+    //         $assemblyInventory = AssemblyInventory::create([
+    //             'description' => $request->description,
+    //             'total_inventory_price' => strval($total_inventory_price),
+    //             'total_additional_items_price' => strval($total_additional_price),
+    //             'total_price' => strval($grand_total_price),
+    //             'date' => $request->date,
+    //             'status' => $request->status
+    //         ]);
 
-            if ($assemblyInventory) {
+    //         if ($assemblyInventory) {
 
-                //Create Assembly Items
-                foreach ($assemblyItemsData as $item) {
-                    AssemblyItems::create([
-                        'assembly_id' => $assemblyInventory->id,
-                        'inventory_id' => $item['inventory_id'],
-                        'qty' => $item['qty'],
-                        'total_product_cost' => $item['total_product_cost']
-                    ]);
-                }
+    //             //Create Assembly Items
+    //             foreach ($assemblyItemsData as $item) {
+    //                 AssemblyItems::create([
+    //                     'assembly_id' => $assemblyInventory->id,
+    //                     'inventory_id' => $item['inventory_id'],
+    //                     'qty' => $item['qty'],
+    //                     'total_product_cost' => $item['total_product_cost']
+    //                 ]);
+    //             }
 
-                //Create Assembly Additional Items
-                if (isset($assemblyAdditionalItemsData) && !empty($assemblyAdditionalItemsData)) {
-                    foreach ($assemblyAdditionalItemsData as $additional_item) {
-                        AssemblyAdditionalItems::create([
-                            'assembly_id' => $assemblyInventory->id,
-                            'product_description' => $additional_item['product_description'],
-                            'qty' => $additional_item['qty'],
-                            'unit_id' => $additional_item['unit_id'],
-                            'price_list' => $additional_item['price_list'],
-                            'discount_type' => $additional_item['discount_type'],
-                            'discount' => $additional_item['discount'],
-                            'discount_price' => $additional_item['discount_price'],
-                            'total_product_cost' => $additional_item['total_product_cost']
-                        ]);
-                    }
-                }
+    //             //Create Assembly Additional Items
+    //             if (isset($assemblyAdditionalItemsData) && !empty($assemblyAdditionalItemsData)) {
+    //                 foreach ($assemblyAdditionalItemsData as $additional_item) {
+    //                     AssemblyAdditionalItems::create([
+    //                         'assembly_id' => $assemblyInventory->id,
+    //                         'product_description' => $additional_item['product_description'],
+    //                         'qty' => $additional_item['qty'],
+    //                         'unit_id' => $additional_item['unit_id'],
+    //                         'price_list' => $additional_item['price_list'],
+    //                         'discount_type' => $additional_item['discount_type'],
+    //                         'discount' => $additional_item['discount'],
+    //                         'discount_price' => $additional_item['discount_price'],
+    //                         'total_product_cost' => $additional_item['total_product_cost']
+    //                     ]);
+    //                 }
+    //             }
 
-                //Create Assembly PIC
-                foreach ($request->pic as $p) {
-                    AssemblyPIC::create([
-                        'pic_id' => $p['pic_id'],
-                        'assembly_id' => $assemblyInventory->id,
-                        'is_pic_internal' => $p['is_pic_internal']
-                    ]);
-                }
+    //             //Create Assembly PIC
+    //             foreach ($request->pic as $p) {
+    //                 AssemblyPIC::create([
+    //                     'pic_id' => $p['pic_id'],
+    //                     'assembly_id' => $assemblyInventory->id,
+    //                     'is_pic_internal' => $p['is_pic_internal']
+    //                 ]);
+    //             }
 
-                DB::commit();
-                $response = [
-                    'data' => '',
-                    'meta' => [
-                        'message' => 'Successfully create new assembly inventory.',
-                        'status_code' => Response::HTTP_OK
-                    ]
-                ];
-                return response()->json($response, Response::HTTP_OK);
-            }
-        } catch (Exception $e) {
-            DB::rollBack();
-            Log::error("Failed to create assembly inventory : " . $e->getMessage());
-            $response = [
-                'data' => '',
-                'meta' => [
-                    'message' => 'Failed to create assembly inventory.',
-                    'status_code' => Response::HTTP_FORBIDDEN
-                ]
-            ];
-            return response()->json($response, Response::HTTP_FORBIDDEN);
-        }
-    }
+    //             DB::commit();
+    //             $response = [
+    //                 'data' => '',
+    //                 'meta' => [
+    //                     'message' => 'Successfully create new assembly inventory.',
+    //                     'status_code' => Response::HTTP_OK
+    //                 ]
+    //             ];
+    //             return response()->json($response, Response::HTTP_OK);
+    //         }
+    //     } catch (Exception $e) {
+    //         DB::rollBack();
+    //         Log::error("Failed to create assembly inventory : " . $e->getMessage());
+    //         $response = [
+    //             'data' => '',
+    //             'meta' => [
+    //                 'message' => 'Failed to create assembly inventory.',
+    //                 'status_code' => Response::HTTP_FORBIDDEN
+    //             ]
+    //         ];
+    //         return response()->json($response, Response::HTTP_FORBIDDEN);
+    //     }
+    // }
 
     public function createWarehouse(Request $request)
     {
