@@ -8,6 +8,10 @@ use App\Models\ProductCategory;
 use App\Models\Unit;
 use App\Models\User;
 use App\Helpers\Calculation;
+use App\Models\AssemblyAdditionalItems;
+use App\Models\AssemblyInventory;
+use App\Models\AssemblyItems;
+use App\Models\AssemblyPIC;
 use App\Models\BillingAddress;
 use App\Models\InventoryPhotos;
 use App\Models\InventoryPIC;
@@ -890,6 +894,43 @@ class InventoryController extends Controller
         return response()->json($response, Response::HTTP_OK);
     }
 
+    public function getSimpleInventoryList()
+    {
+        $inventory = Inventory::with('unit')
+            ->orderBy('name', 'asc')
+            ->get(['id', 'name', 'code', 'price_list', 'discount', 'discount_type', 'discount_price', 'tax', 'product_cost', 'description', 'unit_id']);
+
+        $data = $inventory->map(function ($item) {
+            return [
+                'id' => $item->id,
+                'name' => $item->name,
+                'code' => $item->code,
+                'price_list' => $item->price_list,
+                'discount' => $item->discount,
+                'discount_price' => $item->discount_price,
+                'discount_type' => $item->discount_type,
+                'tax' => $item->tax,
+                'product_cost' => $item->product_cost,
+                'description' => $item->description,
+                'unit' => $item->unit ? [
+                    'id' => $item->unit->id,
+                    'name' => $item->unit->name,
+                    'measurement' => $item->unit->measurement,
+                    'unit' => $item->unit->unit,
+                ] : null,
+            ];
+        });
+
+        $response = [
+            'data' => $data,
+            'meta' => [
+                'message' => 'Successfully get inventory list.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
     public function createPOInventory(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -1102,18 +1143,20 @@ class InventoryController extends Controller
                 }
 
                 //Create PO Additional Items
-                foreach ($poAdditionalItemsData as $poAdditionalItem) {
-                    POAdditionalItems::create([
-                        'po_id' => $purchaseOrder->id,
-                        'product_description' => $poAdditionalItem['product_description'],
-                        'qty' => $poAdditionalItem['qty'],
-                        'unit_id' => $poAdditionalItem['unit_id'],
-                        'price_list' => $poAdditionalItem['price_list'],
-                        'discount_type' => $poAdditionalItem['discount_type'],
-                        'discount' => $poAdditionalItem['discount'],
-                        'discount_price' => $poAdditionalItem['discount_price'],
-                        'total_cost_per_product' => $poAdditionalItem['total_cost_per_product']
-                    ]);
+                if (isset($poAdditionalItemsData) && !empty($poAdditionalItemsData)) {
+                    foreach ($poAdditionalItemsData as $poAdditionalItem) {
+                        POAdditionalItems::create([
+                            'po_id' => $purchaseOrder->id,
+                            'product_description' => $poAdditionalItem['product_description'],
+                            'qty' => $poAdditionalItem['qty'],
+                            'unit_id' => $poAdditionalItem['unit_id'],
+                            'price_list' => $poAdditionalItem['price_list'],
+                            'discount_type' => $poAdditionalItem['discount_type'],
+                            'discount' => $poAdditionalItem['discount'],
+                            'discount_price' => $poAdditionalItem['discount_price'],
+                            'total_cost_per_product' => $poAdditionalItem['total_cost_per_product']
+                        ]);
+                    }
                 }
 
                 //Create PO PIC
@@ -1302,7 +1345,6 @@ class InventoryController extends Controller
                     $poItem->discount_price = $item['discount_price'];
                     $poItem->total_cost_per_product = strval($total_product_cost);
                     $poItem->save();
-
                 } else {
                     // Add new PO Item
                     POItems::create([
@@ -1358,7 +1400,6 @@ class InventoryController extends Controller
                         $additional_item_po->discount = $i['discount'];
                         $additional_item_po->discount_price = $i['discount_price'];
                         $additional_item_po->total_cost_per_product = strval($additional_product_cost);
-
                     } else {
                         //Create PO Items
                         POAdditionalItems::create([
@@ -2008,6 +2049,190 @@ class InventoryController extends Controller
             'po_id' => $po_id,
             'message' => $message
         ]);
+    }
+
+    public function createAssemblyInventory(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'description' => 'required|string',
+            'date' => 'required|date_format:Y-m-d',
+            'status' => 'required|boolean',
+            'pic' => 'required',
+            'pic.*.pic_id' => [
+                'required_with:pic',
+                'string',
+                'exists:employee,user_id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $pics = array_column($request->pic, 'pic_id');
+                    if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
+                        $fail('The ' . $attribute . ' has selected duplicate PIC.');
+                    }
+                }
+            ],
+            'pic.*.is_pic_internal' => 'required_with:pic|boolean',
+            'inventories' => 'required',
+            'inventories.*.inventory_id' => [
+                'required_with:inventories',
+                'string',
+                'exists:inventory,id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $inventories = array_column($request->inventories, 'inventory_id');
+                    if (count(array_filter($inventories)) !== count(array_unique(array_filter($inventories)))) {
+                        $fail('The ' . $attribute . ' has selected duplicate Inventory.');
+                    }
+                }
+            ],
+            'inventories.*.qty' => 'required_with:inventories|string',
+            'additional_items' => 'nullable',
+            'additional_items.*.product_description' => 'required_with:additional_items|string',
+            'additional_items.*.qty' => 'required_with:additional_items|string',
+            'additional_items.*.unit_id' => 'required_with:additional_items|exists:unit_of_measurement,id',
+            'additional_items.*.price_list' => 'required_with:additional_items|string',
+            'additional_items.*.discount_type' => 'required_with:additional_items|in:percent,price',
+            'additional_items.*.discount' => 'required_with:additional_items|string',
+            'additional_items.*.discount_price' => 'required_with:additional_items|string'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        DB::beginTransaction();
+
+        try {
+            $total_inventory_price = 0;
+            $total_additional_price = 0;
+            $grand_total_price = 0;
+            $assemblyItemsData = [];
+            $assemblyAdditionalItemsData = [];
+            //Calculate Assembly Items
+            foreach ($request->inventories as $item) {
+                $invent = Inventory::where('id', $item['inventory_id'])->first();
+                $product_cost = floatval($invent->product_cost);
+                $qty = floatval($item['qty']);
+                $total_product_cost = $product_cost * $qty;
+                $total_inventory_price += $total_product_cost;
+
+                //Create PO Items
+                $assemblyItemsData[] = [
+                    'inventory_id' => $item['inventory_id'],
+                    'qty' => $item['qty'],
+                    'total_product_cost' => strval($total_product_cost)
+                ];
+            }
+
+            //Calculate Assembly Additional Items
+            if (isset($request->additional_items)) {
+                foreach ($request->additional_items as $i) {
+                    $additional_price_list = floatval($i['price_list']);
+                    $discount = $i['discount'];
+                    $discount_price = $i['discount_price'];
+                    $qty = floatval($i['qty']);
+                    $additional_product_cost = $additional_price_list * $qty;
+
+                    if ($discount != '0') {
+                        $discount = floatval($discount);
+                        $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscount($additional_product_cost, $discount));
+                    } elseif ($discount_price != '0') {
+                        $discount_price = floatval($discount_price);
+                        $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($additional_product_cost, $discount_price));
+                    }
+
+                    $total_additional_price += $additional_product_cost;
+
+                    //Create PO Items
+                    $assemblyAdditionalItemsData[] = [
+                        'product_description' => $i['product_description'],
+                        'qty' => $i['qty'],
+                        'unit_id' => $i['unit_id'],
+                        'price_list' => $i['price_list'],
+                        'discount' => $i['discount'],
+                        'discount_price' => $i['discount_price'],
+                        'discount_type' => $i['discount_type'],
+                        'total_product_cost' => strval($additional_product_cost)
+                    ];
+                }
+            }
+
+            $grand_total_price = $total_inventory_price + $total_additional_price;
+
+            //Create PO
+            $assemblyInventory = AssemblyInventory::create([
+                'description' => $request->description,
+                'total_inventory_price' => strval($total_inventory_price),
+                'total_additional_items_price' => strval($total_additional_price),
+                'total_price' => strval($grand_total_price),
+                'date' => $request->date,
+                'status' => $request->status
+            ]);
+
+            if ($assemblyInventory) {
+
+                //Create Assembly Items
+                foreach ($assemblyItemsData as $item) {
+                    AssemblyItems::create([
+                        'assembly_id' => $assemblyInventory->id,
+                        'inventory_id' => $item['inventory_id'],
+                        'qty' => $item['qty'],
+                        'total_product_cost' => $item['total_product_cost']
+                    ]);
+                }
+
+                //Create Assembly Additional Items
+                if (isset($assemblyAdditionalItemsData) && !empty($assemblyAdditionalItemsData)) {
+                    foreach ($assemblyAdditionalItemsData as $additional_item) {
+                        AssemblyAdditionalItems::create([
+                            'assembly_id' => $assemblyInventory->id,
+                            'product_description' => $additional_item['product_description'],
+                            'qty' => $additional_item['qty'],
+                            'unit_id' => $additional_item['unit_id'],
+                            'price_list' => $additional_item['price_list'],
+                            'discount_type' => $additional_item['discount_type'],
+                            'discount' => $additional_item['discount'],
+                            'discount_price' => $additional_item['discount_price'],
+                            'total_product_cost' => $additional_item['total_product_cost']
+                        ]);
+                    }
+                }
+
+                //Create Assembly PIC
+                foreach ($request->pic as $p) {
+                    AssemblyPIC::create([
+                        'pic_id' => $p['pic_id'],
+                        'assembly_id' => $assemblyInventory->id,
+                        'is_pic_internal' => $p['is_pic_internal']
+                    ]);
+                }
+
+                DB::commit();
+                $response = [
+                    'data' => '',
+                    'meta' => [
+                        'message' => 'Successfully create new assembly inventory.',
+                        'status_code' => Response::HTTP_OK
+                    ]
+                ];
+                return response()->json($response, Response::HTTP_OK);
+            }
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error("Failed to create assembly inventory : " . $e->getMessage());
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to create assembly inventory.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
     }
 
     public function createWarehouse(Request $request)

@@ -110,6 +110,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('filter-inventory', [InventoryController::class, 'filterInventory']);
     Route::post('search-inventory', [InventoryController::class, 'searchInventory']);
     Route::get('inventory-bysupplier/{id}', [InventoryController::class, 'getInventoryBySupplier']);
+    Route::get('inventory-list', [InventoryController::class, 'getSimpleInventoryList']);
 
     //PurchaseOrder API
     Route::post('create/po-inventory', [InventoryController::class, 'createPOInventory']);
@@ -118,6 +119,9 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('filter/po-inventory', [InventoryController::class, 'filterPurchaseOrder']);
     Route::post('change-postatus', [InventoryController::class, 'changePOStatus']);
     Route::get('po-inventory', [InventoryController::class, 'getPOInventory']);
+
+    //Assembly API
+    Route::post('create/assembly-inventory', [InventoryController::class, 'createAssemblyInventory']);
 
     //Project API
     Route::post('create-project', [ProjectController::class, 'createProject']);
