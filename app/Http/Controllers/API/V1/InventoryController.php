@@ -2235,6 +2235,77 @@ class InventoryController extends Controller
         }
     }
 
+    public function getAssemblyInventory(Request $request)
+    {
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+        $assembly_inventory = AssemblyInventory::with(['pic.employee', 'assembly_items.inventory.unit', 'assembly_additional_items.unit'])
+            ->orderBy('date', 'desc')
+            ->paginate($perPage, ['*'], 'page', $page);
+
+        $data = $assembly_inventory->map(function ($assembly_inventory) {
+            // Map the PIC information
+            $pic = $assembly_inventory->pic->map(function ($pic) {
+                return [
+                    'pic_id' => $pic->pic_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
+                ];
+            });
+
+            $assemblyItems = $assembly_inventory->assembly_items->map(function ($assembly_item) {
+                return [
+                    'inventory' => $assembly_item->inventory,
+                    'qty' => $assembly_item->qty,
+                    'total_product_cost' => $assembly_item->total_product_cost
+                ];
+            });
+
+            $assemblyAdditionalItems = $assembly_inventory->assembly_additional_items->map(function ($item) {
+                return [
+                    'id' => $item->id,
+                    'product_description' => $item->product_description,
+                    'qty' => $item->qty,
+                    'unit' => $item->unit,
+                    'price_list' => $item->price_list,
+                    'discount_type' => $item->discount_type,
+                    'discount' => $item->discount,
+                    'discount_price' => $item->discount_price,
+                    'total_product_cost' => $item->total_product_cost
+                ];
+            });
+
+            return [
+                'id' => $assembly_inventory->id,
+                'no_ref' => $assembly_inventory->no_ref,
+                'date' => $assembly_inventory->date,
+                'description' => $assembly_inventory->description,
+                'total_price' => $assembly_inventory->total_price,
+                'total_inventory_price' => $assembly_inventory->total_inventory_price,
+                'total_additional_items_price' => $assembly_inventory->total_additional_items_price,
+                'status' => $assembly_inventory->status,
+                'pic' => $pic,
+                'assembly_inventory_items' => $assemblyItems,
+                'assembly_additional_items' => $assemblyAdditionalItems
+            ];
+        });
+
+        $response = [
+            'data' => $data,
+            'pagination' => [
+                'current_page' => $assembly_inventory->currentPage(),
+                'per_page' => $assembly_inventory->perPage(),
+                'total' => $assembly_inventory->total(),
+                'last_page' => $assembly_inventory->lastPage(),
+            ],
+            'meta' => [
+                'message' => 'Assembly Inventory data retrieved.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
     public function createWarehouse(Request $request)
     {
         $validator = Validator::make($request->all(), [
