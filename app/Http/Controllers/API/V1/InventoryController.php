@@ -1547,7 +1547,7 @@ class InventoryController extends Controller
         $searchTerm = $request->input('search');
 
         if ($request->filled('search')) {
-            $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'billing', 'billing_pic', 'shipping_pic'])
+            $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'po_additional_items.unit', 'supplier', 'logs', 'billing_pic', 'shipping_pic', 'billing'])
                 ->when($request->type === 'stock', function ($query) {
                     $query->with('shipping');
                 })
@@ -1564,7 +1564,7 @@ class InventoryController extends Controller
                 ->orderBy('date', 'desc')
                 ->paginate($perPage, ['*'], 'page', $page);
         } else {
-            $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'billing', 'billing_pic', 'shipping_pic'])
+            $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'po_additional_items.unit', 'supplier', 'logs', 'billing_pic', 'shipping_pic', 'billing'])
                 ->when($request->type === 'stock', function ($query) {
                     $query->with('shipping');
                 })
@@ -1606,7 +1606,24 @@ class InventoryController extends Controller
                     'inventory' => $poItem->inventory,
                     'qty' => $poItem->qty,
                     'product_cost' => $poItem->product_cost,
+                    'discount_type' => $poItem->discount_type,
+                    'discount' => $poItem->discount,
+                    'discount_price' => $poItem->discount_price,
                     'total_cost_per_product' => $poItem->total_cost_per_product
+                ];
+            });
+
+            $poAdditionalItems = $purchase_order->po_additional_items->map(function ($item) {
+                return [
+                    'id' => $item->id,
+                    'product_description' => $item->product_description,
+                    'qty' => $item->qty,
+                    'unit' => $item->unit,
+                    'price_list' => $item->price_list,
+                    'discount_type' => $item->discount_type,
+                    'discount' => $item->discount,
+                    'discount_price' => $item->discount_price,
+                    'total_cost_per_product' => $item->total_cost_per_product
                 ];
             });
 
@@ -1614,15 +1631,17 @@ class InventoryController extends Controller
                 'id' => $purchase_order->id,
                 'po_number' => $purchase_order->po_number,
                 'description' => $purchase_order->description,
-                'additional_cost' => $purchase_order->additional_cost,
                 'tax' => $purchase_order->tax,
                 'total_price' => $purchase_order->total_price,
+                'total_inventory_price' => $purchase_order->total_inventory_price,
+                'total_additional_price' => $purchase_order->total_additional_price,
                 'date' => $purchase_order->date,
                 'supplier_id' => $purchase_order->supplier_id,
                 'status' => $purchase_order->status,
                 'pic' => $pic,
                 'supplier' => $purchase_order->supplier,
                 'po_items' => $poItems,
+                'po_additonal_items' => $poAdditionalItems,
                 'logs' => $purchase_order->logs,
                 'telephone_billing' => $purchase_order->telephone_billing,
                 'telephone_shipping' => $purchase_order->telephone_shipping,
@@ -1678,7 +1697,7 @@ class InventoryController extends Controller
         $sortBy = $request->input('sort_by');
         $supplierId = $request->input('supplier');
 
-        $query = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'supplier', 'logs', 'billing', 'billing_pic', 'shipping_pic'])
+        $query = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'po_additional_items.unit', 'supplier', 'logs', 'billing_pic', 'shipping_pic', 'billing'])
             ->when($request->type === 'stock', function ($query) {
                 $query->with('shipping');
             })
@@ -1733,7 +1752,24 @@ class InventoryController extends Controller
                     'inventory' => $poItem->inventory,
                     'qty' => $poItem->qty,
                     'product_cost' => $poItem->product_cost,
+                    'discount_type' => $poItem->discount_type,
+                    'discount' => $poItem->discount,
+                    'discount_price' => $poItem->discount_price,
                     'total_cost_per_product' => $poItem->total_cost_per_product
+                ];
+            });
+
+            $poAdditionalItems = $purchase_order->po_additional_items->map(function ($item) {
+                return [
+                    'id' => $item->id,
+                    'product_description' => $item->product_description,
+                    'qty' => $item->qty,
+                    'unit' => $item->unit,
+                    'price_list' => $item->price_list,
+                    'discount_type' => $item->discount_type,
+                    'discount' => $item->discount,
+                    'discount_price' => $item->discount_price,
+                    'total_cost_per_product' => $item->total_cost_per_product
                 ];
             });
 
@@ -1741,15 +1777,17 @@ class InventoryController extends Controller
                 'id' => $purchase_order->id,
                 'po_number' => $purchase_order->po_number,
                 'description' => $purchase_order->description,
-                'additional_cost' => $purchase_order->additional_cost,
                 'tax' => $purchase_order->tax,
                 'total_price' => $purchase_order->total_price,
+                'total_inventory_price' => $purchase_order->total_inventory_price,
+                'total_additional_price' => $purchase_order->total_additional_price,
                 'date' => $purchase_order->date,
                 'supplier_id' => $purchase_order->supplier_id,
                 'status' => $purchase_order->status,
                 'pic' => $pic,
                 'supplier' => $purchase_order->supplier,
                 'po_items' => $poItems,
+                'po_additonal_items' => $poAdditionalItems,
                 'logs' => $purchase_order->logs,
                 'telephone_billing' => $purchase_order->telephone_billing,
                 'telephone_shipping' => $purchase_order->telephone_shipping,
@@ -1898,6 +1936,7 @@ class InventoryController extends Controller
 
             $poAdditionalItems = $purchase_order->po_additional_items->map(function ($item) {
                 return [
+                    'id' => $item->id,
                     'product_description' => $item->product_description,
                     'qty' => $item->qty,
                     'unit' => $item->unit,
