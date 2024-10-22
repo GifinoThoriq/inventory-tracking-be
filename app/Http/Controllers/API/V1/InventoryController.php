@@ -1368,11 +1368,11 @@ class InventoryController extends Controller
                 }
             }
 
-            if (isset($request->deleted_additional_item_ids)) {
+            if (isset($request->deleted_additional_item_ids) && !empty($request->deleted_additional_item_ids)) {
                 POAdditionalItems::whereIn('id', $request->deleted_additional_item_ids)->delete();
             }
 
-            if (isset($request->additional_items_new)) {
+            if (isset($request->additional_items_new) && !empty($request->additional_items_new)) {
                 foreach ($request->additional_items_new as $i) {
                     $additional_price_list = floatval($i['price_list']);
                     $discount = $i['discount'];
@@ -1390,7 +1390,7 @@ class InventoryController extends Controller
 
                     $total_additional_price += $additional_product_cost;
 
-                    if (isset($i['id'])) {
+                    if (isset($i['id']) && $i['id'] != null) {
                         $additional_item_po = POAdditionalItems::where('id', $i['id'])->first();
                         $additional_item_po->product_description = $i['product_description'];
                         $additional_item_po->qty = $i['qty'];
@@ -2129,7 +2129,7 @@ class InventoryController extends Controller
             }
 
             //Calculate Assembly Additional Items
-            if (isset($request->additional_items)) {
+            if (isset($request->additional_items) && !empty($request->additional_items)) {
                 foreach ($request->additional_items as $i) {
                     $additional_price_list = floatval($i['price_list']);
                     $discount = $i['discount'];
@@ -2328,7 +2328,7 @@ class InventoryController extends Controller
                 }
             }
 
-            if (isset($request->deleted_additional_item_ids)) {
+            if (isset($request->deleted_additional_item_ids) && !empty($request->deleted_additional_item_ids)) {
                 AssemblyAdditionalItems::whereIn('id', $request->deleted_additional_item_ids)->delete();
             }
 
@@ -2350,7 +2350,7 @@ class InventoryController extends Controller
 
                     $total_additional_price += $additional_product_cost;
 
-                    if (isset($i['id'])) {
+                    if ($i['id'] != null) {
                         $additional_item_assembly = AssemblyAdditionalItems::where('id', $i['id'])->first();
                         $additional_item_assembly->product_description = $i['product_description'];
                         $additional_item_assembly->qty = $i['qty'];
