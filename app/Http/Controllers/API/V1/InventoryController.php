@@ -2235,6 +2235,215 @@ class InventoryController extends Controller
         }
     }
 
+    public function updateAssemblyInventory(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|string',
+            'description' => 'required|string',
+            'date' => 'required|date_format:Y-m-d',
+            'status' => 'required|boolean',
+            'pic_new' => 'required',
+            'pic_new.*.pic_id' => [
+                'required_with:pic_new',
+                'string',
+                function ($attribute, $value, $fail) use ($request) {
+                    $picsNew = array_column($request->pic_new, 'pic_id');
+                    if (count(array_filter($picsNew)) !== count(array_unique(array_filter($picsNew)))) {
+                        $fail('The ' . $attribute . ' has choosen duplicate PIC.');
+                    }
+                }
+            ],
+            'pic_new.*.is_pic_internal' => 'required_with:pic_new',
+            'inventories_new' => 'required',
+            'inventories_new.*.inventory_id' => [
+                'required_with:inventories_new',
+                'string',
+                'exists:inventory,id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $inventories = array_column($request->inventories_new, 'inventory_id');
+                    if (count(array_filter($inventories)) !== count(array_unique(array_filter($inventories)))) {
+                        $fail('The ' . $attribute . ' has selected duplicate Inventory.');
+                    }
+                }
+            ],
+            'inventories_new.*.qty' => 'required_with:inventories_new|string',
+            'additional_items_new' => 'nullable',
+            'additional_items_new.*.id' => 'nullable|exists:assembly_additional_items,id',
+            'additional_items_new.*.product_description' => 'required_with:additional_items_new|string',
+            'additional_items_new.*.qty' => 'required_with:additional_items_new|string',
+            'additional_items_new.*.unit_id' => 'required_with:additional_items_new|exists:unit_of_measurement,id',
+            'additional_items_new.*.price_list' => 'required_with:additional_items_new|string',
+            'additional_items_new.*.discount_type' => 'required_with:additional_items_new|in:percent,price',
+            'additional_items_new.*.discount' => 'required_with:additional_items_new|string',
+            'additional_items_new.*.discount_price' => 'required_with:additional_items_new|string',
+            'deleted_additional_item_ids' => 'nullable'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        DB::beginTransaction();
+
+        try {
+            $grand_total_price = 0;
+            $total_inventory_price = 0;
+            $total_additional_price = 0;
+            $existingItems = AssemblyItems::where('assembly_id', $request->id)->get()->keyBy('inventory_id');
+            $newInventoryIds = array_column($request->inventories_new, 'inventory_id');
+            //Recalculate Assembly Items
+            foreach ($request->inventories_new as $item) {
+                $invent = Inventory::where('id', $item['inventory_id'])->first();
+                $product_cost = floatval($invent->product_cost);
+                $qty = floatval($item['qty']);
+                $total_product_cost = $product_cost * $qty;
+
+                $total_inventory_price += $total_product_cost;
+
+                if ($existingItems->has($item['inventory_id'])) {
+                    $assemblyItem = $existingItems->get($item['inventory_id']);
+                    $assemblyItem->qty = $item['qty'];
+                    $assemblyItem->total_product_cost = strval($total_product_cost);
+                    $assemblyItem->save();
+                } else {
+                    AssemblyItems::create([
+                        'assembly_id' => $request->id,
+                        'inventory_id' => $item['inventory_id'],
+                        'qty' => $item['qty'],
+                        'total_product_cost' => strval($total_product_cost)
+                    ]);
+                }
+            }
+
+            foreach ($existingItems as $existingItem) {
+                if (!in_array($existingItem->inventory_id, $newInventoryIds)) {
+                    $existingItem->delete();
+                }
+            }
+
+            if (isset($request->deleted_additional_item_ids)) {
+                AssemblyAdditionalItems::whereIn('id', $request->deleted_additional_item_ids)->delete();
+            }
+
+            if (isset($request->additional_items_new) && !empty($request->additional_items_new)) {
+                foreach ($request->additional_items_new as $i) {
+                    $additional_price_list = floatval($i['price_list']);
+                    $discount = $i['discount'];
+                    $discount_price = $i['discount_price'];
+                    $qty = floatval($i['qty']);
+                    $additional_product_cost = $additional_price_list * $qty;
+
+                    if ($discount != '0') {
+                        $discount = floatval($discount);
+                        $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscount($additional_product_cost, $discount));
+                    } elseif ($discount_price != '0') {
+                        $discount_price = floatval($discount_price);
+                        $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($additional_product_cost, $discount_price));
+                    }
+
+                    $total_additional_price += $additional_product_cost;
+
+                    if (isset($i['id'])) {
+                        $additional_item_assembly = AssemblyAdditionalItems::where('id', $i['id'])->first();
+                        $additional_item_assembly->product_description = $i['product_description'];
+                        $additional_item_assembly->qty = $i['qty'];
+                        $additional_item_assembly->unit_id = $i['unit_id'];
+                        $additional_item_assembly->price_list = $i['price_list'];
+                        $additional_item_assembly->discount_type = $i['discount_type'];
+                        $additional_item_assembly->discount = $i['discount'];
+                        $additional_item_assembly->discount_price = $i['discount_price'];
+                        $additional_item_assembly->total_product_cost = strval($additional_product_cost);
+                    } else {
+                        //Create Additional Items
+                        AssemblyAdditionalItems::create([
+                            'assembly_id' => $request->id,
+                            'product_description' => $i['product_description'],
+                            'qty' => $i['qty'],
+                            'unit_id' => $i['unit_id'],
+                            'price_list' => $i['price_list'],
+                            'discount' => $i['discount'],
+                            'discount_price' => $i['discount_price'],
+                            'discount_type' => $i['discount_type'],
+                            'total_product_cost' => strval($additional_product_cost)
+                        ]);
+                    }
+                }
+            }
+
+            $grand_total_price = $total_inventory_price + $total_additional_price;
+
+            $assemblyInventory = AssemblyInventory::where('id', $request->id)->first();
+
+            if ($assemblyInventory) {
+                $assemblyInventory->description = $request->description;
+                $assemblyInventory->total_price = strval($grand_total_price);
+                $assemblyInventory->total_inventory_price = strval($total_inventory_price);
+                $assemblyInventory->total_additional_items_price = strval($total_additional_price);
+                $assemblyInventory->date = $request->date;
+                $assemblyInventory->status = $request->status;
+                $assemblyInventory->save();
+
+                // Get existing PICs for the inventory
+                $existingPics = AssemblyPIC::where('assembly_id', $request->id)->get()->keyBy('pic_id');
+
+                // Process PIC updates and creations
+                foreach ($request->pic_new as $pic) {
+                    if ($existingPics->has($pic['pic_id'])) {
+                        // Update existing PIC
+                        $existingPic = $existingPics->get($pic['pic_id']);
+                        $existingPic->update([
+                            'is_pic_internal' => $pic['is_pic_internal']
+                        ]);
+                    } else {
+                        // Create new PIC
+                        AssemblyPIC::create([
+                            'pic_id' => $pic['pic_id'],
+                            'assembly_id' => $request->id,
+                            'is_pic_internal' => $pic['is_pic_internal']
+                        ]);
+                    }
+                }
+
+                // Determine PICs to delete (those not in the `pic_new` array)
+                $picNewIds = array_column($request->pic_new, 'pic_id');
+                $picsToDelete = $existingPics->filter(function ($pic) use ($picNewIds) {
+                    return !in_array($pic->pic_id, $picNewIds);
+                })->pluck('id');
+
+                // Delete obsolete PICs
+                AssemblyPIC::whereIn('id', $picsToDelete)->delete();
+
+                DB::commit();
+                $response = [
+                    'data' => '',
+                    'meta' => [
+                        'message' => 'Successfully update assembly inventory.',
+                        'status_code' => Response::HTTP_OK
+                    ]
+                ];
+                return response()->json($response, Response::HTTP_OK);
+            }
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error("Failed to update assembly inventory : " . $e->getMessage());
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to update assembly inventory.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
+    }
+
     public function getAssemblyInventory(Request $request)
     {
         $perPage = $request->query('per_page', 10);
