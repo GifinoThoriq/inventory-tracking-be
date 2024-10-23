@@ -27,33 +27,33 @@ class AssemblyInventory extends Model
         "updated_at"
     ];
 
-    protected static function boot()
-    {
-        parent::boot();
+    // protected static function boot()
+    // {
+    //     parent::boot();
 
-        static::creating(function ($model) {
-            if (empty($model->no_ref)) {
-                $model->no_ref = $model->generateNoRef();
-            }
-        });
-    }
+    //     static::creating(function ($model) {
+    //         if (empty($model->no_ref)) {
+    //             $model->no_ref = $model->generateNoRef();
+    //         }
+    //     });
+    // }
 
-    public function generateNoRef()
-    {
-        $today = now()->format('Ymd');
-        $latestOrder = static::whereDate('created_at', now()->toDateString())
-            ->orderBy('no_ref', 'desc')
-            ->first();
+    // public function generateNoRef()
+    // {
+    //     $today = now()->format('Ymd');
+    //     $latestOrder = static::whereDate('created_at', now()->toDateString())
+    //         ->orderBy('no_ref', 'desc')
+    //         ->first();
 
-        if ($latestOrder && preg_match('/(\d+)$/', $latestOrder->no_ref, $matches)) {
-            $lastSequence = intval($matches[1]);
-        } else {
-            $lastSequence = 0;
-        }
+    //     if ($latestOrder && preg_match('/(\d+)$/', $latestOrder->no_ref, $matches)) {
+    //         $lastSequence = intval($matches[1]);
+    //     } else {
+    //         $lastSequence = 0;
+    //     }
 
-        $newSequence = str_pad($lastSequence + 1, 4, '0', STR_PAD_LEFT);
-        return 'IP-' . $today . '-' . $newSequence;
-    }
+    //     $newSequence = str_pad($lastSequence + 1, 4, '0', STR_PAD_LEFT);
+    //     return 'IP-' . $today . '-' . $newSequence;
+    // }
 
     public function pic()
     {

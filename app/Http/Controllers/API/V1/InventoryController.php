@@ -2054,6 +2054,7 @@ class InventoryController extends Controller
     public function createAssemblyInventory(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'no_ref' => 'required|string',
             'description' => 'required|string',
             'date' => 'required|date_format:Y-m-d',
             'status' => 'required|boolean',
@@ -2165,6 +2166,7 @@ class InventoryController extends Controller
 
             //Create PO
             $assemblyInventory = AssemblyInventory::create([
+                'no_ref' => $request->no_ref,
                 'description' => $request->description,
                 'total_inventory_price' => strval($total_inventory_price),
                 'total_additional_items_price' => strval($total_additional_price),
@@ -2239,6 +2241,7 @@ class InventoryController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'id' => 'required|string',
+            'no_ref' => 'required|string',
             'description' => 'required|string',
             'date' => 'required|date_format:Y-m-d',
             'status' => 'required|boolean',
@@ -2382,6 +2385,7 @@ class InventoryController extends Controller
             $assemblyInventory = AssemblyInventory::where('id', $request->id)->first();
 
             if ($assemblyInventory) {
+                $assemblyInventory->no_ref = $request->no_ref;
                 $assemblyInventory->description = $request->description;
                 $assemblyInventory->total_price = strval($grand_total_price);
                 $assemblyInventory->total_inventory_price = strval($total_inventory_price);
