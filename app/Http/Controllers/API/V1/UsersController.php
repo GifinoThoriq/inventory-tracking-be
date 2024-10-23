@@ -14,6 +14,7 @@ use App\Models\CustomerPIC;
 use App\Models\CustomerSector;
 use App\Models\Employee;
 use App\Models\EmployeeContract;
+use App\Models\Inventory;
 use App\Models\LoyalCustomerProgram;
 use App\Models\Supplier;
 use App\Models\SupplierContactPerson;
@@ -3385,6 +3386,22 @@ class UsersController extends Controller
             }
             $supplierProductIdOld = json_decode($request->input('supplier_product_id'), true);
             $productsIdToDelete = array_diff($supplierProductIdOld, $supplierProductIdNew);
+
+            $usedProductIdsInInventory = Inventory::whereIn('supplier_product_id', $productsIdToDelete)
+                ->pluck('supplier_product_id')
+                ->toArray();
+
+            if (!empty($usedProductIdsInInventory)) {
+                $supplier_product = SupplierProduct::where('id', $usedProductIdsInInventory[0])->first();
+                $response = [
+                    'data' => '',
+                    'meta' => [
+                        'message' => 'Failed to edit supplier. Supplier product ' . $supplier_product->name . ' is in used at inventory.',
+                        'status_code' => Response::HTTP_BAD_REQUEST
+                    ]
+                ];
+                return response()->json($response, Response::HTTP_BAD_REQUEST);
+            }
 
             // Delete obsolete supplier products
             SupplierProductMapping::where('supplier_id', $request->id)
