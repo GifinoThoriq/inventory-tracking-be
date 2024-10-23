@@ -301,6 +301,7 @@ class AwsCognitoAuthController extends Controller
         }
 
         if (!preg_match('/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/', $request->new_password)) {
+            Log::error('Failed to add new password: ' . $request->new_password);
             $response = [
                 'data' => '',
                 'meta' => [
