@@ -3105,7 +3105,7 @@ class UsersController extends Controller
             ],
             'pic_new.*.is_pic_internal' => 'required_with:pic_new|boolean',
             'supplier_products_new' => 'required',
-            'supplier_products_new.*.supplier_product_id' => [
+            'supplier_products_new.*.product_id' => [
                 'required_with:supplier_products_new',
                 'exists:supplier_product,id',
             ],
