@@ -14,7 +14,9 @@ class SupplierProductMapping extends Model
 
     protected $fillable = [
         'product_id',
-        'supplier_id'
+        'supplier_id',
+        'sub_category',
+        'manufacture'
     ];
 
     public function supplier()

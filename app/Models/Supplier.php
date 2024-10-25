@@ -27,8 +27,7 @@ class Supplier extends Model
         'website',
         'maps_url',
         'type',
-        'status',
-        'supplier_source_id'
+        'status'
     ];
 
     protected static function boot()
@@ -68,10 +67,10 @@ class Supplier extends Model
         return $this->hasMany(SupplierProductMapping::class, 'supplier_id', 'id');
     }
 
-    public function supplierSource()
-    {
-        return $this->belongsTo(SupplierSource::class, 'supplier_source_id', 'id');
-    }
+    // public function supplierSource()
+    // {
+    //     return $this->belongsTo(SupplierSource::class, 'supplier_source_id', 'id');
+    // }
 
     public function pic()
     {

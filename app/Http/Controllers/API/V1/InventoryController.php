@@ -22,6 +22,7 @@ use App\Models\POInventoryPIC;
 use App\Models\POItems;
 use App\Models\POLogs;
 use App\Models\POShippingPIC;
+use App\Models\UnitOfReport;
 use App\Models\Warehouse;
 use Exception;
 use Illuminate\Http\Request;
@@ -201,6 +202,124 @@ class InventoryController extends Controller
             'data' => $units,
             'meta' => [
                 'message' => 'Successfully get units.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function createUnitOfReport(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string',
+            'description' => 'required|string',
+            'code' => 'required|string|unique:unit_of_report,code',
+            'value' => 'required|string',
+            'unit_of_measurement_id' => 'required|exists:unit_of_measurement,id',
+            'dimension' => 'required|in:default,multiple,divide'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        DB::beginTransaction();
+        try {
+            $createUnit = UnitOfReport::create([
+                'name' => $request->name,
+                'code' => $request->code,
+                'value' => $request->value,
+                'description' => $request->description,
+                'unit_of_measurement_id' => $request->unit_of_measurement_id,
+                'dimension' => $request->dimension
+            ]);
+
+            if ($createUnit) {
+                DB::commit();
+                $response = [
+                    'data' => '',
+                    'meta' => [
+                        'message' => 'Successfully create unit of report.',
+                        'status_code' => Response::HTTP_OK
+                    ]
+                ];
+                return response()->json($response, Response::HTTP_OK);
+            }
+
+        } catch (Exception $e) {
+            DB::rollBack();
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to create create unit of report.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
+    }
+
+    public function updateUnitOfReport(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:unit_of_report,id',
+            'code' => [
+                'required',
+                'string',
+                Rule::unique('unit_of_report', 'code')->ignore($request->id)
+            ],
+            'name' => 'required|string',
+            'description' => 'required|string',
+            'value' => 'required|string',
+            'unit_of_measurement_id' => 'required|exists:unit_of_measurement,id',
+            'dimension' => 'required|in:default,multiple,divide'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $unit = UnitOfReport::where('id', $request->id)->first();
+        $unit->code = $request->code;
+        $unit->name = $request->name;
+        $unit->value = $request->value;
+        $unit->description = $request->description;
+        $unit->unit_of_measurement_id = $request->unit_of_measurement_id;
+        $unit->dimension = $request->dimension;
+        $unit->save();
+
+        $response = [
+            'data' => '',
+            'meta' => [
+                'message' => 'Successfully update unit of report.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function getUnitOfReport()
+    {
+        $units = UnitOfReport::with(['unit'])->orderBy('code', 'asc')->get();
+
+        $response = [
+            'data' => $units,
+            'meta' => [
+                'message' => 'Successfully get unit of report.',
                 'status_code' => Response::HTTP_OK
             ]
         ];
@@ -1364,7 +1483,6 @@ class InventoryController extends Controller
                                 'total_cost_per_product' => strval($total_product_cost)
                             ]);
                         }
-
                     } else {
                         // Add new PO Item
                         POItems::create([

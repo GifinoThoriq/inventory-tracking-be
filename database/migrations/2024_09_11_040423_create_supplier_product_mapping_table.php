@@ -15,6 +15,8 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->string('product_id');
             $table->string('supplier_id');
+            $table->string('sub_category');
+            $table->string('manufacture');
             $table->timestamps();
         });
     }

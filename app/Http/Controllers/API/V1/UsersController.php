@@ -2530,14 +2530,13 @@ class UsersController extends Controller
             'attachments.*' => 'required|file|max:10240',
             'profile_picture' => 'nullable|required_if:type,person',
             'profile_picture.*' => 'required_with:profile_picture|file|mimes:jpg,png|max:5120',
-            'supplier_product_id' => [
-                'required',
-                'min:1',
+            'supplier_product' => 'required',
+            'supplier_product.*.supplier_product_id' => [
+                'required_with:supplier_product',
+                'exists:supplier_product,id',
             ],
-            'supplier_product_id.*' => [
-                'distinct', // Ensure all the IDs in the array are distinct
-                'exists:supplier_product,id', // Optionally, you can check if the product IDs exist in the database
-            ],
+            'supplier_product.*.sub_category' => 'required_with:supplier_product|string',
+            'supplier_product.*.manufacture' => 'required_with:supplier_product|string',
             'pic' => 'required',
             'pic.*.pic_id' => [
                 'required_with:pic',
@@ -2637,8 +2636,7 @@ class UsersController extends Controller
                 'postal_code' => $request->postal_code,
                 'website' => $request->website,
                 'maps_url' => $request->maps_url,
-                'status' => $request->status,
-                'supplier_source_id' => $request->supplier_source_id,
+                'status' => $request->status
             ]);
 
             if ($createSupplier) {
@@ -2666,11 +2664,13 @@ class UsersController extends Controller
                     }
                 }
 
-                $supplierProduct = json_decode($request->input('supplier_product_id'), true);
-                foreach ($supplierProduct as $sp_id) {
+                $supplierProduct = json_decode($request->input('profile_picture'), true);
+                foreach ($supplierProduct as $sp) {
                     $createSupplierProducts = SupplierProductMapping::create([
-                        'product_id' => $sp_id,
-                        'supplier_id' => $createSupplier->id
+                        'product_id' => $sp['supplier_product_id'],
+                        'supplier_id' => $createSupplier->id,
+                        'sub_category' => $sp['sub_category'],
+                        'manufacture' => $sp['manufacture'],
                     ]);
                 }
 
@@ -2848,7 +2848,6 @@ class UsersController extends Controller
         if ($this->user->role_id == 1) {
             $suppliers = Supplier::with([
                 'pic.employee',
-                'supplierSource',
                 'contactPerson.pic.employee',
                 'supplierProducts.product',
                 'attachments',
@@ -2863,7 +2862,6 @@ class UsersController extends Controller
             })
                 ->with([
                     'pic.employee',
-                    'supplierSource',
                     'contactPerson.pic.employee',
                     'supplierProducts.product',
                     'attachments',
@@ -2890,6 +2888,8 @@ class UsersController extends Controller
                     'product_id' => $supplierProduct->product_id,
                     'product_name' => $supplierProduct->product->name ?? null,
                     'product_description' => $supplierProduct->product->description ?? null,
+                    'sub_category' => $supplierProduct->sub_category,
+                    'manufacture' => $supplierProduct->manufacture,
                 ];
             });
 
@@ -2974,7 +2974,6 @@ class UsersController extends Controller
                 'updated_at' => $supplier->updated_at,
                 'pic' => $pic,
                 'supplier_products' => $supplierProducts,
-                'supplier_source' => $supplier->supplierSource,
                 'attachments' => $attachments,
                 'contact_person' => $contactPerson
             ];
@@ -3107,22 +3106,13 @@ class UsersController extends Controller
                 }
             ],
             'pic_new.*.is_pic_internal' => 'required_with:pic_new|boolean',
-            'supplier_product_id' => [
-                'required',
-                'min:1',
+            'supplier_products_new' => 'required',
+            'supplier_products_new.*.supplier_product_id' => [
+                'required_with:supplier_products_new',
+                'exists:supplier_product,id',
             ],
-            'supplier_product_id.*' => [
-                'distinct', // Ensure all the IDs in the array are distinct
-                'exists:supplier_product,id', // Optionally, you can check if the product IDs exist in the database
-            ],
-            'supplier_products_new' => [
-                'required',
-                'min:1',
-            ],
-            'supplier_products_new.*' => [
-                'distinct', // Ensure all the IDs in the array are distinct
-                'exists:supplier_product,id', // Optionally, you can check if the product IDs exist in the database
-            ],
+            'supplier_products_new.*.sub_category' => 'required_with:supplier_products_new|string',
+            'supplier_products_new.*.manufacture' => 'required_with:supplier_products_new|string',
             'contactPerson' => 'required',
             'contactPerson.*.cp_id' => 'nullable|exists:supplier_contact_person,id',
             'contactPerson.*.cp_name' => 'required_with:contactPerson|string',
@@ -3374,18 +3364,31 @@ class UsersController extends Controller
                 ->keyBy('product_id');
 
             // Process new and existing supplier products
-            $supplierProductIdNew = json_decode($request->input('supplier_products_new'), true);
-            foreach ($supplierProductIdNew as $productIdNew) {
-                if (!$existingProducts->has($productIdNew)) {
+            $supplierProductNew = json_decode($request->input('supplier_products_new'), true);
+            foreach ($supplierProductNew as $product) {
+                if ($existingProducts->has($product['product_id'])) {
+                    //Update existing supplier product
+                    $existingProduct = $existingProducts->get($product['product_id']);
+                    $existingProduct->update([
+                        'sub_category' => $product['sub_category'],
+                        'manufacture' => $product['manufacture']
+                    ]);
+
+                } else {
                     // Create new mapping if the product does not exist in current supplier mappings
                     SupplierProductMapping::create([
-                        'product_id' => $productIdNew,
+                        'product_id' => $product['product_id'],
                         'supplier_id' => $request->id,
+                        'sub_category' => $product['sub_category'],
+                        'manufacture' => $product['manufacture'],
                     ]);
                 }
             }
-            $supplierProductIdOld = json_decode($request->input('supplier_product_id'), true);
-            $productsIdToDelete = array_diff($supplierProductIdOld, $supplierProductIdNew);
+
+            $supplierProductNewIds = array_column($supplierProductNew, 'product_id');
+            $productsIdToDelete = $existingProducts->filter(function ($product) use ($supplierProductNewIds) {
+                return !in_array($product->product_id, $supplierProductNewIds);
+            })->pluck('product_id');
 
             $usedProductIdsInInventory = Inventory::whereIn('supplier_product_id', $productsIdToDelete)
                 ->pluck('supplier_product_id')
@@ -3764,7 +3767,6 @@ class UsersController extends Controller
 
         $query = Supplier::with([
             'pic.employee',
-            'supplierSource',
             'contactPerson.pic.employee',
             'supplierProducts.product',
             'attachments',
@@ -3822,6 +3824,8 @@ class UsersController extends Controller
                     'product_id' => $supplierProduct->product_id,
                     'product_name' => $supplierProduct->product->name ?? null,
                     'product_description' => $supplierProduct->product->description ?? null,
+                    'sub_category' => $supplierProduct->sub_category,
+                    'manufacture' => $supplierProduct->manufacture,
                 ];
             });
 
@@ -3906,7 +3910,6 @@ class UsersController extends Controller
                 'updated_at' => $supplier->updated_at,
                 'pic' => $pic,
                 'supplier_products' => $supplierProducts,
-                'supplier_source' => $supplier->supplierSource,
                 'attachments' => $attachments,
                 'contact_person' => $contactPerson
             ];
@@ -3953,7 +3956,6 @@ class UsersController extends Controller
         if ($request->filled('search')) {
             $suppliers = Supplier::with([
                 'pic.employee',
-                'supplierSource',
                 'contactPerson.pic.employee',
                 'supplierProducts.product',
                 'attachments',
@@ -3964,7 +3966,6 @@ class UsersController extends Controller
         } else {
             $suppliers = Supplier::with([
                 'pic.employee',
-                'supplierSource',
                 'contactPerson.pic.employee',
                 'supplierProducts.product',
                 'attachments',
@@ -3989,6 +3990,8 @@ class UsersController extends Controller
                     'product_id' => $supplierProduct->product_id,
                     'product_name' => $supplierProduct->product->name ?? null,
                     'product_description' => $supplierProduct->product->description ?? null,
+                    'sub_category' => $supplierProduct->sub_category,
+                    'manufacture' => $supplierProduct->manufacture,
                 ];
             });
 
@@ -4073,7 +4076,6 @@ class UsersController extends Controller
                 'updated_at' => $supplier->updated_at,
                 'pic' => $pic,
                 'supplier_products' => $supplierProducts,
-                'supplier_source' => $supplier->supplierSource,
                 'attachments' => $attachments,
                 'contact_person' => $contactPerson
             ];
