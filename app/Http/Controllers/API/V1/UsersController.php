@@ -3353,7 +3353,6 @@ class UsersController extends Controller
             $supplier->website = $request->website;
             $supplier->maps_url = $request->maps_url;
             $supplier->status = $request->status;
-            $supplier->supplier_source_id = $request->supplier_source_id;
             $supplier->save();
 
             // Get existing supplier products for the supplier
