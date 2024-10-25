@@ -2663,7 +2663,7 @@ class UsersController extends Controller
                     }
                 }
 
-                $supplierProduct = json_decode($request->input('profile_picture'), true);
+                $supplierProduct = json_decode($request->input('supplier_product'), true);
                 foreach ($supplierProduct as $sp) {
                     $createSupplierProducts = SupplierProductMapping::create([
                         'product_id' => $sp['supplier_product_id'],
