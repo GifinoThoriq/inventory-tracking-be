@@ -3370,7 +3370,6 @@ class UsersController extends Controller
                         'sub_category' => $product['sub_category'],
                         'manufacture' => $product['manufacture']
                     ]);
-
                 } else {
                     // Create new mapping if the product does not exist in current supplier mappings
                     SupplierProductMapping::create([
@@ -3461,6 +3460,7 @@ class UsersController extends Controller
             }
 
             foreach ($request->contactPerson as $cp) {
+                $new_cp = false;
                 if (isset($cp['cp_id'])) {
                     // Update existing contact person
                     $contactPerson = SupplierContactPerson::find($cp['cp_id']);
@@ -3542,38 +3542,53 @@ class UsersController extends Controller
                         'postal_code' => $cp['cp_postal_code'],
                         'is_pic_company' => $cp['is_pic_company']
                     ]);
+                    $new_cp = true;
                 }
 
+                //Handle PIC
                 if ($supplier->type == 'company') {
-                    // Process PICs for the contact person
-                    $existingContactPersonPics = SupplierContactPersonPIC::where('contact_person_id', $contactPerson->id)
-                        ->get()->keyBy('pic_id');
+                    if ($new_cp == false) {
+                        // Process PICs for the contact person
+                        $existingContactPersonPics = SupplierContactPersonPIC::where('contact_person_id', $contactPerson->id)
+                            ->get()->keyBy('pic_id');
 
-                    $cp_pic_new = json_decode($cp['cp_pic_new'], true);
-                    foreach ($cp_pic_new as $cpPicNew) {
-                        if ($existingContactPersonPics->has($cpPicNew['pic_id'])) {
-                            // Update existing contactPerson PIC
-                            $existingCpPic = $existingContactPersonPics->get($cpPicNew['pic_id']);
-                            $existingCpPic->update([
-                                'is_pic_head' => $cpPicNew['is_pic_head']
-                            ]);
-                        } else {
-                            // Create new contactPerson PIC
+                        $cp_pic_new = json_decode($cp['cp_pic_new'], true);
+                        foreach ($cp_pic_new as $cpPicNew) {
+                            if ($existingContactPersonPics->has($cpPicNew['pic_id'])) {
+                                // Update existing contactPerson PIC
+                                $existingCpPic = $existingContactPersonPics->get($cpPicNew['pic_id']);
+                                $existingCpPic->update([
+                                    'is_pic_head' => $cpPicNew['is_pic_head']
+                                ]);
+                            } else {
+                                // Create new contactPerson PIC
+                                SupplierContactPersonPIC::create([
+                                    'contact_person_id' => $contactPerson->id,
+                                    'pic_id' => $cpPicNew['pic_id'],
+                                    'is_pic_head' => $cpPicNew['is_pic_head']
+                                ]);
+                            }
+                        }
+
+                        $cpPicNewIds = array_column($cp_pic_new, 'pic_id');
+                        $cpPicsToDelete = $existingContactPersonPics->filter(function ($cpPic) use ($cpPicNewIds) {
+                            return !in_array($cpPic->pic_id, $cpPicNewIds);
+                        })->pluck('id');
+
+                        // Delete obsolete PICs for the contactPerson
+                        SupplierContactPersonPIC::whereIn('id', $cpPicsToDelete)->delete();
+
+                        //If New CP
+                    } else {
+                        $cp_pic_new = json_decode($cp['cp_pic_new'], true);
+                        foreach ($cp_pic_new as $cpPicNew) {
                             SupplierContactPersonPIC::create([
-                                'contact_person_id' => $contactPerson->id,
+                                'contact_person_id' => $createContactPerson->id,
                                 'pic_id' => $cpPicNew['pic_id'],
                                 'is_pic_head' => $cpPicNew['is_pic_head']
                             ]);
                         }
                     }
-
-                    $cpPicNewIds = array_column($cp_pic_new, 'pic_id');
-                    $cpPicsToDelete = $existingContactPersonPics->filter(function ($cpPic) use ($cpPicNewIds) {
-                        return !in_array($cpPic->pic_id, $cpPicNewIds);
-                    })->pluck('id');
-
-                    // Delete obsolete PICs for the contactPerson
-                    SupplierContactPersonPIC::whereIn('id', $cpPicsToDelete)->delete();
                 } else {
                     // Get existing PICs for the supplier contact person
                     $existingPics = SupplierContactPersonPIC::where('contact_person_id', $contactPerson->id)
@@ -3607,6 +3622,121 @@ class UsersController extends Controller
                     // Delete obsolete PICs
                     SupplierContactPersonPIC::whereIn('id', $picsToDelete)->delete();
                 }
+
+                //Handle Attachments
+                if ($supplier->type == 'company') {
+                    if ($new_cp == false) {
+                        foreach ($cp['cp_attachments'] as $attachment) {
+                            if (empty($attachment['id'])) {
+                                if (isset($attachment['attachment_file'])) {
+                                    $file = $attachment['attachment_file'];
+                                    $fileName = $file->getClientOriginalName();
+                                    $path = $file->storeAs(
+                                        "suppliers/{$supplier->supplier_pid}/contact-person/{$contactPerson->cp_pid}/attachments",
+                                        $fileName,
+                                        's3'
+                                    );
+
+                                    // Create a new attachment record in the database
+                                    $contactPerson->attachments()->create([
+                                        'attachment_path' => $path,
+                                        'type' => 'identity_document'
+                                    ]);
+                                } else {
+                                    Log::error('Invalid contact person attachment:', ['file' => $attachment['attachment_file']]);
+                                }
+                            }
+                        }
+
+                        //Delete CP attachment
+                        $cpIdsToDeleteAttachment = json_decode($cp['cp_attachmentDeleteIds'], true);
+                        foreach ($cpIdsToDeleteAttachment as $attachment_id) {
+                            $existingAttachment = $contactPerson->attachments()->find($attachment_id);
+                            $oldFilePath = $existingAttachment->attachment_path;
+                            Storage::disk('s3')->delete($oldFilePath);
+                            $existingAttachment->delete();
+                        }
+                    } else {
+                        foreach ($cp['cp_attachments'] as $attachment) {
+                            if (empty($attachment['id'])) {
+                                if (isset($attachment['attachment_file'])) {
+                                    $file = $attachment['attachment_file'];
+                                    $fileName = $file->getClientOriginalName();
+                                    $path = $file->storeAs(
+                                        "suppliers/{$supplier->supplier_pid}/contact-person/{$createContactPerson->cp_pid}/attachments",
+                                        $fileName,
+                                        's3'
+                                    );
+
+                                    // Create a new attachment record in the database
+                                    $createContactPerson->attachments()->create([
+                                        'attachment_path' => $path,
+                                        'type' => 'identity_document'
+                                    ]);
+                                } else {
+                                    Log::error('Invalid contact person attachment:', ['file' => $attachment['attachment_file']]);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                //Handle Profile Pict
+                if ($new_cp == false) {
+                    foreach ($cp['cp_profile_picture'] as $profilePicture) {
+                        if (empty($profilePicture['id'])) {
+                            if (isset($profilePicture['profile_picturefile'])) {
+                                $file = $profilePicture['profile_picturefile'];
+                                $fileName = $file->getClientOriginalName();
+                                $path = $file->storeAs(
+                                    "suppliers/{$supplier->supplier_pid}/contact-person/{$contactPerson->cp_pid}/profile_pictures",
+                                    $fileName,
+                                    's3'
+                                );
+
+                                // Create a new profilePicture record in the database
+                                $contactPerson->profilePicture()->create([
+                                    'attachment_path' => $path,
+                                    'type' => 'profile_picture'
+                                ]);
+                            } else {
+                                Log::error('Invalid contact person profile picture:', ['file' => $profilePicture['profile_picturefile']]);
+                            }
+                        }
+                    }
+
+                    //Delete CP profile picture
+                    $cpIdsToDeleteProfilePicture = json_decode($cp['cp_profile_pictureDeleteIds'], true);
+                    foreach ($cpIdsToDeleteProfilePicture as $pp_id) {
+                        $existingAttachment = $contactPerson->profilePicture()->find($pp_id);
+                        $oldFilePath = $existingAttachment->attachment_path;
+                        Storage::disk('s3')->delete($oldFilePath);
+                        $existingAttachment->delete();
+                    }
+
+                } else {
+                    foreach ($cp['cp_profile_picture'] as $profilePicture) {
+                        if (empty($profilePicture['id'])) {
+                            if (isset($profilePicture['profile_picturefile'])) {
+                                $file = $profilePicture['profile_picturefile'];
+                                $fileName = $file->getClientOriginalName();
+                                $path = $file->storeAs(
+                                    "suppliers/{$supplier->supplier_pid}/contact-person/{$createContactPerson->cp_pid}/profile_pictures",
+                                    $fileName,
+                                    's3'
+                                );
+
+                                // Create a new profilePicture record in the database
+                                $createContactPerson->profilePicture()->create([
+                                    'attachment_path' => $path,
+                                    'type' => 'profile_picture'
+                                ]);
+                            } else {
+                                Log::error('Invalid contact person profile picture:', ['file' => $profilePicture['profile_picturefile']]);
+                            }
+                        }
+                    }
+                }
             }
 
             // Get existing PICs for the supplier
@@ -3639,71 +3769,6 @@ class UsersController extends Controller
 
             // Delete obsolete PICs
             SupplierPIC::whereIn('id', $picsToDelete)->delete();
-
-            if ($supplier->type == 'company') {
-                foreach ($cp['cp_attachments'] as $attachment) {
-                    if (empty($attachment['id'])) {
-                        if (isset($attachment['attachment_file'])) {
-                            $file = $attachment['attachment_file'];
-                            $fileName = $file->getClientOriginalName();
-                            $path = $file->storeAs(
-                                "suppliers/{$supplier->supplier_pid}/contact-person/{$contactPerson->cp_pid}/attachments",
-                                $fileName,
-                                's3'
-                            );
-
-                            // Create a new attachment record in the database
-                            $contactPerson->attachments()->create([
-                                'attachment_path' => $path,
-                                'type' => 'identity_document'
-                            ]);
-                        } else {
-                            Log::error('Invalid contact person attachment:', ['file' => $attachment['attachment_file']]);
-                        }
-                    }
-                }
-
-                //Delete CP attachment
-                $cpIdsToDeleteAttachment = json_decode($cp['cp_attachmentDeleteIds'], true);
-                foreach ($cpIdsToDeleteAttachment as $attachment_id) {
-                    $existingAttachment = $contactPerson->attachments()->find($attachment_id);
-                    $oldFilePath = $existingAttachment->attachment_path;
-                    Storage::disk('s3')->delete($oldFilePath);
-                    $existingAttachment->delete();
-                }
-            }
-
-            //Handle profile pict
-            foreach ($cp['cp_profile_picture'] as $profilePicture) {
-                if (empty($profilePicture['id'])) {
-                    if (isset($profilePicture['profile_picturefile'])) {
-                        $file = $profilePicture['profile_picturefile'];
-                        $fileName = $file->getClientOriginalName();
-                        $path = $file->storeAs(
-                            "suppliers/{$supplier->supplier_pid}/contact-person/{$contactPerson->cp_pid}/profile_pictures",
-                            $fileName,
-                            's3'
-                        );
-
-                        // Create a new profilePicture record in the database
-                        $contactPerson->profilePicture()->create([
-                            'attachment_path' => $path,
-                            'type' => 'profile_picture'
-                        ]);
-                    } else {
-                        Log::error('Invalid contact person profile picture:', ['file' => $profilePicture['profile_picturefile']]);
-                    }
-                }
-            }
-
-            //Delete CP profile picture
-            $cpIdsToDeleteProfilePicture = json_decode($cp['cp_profile_pictureDeleteIds'], true);
-            foreach ($cpIdsToDeleteProfilePicture as $pp_id) {
-                $existingAttachment = $contactPerson->profilePicture()->find($pp_id);
-                $oldFilePath = $existingAttachment->attachment_path;
-                Storage::disk('s3')->delete($oldFilePath);
-                $existingAttachment->delete();
-            }
 
             DB::commit();
             $response = [
