@@ -711,6 +711,7 @@ class InventoryController extends Controller
             'inventory_items_new.*.discount_2' => 'required_with:inventory_items_new|string',
             'inventory_items_new.*.discount_type_2' => 'required_with:inventory_items_new|in:percent,price',
             'inventory_items_new.*.price_factor' => 'required_with:inventory_items_new|string',
+            'inventory_items_new.*.qty' => 'required_with:inventory_items_new|string',
             'inventory_items_delete_ids' => 'nullable',
         ]);
 
