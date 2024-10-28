@@ -820,13 +820,13 @@ class InventoryController extends Controller
                     $inventory_item->supplier_id = $item['supplier_id'];
                     $inventory_item->discount_1 = $item['discount_1'];
                     $inventory_item->discount_type_1 = $item['discount_type_1'];
-                    $inventory_item->product_cost_1 = $item['product_cost_1'];
+                    $inventory_item->product_cost_1 = $product_cost_1;
                     $inventory_item->discount_2 = $item['discount_2'];
                     $inventory_item->discount_type_2 = $item['discount_type_2'];
-                    $inventory_item->product_cost_2 = $item['product_cost_2'];
+                    $inventory_item->product_cost_2 = $product_cost_2;
                     $inventory_item->price_factor = $item['price_factor'];
                     $inventory_item->qty = $item['qty'];
-                    $inventory_item->selling_price = $item['selling_price'];
+                    $inventory_item->selling_price = $selling_price;
                     $inventory_item->save();
                 } else {
                     $create_item = InventoryItemMapping::create([
