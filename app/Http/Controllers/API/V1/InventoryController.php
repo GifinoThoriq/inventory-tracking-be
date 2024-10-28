@@ -474,7 +474,7 @@ class InventoryController extends Controller
                 'required_with:inventory_items',
                 'string',
                 function ($attribute, $value, $fail) use ($request) {
-                    $supplier_ids = array_column($request->supplier_id, 'supplier_id');
+                    $supplier_ids = array_column($request->inventory_items, 'supplier_id');
                     if (count(array_filter($supplier_ids)) !== count(array_unique(array_filter($supplier_ids)))) {
                         $fail('The ' . $attribute . ' has select duplicate supplier.');
                     }
@@ -2115,7 +2115,7 @@ class InventoryController extends Controller
     {
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
-        $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'po_additional_items.unit', 'logs', 'billing_pic', 'shipping_pic', 'billing'])
+        $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.inventory', 'po_additional_items.unit', 'logs', 'billing_pic', 'shipping_pic', 'billing'])
             ->when($request->type === 'stock', function ($query) {
                 $query->with('shipping');
             })
