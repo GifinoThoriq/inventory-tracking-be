@@ -613,6 +613,7 @@ class InventoryController extends Controller
 
             $inventory_items = $inventory->inventory_items->map(function ($item) {
                 return [
+                    'id' => $item->id,
                     'inventory_id' => $item->inventory_id,
                     'supplier' =>  $item->supplier,
                     'discount_1' =>  $item->discount_1,
