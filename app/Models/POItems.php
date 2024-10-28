@@ -14,12 +14,10 @@ class POItems extends Model
 
     protected $fillable = [
         'po_id',
-        'inventory_id',
+        'inventory_item_id',
         'qty',
-        'product_cost',
         'discount_type',
         'discount',
-        'discount_price',
         'total_cost_per_product'
     ];
 
@@ -30,7 +28,7 @@ class POItems extends Model
 
     public function inventory()
     {
-        return $this->belongsTo(Inventory::class, 'inventory_id', 'id');
+        return $this->belongsTo(InventoryItemMapping::class, 'inventory_item_id', 'id');
     }
 
 }

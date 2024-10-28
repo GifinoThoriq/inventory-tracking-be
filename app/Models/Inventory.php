@@ -13,22 +13,20 @@ class Inventory extends Model
     protected $table = 'inventory';
 
     protected $fillable = [
-        'name',
         'code',
+        'alias',
         'description',
         'unit_id',
+        'unit_report_id',
         'supplier_product_id',
-        'supplier_id',
+        'sub_category',
+        'manufacturer',
         'price_list',
-        'discount',
-        'discount_price',
         'tax',
-        'discount_type',
-        'product_cost',
-        'price_factor',
-        'selling_price',
-        'status',
-        'qty'
+        'inventory_source',
+        'hs_code',
+        'attachment_path',
+        'status'
     ];
 
     protected $hidden = [
@@ -41,9 +39,9 @@ class Inventory extends Model
         return $this->hasMany(POInventory::class, 'inventory_id', 'id');
     }
 
-    public function pic()
+    public function inventory_items()
     {
-        return $this->hasMany(InventoryPIC::class, 'inventory_id', 'id');
+        return $this->hasMany(InventoryItemMapping::class, 'inventory_id', 'id');
     }
 
     public function unit()
@@ -51,13 +49,13 @@ class Inventory extends Model
         return $this->belongsTo(Unit::class, 'unit_id', 'id');
     }
 
+    public function unit_report()
+    {
+        return $this->belongsTo(UnitOfReport::class, 'unit_report_id', 'id');
+    }
+
     public function supplierProduct()
     {
         return $this->belongsTo(SupplierProduct::class, 'supplier_product_id', 'id');
-    }
-
-    public function supplier()
-    {
-        return $this->belongsTo(Supplier::class, 'supplier_id', 'id');
     }
 }

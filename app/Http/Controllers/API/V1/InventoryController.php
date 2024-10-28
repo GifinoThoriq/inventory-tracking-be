@@ -13,6 +13,7 @@ use App\Models\AssemblyInventory;
 use App\Models\AssemblyItems;
 use App\Models\AssemblyPIC;
 use App\Models\BillingAddress;
+use App\Models\InventoryItemMapping;
 use App\Models\InventoryPhotos;
 use App\Models\InventoryPIC;
 use App\Models\POAdditionalItems;
@@ -28,6 +29,7 @@ use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
@@ -252,7 +254,6 @@ class InventoryController extends Controller
                 ];
                 return response()->json($response, Response::HTTP_OK);
             }
-
         } catch (Exception $e) {
             DB::rollBack();
             $response = [
@@ -320,6 +321,21 @@ class InventoryController extends Controller
             'data' => $units,
             'meta' => [
                 'message' => 'Successfully get unit of report.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function getUnitOfReportByMeasurement($id)
+    {
+        $units = UnitOfReport::where('unit_of_measurement_id', $id)
+            ->with(['unit'])->orderBy('code', 'asc')->get();
+
+        $response = [
+            'data' => $units,
+            'meta' => [
+                'message' => 'Successfully get unit of report by measurement.',
                 'status_code' => Response::HTTP_OK
             ]
         ];
@@ -439,32 +455,36 @@ class InventoryController extends Controller
     public function createInventory(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'name' => 'required|string',
             'code' => 'required|string|unique:inventory,code',
             'description' => 'required|string',
+            'alias' => 'required|string',
             'unit_id' => 'required|exists:unit_of_measurement,id',
+            'unit_report_id' => 'required|exists:unit_of_report,id',
             'supplier_product_id' => 'required|exists:supplier_product,id',
-            'supplier_id' => 'required|exists:suppliers,id',
+            'sub_category' => 'required|string',
+            'manufacturer' => 'required|string',
             'price_list' => 'required',
-            'discount' => 'nullable|string',
-            'discount_price' => 'nullable|string',
             'tax' => 'nullable|string',
-            'discount_type' => 'required|in:percent,price',
-            'price_factor' => 'required',
+            'inventory_source' => 'required|in:local,import',
+            'hs_code' => 'nullable|string',
             'status' => 'required|boolean',
-            'pic' => 'required',
-            'pic.*.pic_id' => [
-                'required_with:pic',
+            'attachment' => 'required|file|max:10240',
+            'inventory_items' => 'required',
+            'inventory_items.*.supplier_id' => [
+                'required_with:inventory_items',
                 'string',
-                'exists:employee,user_id',
                 function ($attribute, $value, $fail) use ($request) {
-                    $pics = array_column($request->pic, 'pic_id');
-                    if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
-                        $fail('The ' . $attribute . ' has selected duplicate PIC.');
+                    $supplier_ids = array_column($request->supplier_id, 'supplier_id');
+                    if (count(array_filter($supplier_ids)) !== count(array_unique(array_filter($supplier_ids)))) {
+                        $fail('The ' . $attribute . ' has select duplicate supplier.');
                     }
                 }
             ],
-            'pic.*.is_pic_internal' => 'required_with:pic|boolean',
+            'inventory_items.*.discount_1' => 'required_with:inventory_items|string',
+            'inventory_items.*.discount_type_1' => 'required_with:inventory_items|in:percent,price',
+            'inventory_items.*.discount_2' => 'required_with:inventory_items|string',
+            'inventory_items.*.discount_type_2' => 'required_with:inventory_items|in:percent,price',
+            'inventory_items.*.price_factor' => 'required_with:inventory_items|string'
         ]);
 
         if ($validator->fails()) {
@@ -481,79 +501,89 @@ class InventoryController extends Controller
         DB::beginTransaction();
 
         try {
-            $discount = $request->input('discount');
-            $discount_price = $request->input('discount_price');
-            $tax = $request->input('tax');
-            $price_list = floatval($request->price_list);
-
-            if ($discount != '0') {
-                $discount = floatval($discount);
-                $discount_price = 0;
-                $product_cost = Calculation::calculateProductCostAfterDiscount($price_list, $discount);
-            } elseif ($discount_price != '0') {
-                $discount_price = floatval($discount_price);
-                $discount = 0;
-                $product_cost = Calculation::calculateProductCostAfterDiscountPrice($price_list, $discount_price);
-            } else {
-                $product_cost = strval($price_list);
-                $discount = 0;
-                $discount_price = 0;
+            //Store attachment to S3
+            if ($request->hasFile('attachment')) {
+                $attachment = $request->file('attachment');
+                if ($attachment->isValid()) {
+                    $fileName = $attachment->getClientOriginalName();
+                    $path = $attachment->storeAs(
+                        "inventories/{$request->code}/attachment",
+                        $fileName,
+                        's3'
+                    );
+                } else {
+                    Log::error('Invalid supplier attachment:', ['file' => $attachment]);
+                }
             }
 
-            if ($tax != '0') {
-                $tax = floatval($tax);
-                $cost = floatval($product_cost);
-                $product_cost = Calculation::calculateProductCostAfterTax($cost, $tax);
-            }
-
-            Log::info('Price List = ' . $request->price_list);
-            Log::info('Tax = ' . strval($tax));
-            Log::info('Discount = ' . strval($discount));
-            Log::info('Discount Price = ' . strval($discount_price));
-            Log::info('Product Cost = ' . $product_cost);
-            $selling_price = Calculation::calculateSellingPrice(floatval($product_cost), floatval($request->price_factor));
-
-            Log::info('Selling Price = ' . $selling_price);
             //Add inventory
             $createInventory = Inventory::create([
-                'name' => $request->name,
                 'code' => $request->code,
                 'description' => $request->description,
+                'alias' => $request->alias,
+                'sub_category' => $request->sub_category,
+                'manufacturer' => $request->manufacturer,
                 'unit_id' => $request->unit_id,
+                'unit_report_id' => $request->unit_report_id,
                 'supplier_product_id' => $request->supplier_product_id,
-                'supplier_id' => $request->supplier_id,
-                'discount' => strval($discount),
-                'discount_price' => strval($discount_price),
-                'tax' => strval($tax),
-                'discount_type' => $request->discount_type,
+                'tax' => $request->tax,
+                'inventory_source' => $request->inventory_source,
                 'price_list' => $request->price_list,
-                'product_cost' => $product_cost,
-                'price_factor' => $request->price_factor,
-                'selling_price' => $selling_price,
+                'hs_code' => $request->hs_code,
+                'attachment_path' => $path,
                 'status' => $request->status,
-                'qty' => 0
             ]);
 
-            if ($createInventory) {
-                //Create Inventory PIC
-                foreach ($request->pic as $p) {
-                    $createPic = InventoryPIC::create([
-                        'pic_id' => $p['pic_id'],
-                        'inventory_id' => $createInventory->id,
-                        'is_pic_internal' => $p['is_pic_internal']
-                    ]);
+            foreach ($request->inventory_items as $item) {
+                $selling_price = 0;
+                $discount_1 = $item['discount_1'];
+                $discount_2 = $item['discount_2'];
+
+                if ($discount_1 != '0' && $item['discount_type_1'] == 'percent') {
+                    $product_cost_1 = Calculation::calculateProductCostAfterDiscount(floatval($request->price_list), floatval($discount_1));
+                } elseif ($discount_1 != '0' && $item['discount_type_1'] == 'price') {
+                    $product_cost_1 = Calculation::calculateProductCostAfterDiscountPrice(floatval($request->price_list), floatval($discount_1));
                 }
 
-                DB::commit();
-                $response = [
-                    'data' => '',
-                    'meta' => [
-                        'message' => 'Inventory added successfully.',
-                        'status_code' => Response::HTTP_OK
-                    ]
-                ];
-                return response()->json($response, Response::HTTP_OK);
+                if ($discount_2 != '0' && $item['discount_type_2'] == 'percent') {
+                    $product_cost_2 = Calculation::calculateProductCostAfterDiscount(floatval($product_cost_1), floatval($discount_2));
+                } elseif ($discount_2 != '0' && $item['discount_type_2'] == 'price') {
+                    $product_cost_2 = Calculation::calculateProductCostAfterDiscountPrice(floatval($product_cost_1), floatval($discount_2));
+                }
+
+                $selling_price = floatval($product_cost_2) * floatval($item['price_factor']);
+
+                if ($request->tax != '0') {
+                    $tax = floatval($request->tax);
+                    $selling_price = Calculation::calculateProductCostAfterTax($selling_price, $tax);
+                } else {
+                    $selling_price = strval($selling_price);
+                }
+
+                $create_item = InventoryItemMapping::create([
+                    'inventory_id' => $createInventory->id,
+                    'supplier_id' => $item['supplier_id'],
+                    'discount_1' => $item['discount_1'],
+                    'discount_type_1' => $item['discount_type_1'],
+                    'product_cost_1' => $product_cost_1,
+                    'discount_2' => $item['discount_2'],
+                    'discount_type_2' => $item['discount_type_2'],
+                    'product_cost_2' => $product_cost_2,
+                    'price_factor' => $item['price_factor'],
+                    'qty' => 0,
+                    'selling_price' => $selling_price,
+                ]);
             }
+
+            DB::commit();
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Inventory added successfully.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
         } catch (Exception $e) {
             DB::rollBack();
             Log::error("Failed to add inventory : " . $e);
@@ -573,42 +603,27 @@ class InventoryController extends Controller
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
 
-        $inventory = Inventory::with(['pic.employee', 'unit', 'supplierProduct', 'supplier.supplierSource'])
+        $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct'])
             ->orderBy('code', 'asc')
             ->paginate($perPage, ['*'], 'page', $page);
 
         $data = $inventory->map(function ($inventory) {
-            // Map the PIC information
-            $pic = $inventory->pic->map(function ($pic) {
-                return [
-                    'pic_id' => $pic->pic_id,
-                    'is_pic_internal' => $pic->is_pic_internal,
-                    'name' => $pic->employee->name,
-                ];
-            });
-
             return [
                 'id' => $inventory->id,
-                'name' => $inventory->name,
                 'code' => $inventory->code,
+                'alias' => $inventory->alias,
                 'description' => $inventory->description,
-                'unit_id' => $inventory->unit_id,
-                'supplier_product_id' => $inventory->supplier_product_id,
-                'supplier_id' => $inventory->supplier_id,
-                'price_list' => $inventory->price_list,
-                'discount' => $inventory->discount,
-                'discount_price' => $inventory->discount_price,
-                'tax' => $inventory->tax,
-                'discount_type' => $inventory->discount_type,
-                'product_cost' => $inventory->product_cost,
-                'price_factor' => $inventory->price_factor,
-                'selling_price' => $inventory->selling_price,
-                'status' => $inventory->status,
-                'qty' => $inventory->qty,
-                'pic' => $pic,
                 'unit' => $inventory->unit,
+                'unit_report' => $inventory->unit_report,
                 'supplier_product' => $inventory->supplierProduct,
-                'supplier' => $inventory->supplier
+                'sub_category' => $inventory->sub_category,
+                'manufacturer' => $inventory->manufacturer,
+                'price_list' => $inventory->price_list,
+                'tax' => $inventory->tax,
+                'inventory_source' => $inventory->inventory_source,
+                'hs_code' => $inventory->hs_code,
+                'attachment_path' => $inventory->attachment_path,
+                'status' => $inventory->status
             ];
         });
 
@@ -632,35 +647,37 @@ class InventoryController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'id' => 'required|string',
-            'name' => 'required|string',
-            'code' => [
-                'required',
-                'string',
-                Rule::unique('inventory', 'code')->ignore($request->id),
-            ],
             'description' => 'required|string',
+            'alias' => 'required|string',
             'unit_id' => 'required|exists:unit_of_measurement,id',
+            'unit_report_id' => 'required|exists:unit_of_report,id',
             'supplier_product_id' => 'required|exists:supplier_product,id',
-            'supplier_id' => 'required|exists:suppliers,id',
+            'sub_category' => 'required|string',
+            'manufacturer' => 'required|string',
             'price_list' => 'required',
-            'discount' => 'nullable|string',
-            'discount_price' => 'nullable|string',
             'tax' => 'nullable|string',
-            'discount_type' => 'required|in:percent,price',
-            'price_factor' => 'required',
+            'inventory_source' => 'required|in:local,import',
+            'hs_code' => 'nullable|string',
             'status' => 'required|boolean',
-            'pic_new' => 'required',
-            'pic_new.*.pic_id' => [
-                'required_with:pic_new',
+            'attachment_new' => 'nullable|file|max:10240',
+            'inventory_items_new' => 'required',
+            'inventory_items_new.*.id' => 'nullable',
+            'inventory_items_new.*.supplier_id' => [
+                'required_with:inventory_items_new',
                 'string',
                 function ($attribute, $value, $fail) use ($request) {
-                    $picsNew = array_column($request->pic_new, 'pic_id');
-                    if (count(array_filter($picsNew)) !== count(array_unique(array_filter($picsNew)))) {
-                        $fail('The ' . $attribute . ' has a duplicate PIC within the PIC_NEW array.');
+                    $supplier_ids = array_column($request->supplier_id, 'supplier_id');
+                    if (count(array_filter($supplier_ids)) !== count(array_unique(array_filter($supplier_ids)))) {
+                        $fail('The ' . $attribute . ' has select duplicate supplier.');
                     }
                 }
             ],
-            'pic_new.*.is_pic_internal' => 'required_with:pic_new'
+            'inventory_items_new.*.discount_1' => 'required_with:inventory_items_new|string',
+            'inventory_items_new.*.discount_type_1' => 'required_with:inventory_items_new|in:percent,price',
+            'inventory_items_new.*.discount_2' => 'required_with:inventory_items_new|string',
+            'inventory_items_new.*.discount_type_2' => 'required_with:inventory_items_new|in:percent,price',
+            'inventory_items_new.*.price_factor' => 'required_with:inventory_items_new|string',
+            'inventory_items_delete_ids' => 'nullable',
         ]);
 
         if ($validator->fails()) {
@@ -679,79 +696,118 @@ class InventoryController extends Controller
         try {
             $inventory = Inventory::where('id', $request->id)->first();
 
-            $discount = $request->input('discount');
-            $discount_price = $request->input('discount_price');
-            $tax = $request->input('tax');
-            $price_list = floatval($request->price_list);
-
-            if ($discount != '0') {
-                $discount = floatval($discount);
-                $discount_price = 0;
-                $product_cost = Calculation::calculateProductCostAfterDiscount($price_list, $discount);
-            } elseif ($discount_price != '0') {
-                $discount_price = floatval($discount_price);
-                $discount = 0;
-                $product_cost = Calculation::calculateProductCostAfterDiscountPrice($price_list, $discount_price);
-            } else {
-                $product_cost = strval($price_list);
-                $discount = 0;
-                $discount_price = 0;
-            }
-
-            if ($tax != '0') {
-                $tax = floatval($tax);
-                $cost = floatval($product_cost);
-                $product_cost = Calculation::calculateProductCostAfterTax($cost, $tax);
-            }
-
-            $selling_price = Calculation::calculateSellingPrice(floatval($product_cost), floatval($request->price_factor));
-
-            $inventory->name = $request->name;
-            $inventory->code = $request->code;
-            $inventory->description = $request->description;
-            $inventory->unit_id = $request->unit_id;
-            $inventory->supplier_product_id = $request->supplier_product_id;
-            $inventory->supplier_id = $request->supplier_id;
-            $inventory->price_list = $request->price_list;
-            $inventory->discount = strval($discount);
-            $inventory->discount_price = strval($discount_price);
-            $inventory->tax = strval($tax);
-            $inventory->discount_type = $request->discount_type;
-            $inventory->product_cost = $product_cost;
-            $inventory->price_factor = $request->price_factor;
-            $inventory->selling_price = $selling_price;
-            $inventory->status = $request->status;
-            $inventory->save();
-
-            // Get existing PICs for the inventory
-            $existingPics = InventoryPIC::where('inventory_id', $request->id)->get()->keyBy('pic_id');
-
-            // Process PIC updates and creations
-            foreach ($request->pic_new as $pic) {
-                if ($existingPics->has($pic['pic_id'])) {
-                    // Update existing PIC
-                    $existingPic = $existingPics->get($pic['pic_id']);
-                    $existingPic->update([
-                        'is_pic_internal' => $pic['is_pic_internal']
-                    ]);
+            $new_attachment = false;
+            if ($request->hasFile('attachment_new')) {
+                $remove_current_file = Storage::disk('s3')->delete($inventory->attachment_path);
+                if ($remove_current_file) {
+                    $attachment = $request->file('attachment_new');
+                    if ($attachment->isValid()) {
+                        $fileName = $attachment->getClientOriginalName();
+                        $path = $attachment->storeAs(
+                            "inventories/{$inventory->code}/attachment",
+                            $fileName,
+                            's3'
+                        );
+                        $new_attachment = true;
+                    } else {
+                        Log::error('Invalid supplier attachment:', ['file' => $attachment]);
+                    }
                 } else {
-                    // Create new PIC
-                    InventoryPIC::create([
-                        'pic_id' => $pic['pic_id'],
-                        'inventory_id' => $request->id,
-                        'is_pic_internal' => $pic['is_pic_internal']
-                    ]);
+                    Log::error('Failed to delete attachment in update inventory');
                 }
             }
 
-            // Determine PICs to delete (those not in the `pic_new` array)
-            $picNewIds = array_column($request->pic_new, 'pic_id');
-            $picsToDelete = $existingPics->filter(function ($pic) use ($picNewIds) {
-                return !in_array($pic->pic_id, $picNewIds);
-            })->pluck('id');
+            $inventory->alias = $request->alias;
+            $inventory->description = $request->description;
+            $inventory->unit_id = $request->unit_id;
+            $inventory->unit_report_id = $request->unit_report_id;
+            $inventory->supplier_product_id = $request->supplier_product_id;
+            $inventory->sub_category = $request->sub_category;
+            $inventory->manufacturer = $request->manufacturer;
+            $inventory->price_list = $request->price_list;
+            $inventory->tax = $request->tax;
+            $inventory->inventory_source = $request->inventory_source;
+            $inventory->hs_code = $request->hs_code;
+            if ($new_attachment) {
+                $inventory->attachment_path = $request->path;
+            }
+            $inventory->status = $request->status;
+            $inventory->save();
 
-            // Delete obsolete PICs
-            InventoryPIC::whereIn('id', $picsToDelete)->delete();
+            if (isset($request->inventory_items_delete_ids) && !empty($request->inventory_items_delete_ids)) {
+                foreach ($request->inventory_items_delete_ids as $id) {
+                    $check = POItems::where('inventory_item_id', $id)->first();
+                    if ($check) {
+                        $response = [
+                            'data' => '',
+                            'meta' => [
+                                'message' => 'Failed to edit inventory. Some removed items still in used in PO.',
+                                'status_code' => Response::HTTP_BAD_REQUEST
+                            ]
+                        ];
+                        return response()->json($response, Response::HTTP_BAD_REQUEST);
+                    }
+                }
+
+                //If items cleared, remove it
+                InventoryItemMapping::whereIn('id', $request->inventory_items_delete_ids)->delete();
+            }
+
+            foreach ($request->inventory_items_new as $item) {
+                $selling_price = 0;
+                $discount_1 = $item['discount_1'];
+                $discount_2 = $item['discount_2'];
+
+                if ($discount_1 != '0' && $item['discount_type_1'] == 'percent') {
+                    $product_cost_1 = Calculation::calculateProductCostAfterDiscount(floatval($request->price_list), floatval($discount_1));
+                } elseif ($discount_1 != '0' && $item['discount_type_1'] == 'price') {
+                    $product_cost_1 = Calculation::calculateProductCostAfterDiscountPrice(floatval($request->price_list), floatval($discount_1));
+                }
+
+                if ($discount_2 != '0' && $item['discount_type_2'] == 'percent') {
+                    $product_cost_2 = Calculation::calculateProductCostAfterDiscount(floatval($product_cost_1), floatval($discount_2));
+                } elseif ($discount_2 != '0' && $item['discount_type_2'] == 'price') {
+                    $product_cost_2 = Calculation::calculateProductCostAfterDiscountPrice(floatval($product_cost_1), floatval($discount_2));
+                }
+
+                $selling_price = floatval($product_cost_2) * floatval($item['price_factor']);
+
+                if ($request->tax != '0') {
+                    $tax = floatval($request->tax);
+                    $selling_price = Calculation::calculateProductCostAfterTax($selling_price, $tax);
+                } else {
+                    $selling_price = strval($selling_price);
+                }
+
+                if ($item['id'] != null) {
+                    $inventory_item = InventoryItemMapping::where('id', $item['id'])->first();
+                    $inventory_item->supplier_id = $item['supplier_id'];
+                    $inventory_item->discount_1 = $item['discount_1'];
+                    $inventory_item->discount_type_1 = $item['discount_type_1'];
+                    $inventory_item->product_cost_1 = $item['product_cost_1'];
+                    $inventory_item->discount_2 = $item['discount_2'];
+                    $inventory_item->discount_type_2 = $item['discount_type_2'];
+                    $inventory_item->product_cost_2 = $item['product_cost_2'];
+                    $inventory_item->price_factor = $item['price_factor'];
+                    $inventory_item->qty = $item['qty'];
+                    $inventory_item->selling_price = $item['selling_price'];
+                    $inventory_item->save();
+                } else {
+                    $create_item = InventoryItemMapping::create([
+                        'inventory_id' => $request->id,
+                        'supplier_id' => $item['supplier_id'],
+                        'discount_1' => $item['discount_1'],
+                        'discount_type_1' => $item['discount_type_1'],
+                        'product_cost_1' => $product_cost_1,
+                        'discount_2' => $item['discount_2'],
+                        'discount_type_2' => $item['discount_type_2'],
+                        'product_cost_2' => $product_cost_2,
+                        'price_factor' => $item['price_factor'],
+                        'qty' => 0,
+                        'selling_price' => $selling_price,
+                    ]);
+                }
+            }
 
             DB::commit();
             $response = [
@@ -806,10 +862,10 @@ class InventoryController extends Controller
         $supplierId = $request->input('supplier');
 
         $query = Inventory::with([
-            'pic.employee',
             'unit',
-            'supplierProduct',
-            'supplier.supplierSource'
+            'inventory_items',
+            'unit_report',
+            'supplierProduct'
         ]);
 
         if ($status != null) {
@@ -914,48 +970,33 @@ class InventoryController extends Controller
         $searchTerm = $request->input('search');
 
         if ($request->filled('search')) {
-            $inventory = Inventory::with(['pic.employee', 'unit', 'supplierProduct', 'supplier.supplierSource'])
+            $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct'])
                 ->where('name', 'LIKE', "%{$searchTerm}%")
                 ->orderBy('code', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         } else {
-            $inventory = Inventory::with(['pic.employee', 'unit', 'supplierProduct', 'supplier.supplierSource'])
+            $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct'])
                 ->orderBy('code', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         }
 
         $data = $inventory->map(function ($inventory) {
-            // Map the PIC information
-            $pic = $inventory->pic->map(function ($pic) {
-                return [
-                    'pic_id' => $pic->pic_id,
-                    'is_pic_internal' => $pic->is_pic_internal,
-                    'name' => $pic->employee->name,
-                ];
-            });
-
             return [
                 'id' => $inventory->id,
-                'name' => $inventory->name,
                 'code' => $inventory->code,
+                'alias' => $inventory->alias,
                 'description' => $inventory->description,
-                'unit_id' => $inventory->unit_id,
-                'supplier_product_id' => $inventory->supplier_product_id,
-                'supplier_id' => $inventory->supplier_id,
-                'price_list' => $inventory->price_list,
-                'discount' => $inventory->discount,
-                'discount_price' => $inventory->discount_price,
-                'tax' => $inventory->tax,
-                'discount_type' => $inventory->discount_type,
-                'product_cost' => $inventory->product_cost,
-                'price_factor' => $inventory->price_factor,
-                'selling_price' => $inventory->selling_price,
-                'status' => $inventory->status,
-                'qty' => $inventory->qty,
-                'pic' => $pic,
                 'unit' => $inventory->unit,
+                'unit_report' => $inventory->unit_report,
                 'supplier_product' => $inventory->supplierProduct,
-                'supplier' => $inventory->supplier
+                'sub_category' => $inventory->sub_category,
+                'manufacturer' => $inventory->manufacturer,
+                'price_list' => $inventory->price_list,
+                'tax' => $inventory->tax,
+                'inventory_source' => $inventory->inventory_source,
+                'hs_code' => $inventory->hs_code,
+                'attachment_path' => $inventory->attachment_path,
+                'status' => $inventory->status
             ];
         });
 
@@ -1055,7 +1096,6 @@ class InventoryController extends Controller
         $validator = Validator::make($request->all(), [
             'description' => 'required|string',
             'date' => 'required|date_format:Y-m-d',
-            'supplier_id' => 'required|exists:suppliers,id',
             'tax' => 'nullable',
             'pic' => 'required',
             'pic.*.pic_id' => [
@@ -1071,12 +1111,12 @@ class InventoryController extends Controller
             ],
             'pic.*.is_pic_internal' => 'required_with:pic|boolean',
             'inventories' => 'nullable',
-            'inventories.*.inventory_id' => [
+            'inventories.*.inventory_item_id' => [
                 'required_with:inventories',
                 'string',
-                'exists:inventory,id',
+                'exists:inventory_items_mapping,id',
                 function ($attribute, $value, $fail) use ($request) {
-                    $inventories = array_column($request->inventories, 'inventory_id');
+                    $inventories = array_column($request->inventories, 'inventory_item_id');
                     if (count(array_filter($inventories)) !== count(array_unique(array_filter($inventories)))) {
                         $fail('The ' . $attribute . ' has selected duplicate Inventory.');
                     }
@@ -1085,7 +1125,6 @@ class InventoryController extends Controller
             'inventories.*.qty' => 'required_with:inventories|string',
             'inventories.*.discount_type' => 'required_with:inventories|in:percent,price',
             'inventories.*.discount' => 'nullable|string',
-            'inventories.*.discount_price' => 'nullable|string',
             'additional_items' => 'nullable',
             'additional_items.*.product_description' => 'required_with:additional_items|string',
             'additional_items.*.qty' => 'required_with:additional_items|string',
@@ -1093,13 +1132,15 @@ class InventoryController extends Controller
             'additional_items.*.price_list' => 'required_with:additional_items|string',
             'additional_items.*.discount_type' => 'required_with:additional_items|in:percent,price',
             'additional_items.*.discount' => 'required_with:additional_items|string',
-            'additional_items.*.discount_price' => 'required_with:additional_items|string',
             'type' => 'required|in:stock,project',
             'telephone_billing' => 'required|regex:/^\d+$/',
             'telephone_shipping' => 'required|regex:/^\d+$/',
             'billing_id' => 'required',
             'shipping_id' => 'required',
-            'payment_term' => 'required',
+            'payment_term' => 'required|in:down_payment,termin,cash_on_delivery',
+            'termin_duration' => 'nullable|string',
+            'down_payment' => 'nullable|string',
+            'project_id' => 'nullable',
             'shipping_term' => 'required',
             'remarks' => 'required',
             'po_billing_pic' => 'required',
@@ -1151,54 +1192,53 @@ class InventoryController extends Controller
             $poItemsData = [];
             $poAdditionalItemsData = [];
             $additional_product_cost = 0;
+
             //Calculate PO Items
             if ($request->inventories != null && !empty($request->inventories)) {
                 foreach ($request->inventories as $item) {
                     $discount = $item['discount'];
-                    $discount_price = $item['discount_price'];
-                    $invent = Inventory::where('id', $item['inventory_id'])->first();
-                    $product_cost = floatval($invent->product_cost);
+                    $discount_type = $item['discount_type'];
+                    $invent = InventoryItemMapping::where('id', $item['inventory_item_id'])->first();
+                    $product_cost = floatval($invent->selling_price);
                     $qty = floatval($item['qty']);
                     $total_product_cost = $product_cost * $qty;
 
-                    if ($discount != '0') {
+                    if ($discount != '0' && $discount_type == 'percent') {
                         $discount = floatval($discount);
                         $total_product_cost = floatval(Calculation::calculateProductCostAfterDiscount($total_product_cost, $discount));
-                    } elseif ($discount_price != '0') {
-                        $discount_price = floatval($discount_price);
-                        $total_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($total_product_cost, $discount_price));
+                    } elseif ($discount != '0' && $discount_type == 'price') {
+                        $discount = floatval($discount);
+                        $total_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($total_product_cost, $discount));
                     }
 
                     $total_inventory_price += $total_product_cost;
 
                     //Create PO Items
                     $poItemsData[] = [
-                        'inventory_id' => $item['inventory_id'],
+                        'inventory_item_id' => $item['inventory_item_id'],
                         'qty' => $item['qty'],
-                        'product_cost' => $invent->product_cost,
                         'discount_type' => $item['discount_type'],
                         'discount' => $item['discount'],
-                        'discount_price' => $item['discount_price'],
                         'total_cost_per_product' => strval($total_product_cost)
                     ];
                 }
             }
 
             //Calculate PO Additional Items
-            if (isset($request->additional_items) && !empty($request->additional_items)) {
+            if ($request->additional_items != null && !empty($request->additional_items)) {
                 foreach ($request->additional_items as $i) {
                     $additional_price_list = floatval($i['price_list']);
                     $discount = $i['discount'];
-                    $discount_price = $i['discount_price'];
+                    $discount_type = $i['discount_type'];
                     $qty = floatval($i['qty']);
                     $additional_product_cost = $additional_price_list * $qty;
 
-                    if ($discount != '0') {
+                    if ($discount != '0' && $discount_type == 'percent') {
                         $discount = floatval($discount);
                         $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscount($additional_product_cost, $discount));
-                    } elseif ($discount_price != '0') {
-                        $discount_price = floatval($discount_price);
-                        $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($additional_product_cost, $discount_price));
+                    } elseif ($discount != '0' && $discount_type == 'price') {
+                        $discount = floatval($discount);
+                        $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($additional_product_cost, $discount));
                     }
 
                     $total_additional_price += $additional_product_cost;
@@ -1210,7 +1250,6 @@ class InventoryController extends Controller
                         'unit_id' => $i['unit_id'],
                         'price_list' => $i['price_list'],
                         'discount' => $i['discount'],
-                        'discount_price' => $i['discount_price'],
                         'discount_type' => $i['discount_type'],
                         'total_cost_per_product' => strval($additional_product_cost)
                     ];
@@ -1228,14 +1267,13 @@ class InventoryController extends Controller
             }
 
             //Create PO
-            $purchaseOrder = POInventory::create([
+            $data = [
                 'description' => $request->description,
                 'total_inventory_price' => strval($total_inventory_price),
                 'total_additional_price' => strval($total_additional_price),
                 'total_price' => strval($total_price_after_tax),
                 'tax' => $taxes,
                 'date' => $request->date,
-                'supplier_id' => $request->supplier_id,
                 'status' => 'Open',
                 'telephone_billing' => $request->telephone_billing,
                 'telephone_shipping' => $request->telephone_shipping,
@@ -1244,8 +1282,20 @@ class InventoryController extends Controller
                 'type' => $request->type,
                 'payment_term' => $request->payment_term,
                 'shipping_term' => $request->shipping_term,
-                'remarks' => $request->remarks,
-            ]);
+                'remarks' => $request->remarks
+            ];
+
+            if ($request->payment_term == 'down_payment') {
+                $data['down_payment'] = $request->down_payment;
+            } elseif ($request->payment_term == 'termin') {
+                $data['termin_duration'] == $request->termin_duration;
+            }
+
+            if ($request->type == 'project') {
+                $data['project_id'] == $request->project_id;
+            }
+
+            $purchaseOrder = POInventory::create($data);
 
             if ($purchaseOrder) {
 
@@ -1254,12 +1304,10 @@ class InventoryController extends Controller
                     foreach ($poItemsData as $poItem) {
                         POItems::create([
                             'po_id' => $purchaseOrder->id,
-                            'inventory_id' => $poItem['inventory_id'],
+                            'inventory_item_id' => $poItem['inventory_item_id'],
                             'qty' => $poItem['qty'],
-                            'product_cost' => $poItem['product_cost'],
                             'discount_type' => $poItem['discount_type'],
                             'discount' => $poItem['discount'],
-                            'discount_price' => $poItem['discount_price'],
                             'total_cost_per_product' => $poItem['total_cost_per_product']
                         ]);
                     }
@@ -1276,7 +1324,6 @@ class InventoryController extends Controller
                             'price_list' => $poAdditionalItem['price_list'],
                             'discount_type' => $poAdditionalItem['discount_type'],
                             'discount' => $poAdditionalItem['discount'],
-                            'discount_price' => $poAdditionalItem['discount_price'],
                             'total_cost_per_product' => $poAdditionalItem['total_cost_per_product']
                         ]);
                     }
@@ -1341,15 +1388,16 @@ class InventoryController extends Controller
             'id' => 'required|string',
             'description' => 'required|string',
             'date' => 'required|date_format:Y-m-d',
-            'supplier_id' => 'required|exists:suppliers,id',
-            'additional_cost' => 'nullable',
             'tax' => 'nullable',
             'type' => 'required|in:stock,project',
             'telephone_billing' => 'required|regex:/^\d+$/',
             'telephone_shipping' => 'required|regex:/^\d+$/',
             'billing_id' => 'required',
             'shipping_id' => 'required',
-            'payment_term' => 'required',
+            'payment_term' => 'required|in:down_payment,termin,cash_on_delivery',
+            'termin_duration' => 'nullable|string',
+            'down_payment' => 'nullable|string',
+            'project_id' => 'nullable',
             'shipping_term' => 'required',
             'remarks' => 'required',
             'pic_new' => 'required',
@@ -1365,10 +1413,10 @@ class InventoryController extends Controller
             ],
             'pic_new.*.is_pic_internal' => 'required_with:pic_new',
             'inventories_new' => 'nullable',
-            'inventories_new.*.inventory_id' => [
+            'inventories_new.*.inventory_item_id' => [
                 'required_with:inventories_new',
                 'string',
-                'exists:inventory,id',
+                'exists:inventory_items_mapping,id',
                 function ($attribute, $value, $fail) use ($request) {
                     $inventories = array_column($request->inventories_new, 'inventory_id');
                     if (count(array_filter($inventories)) !== count(array_unique(array_filter($inventories)))) {
@@ -1379,7 +1427,6 @@ class InventoryController extends Controller
             'inventories_new.*.qty' => 'required_with:inventories_new|string',
             'inventories_new.*.discount_type' => 'required_with:inventories_new|in:percent,price',
             'inventories_new.*.discount' => 'nullable|string',
-            'inventories_new.*.discount_price' => 'nullable|string',
             'additional_items_new' => 'nullable',
             'additional_items_new.*.id' => 'nullable|exists:purchase_order_additional_items,id',
             'additional_items_new.*.product_description' => 'required_with:additional_items_new|string',
@@ -1388,7 +1435,6 @@ class InventoryController extends Controller
             'additional_items_new.*.price_list' => 'required_with:additional_items_new|string',
             'additional_items_new.*.discount_type' => 'required_with:additional_items_new|in:percent,price',
             'additional_items_new.*.discount' => 'required_with:additional_items_new|string',
-            'additional_items_new.*.discount_price' => 'required_with:additional_items_new|string',
             'deleted_additional_item_ids' => 'nullable',
             'po_billing_pic_new' => 'required',
             'po_billing_pic_new.*.pic_id' => [
@@ -1437,49 +1483,46 @@ class InventoryController extends Controller
             $total_inventory_price = 0;
             $total_additional_price = 0;
             $additional_product_cost = 0;
-            $existingItems = POItems::where('po_id', $request->id)->get()->keyBy('inventory_id');
+            $existingItems = POItems::where('po_id', $request->id)->get()->keyBy('inventory_item_id');
             //Recalculate PO Items
             if ($request->inventories_new != null && !empty($request->inventories_new)) {
-                $newInventoryIds = array_column($request->inventories_new, 'inventory_id');
+                $newInventoryIds = array_column($request->inventories_new, 'inventory_item_id');
                 foreach ($request->inventories_new as $item) {
                     $discount = $item['discount'];
-                    $discount_price = $item['discount_price'];
-                    $invent = Inventory::where('id', $item['inventory_id'])->first();
-                    $product_cost = floatval($invent->product_cost);
+                    $discount_type = $item['discount_type'];
+                    $invent = InventoryItemMapping::where('id', $item['inventory_item_id'])->first();
+                    $product_cost = floatval($invent->selling_price);
                     $qty = floatval($item['qty']);
                     $total_product_cost = $product_cost * $qty;
 
-                    if ($discount != '0') {
+                    if ($discount != '0' && $discount_type == 'percent') {
                         $discount = floatval($discount);
                         $total_product_cost = floatval(Calculation::calculateProductCostAfterDiscount($total_product_cost, $discount));
-                    } elseif ($discount_price != '0') {
-                        $discount_price = floatval($discount_price);
-                        $total_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($total_product_cost, $discount_price));
+                    } elseif ($discount != '0' && $discount_type == 'price') {
+                        $discount = floatval($discount);
+                        $total_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($total_product_cost, $discount));
                     }
 
                     $total_inventory_price += $total_product_cost;
 
                     // Check if inventory exists in existing PO Items
                     if ($existingItems->isNotEmpty()) {
-                        if ($existingItems->has($item['inventory_id'])) {
+                        if ($existingItems->has($item['inventory_item_id'])) {
                             // Update the existing PO Item
-                            $poItem = $existingItems->get($item['inventory_id']);
+                            $poItem = $existingItems->get($item['inventory_item_id']);
                             $poItem->qty = $item['qty'];
                             $poItem->discount_type = $item['discount_type'];
                             $poItem->discount = $item['discount'];
-                            $poItem->discount_price = $item['discount_price'];
                             $poItem->total_cost_per_product = strval($total_product_cost);
                             $poItem->save();
                         } else {
                             // Add new PO Item
                             POItems::create([
                                 'po_id' => $request->id,
-                                'inventory_id' => $item['inventory_id'],
+                                'inventory_item_id' => $item['inventory_item_id'],
                                 'qty' => $item['qty'],
-                                'product_cost' => $invent->product_cost,
                                 'discount_type' => $item['discount_type'],
                                 'discount' => $item['discount'],
-                                'discount_price' => $item['discount_price'],
                                 'total_cost_per_product' => strval($total_product_cost)
                             ]);
                         }
@@ -1487,12 +1530,10 @@ class InventoryController extends Controller
                         // Add new PO Item
                         POItems::create([
                             'po_id' => $request->id,
-                            'inventory_id' => $item['inventory_id'],
+                            'inventory_item_id' => $item['inventory_item_id'],
                             'qty' => $item['qty'],
-                            'product_cost' => $invent->product_cost,
                             'discount_type' => $item['discount_type'],
                             'discount' => $item['discount'],
-                            'discount_price' => $item['discount_price'],
                             'total_cost_per_product' => strval($total_product_cost)
                         ]);
                     }
@@ -1500,7 +1541,7 @@ class InventoryController extends Controller
 
                 // Handle deletion of removed PO Items
                 foreach ($existingItems as $existingItem) {
-                    if (!in_array($existingItem->inventory_id, $newInventoryIds)) {
+                    if (!in_array($existingItem->inventory_item_id, $newInventoryIds)) {
                         // Delete the PO Item if it's not in the new inventories
                         $existingItem->delete();
                     }
@@ -1515,16 +1556,16 @@ class InventoryController extends Controller
                 foreach ($request->additional_items_new as $i) {
                     $additional_price_list = floatval($i['price_list']);
                     $discount = $i['discount'];
-                    $discount_price = $i['discount_price'];
+                    $discount_type = $i['discount_type'];
                     $qty = floatval($i['qty']);
                     $additional_product_cost = $additional_price_list * $qty;
 
-                    if ($discount != '0') {
+                    if ($discount != '0' && $discount_type == 'percent') {
                         $discount = floatval($discount);
                         $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscount($additional_product_cost, $discount));
-                    } elseif ($discount_price != '0') {
-                        $discount_price = floatval($discount_price);
-                        $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($additional_product_cost, $discount_price));
+                    } elseif ($discount != '0' && $discount_type == 'price') {
+                        $discount = floatval($discount);
+                        $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($additional_product_cost, $discount));
                     }
 
                     $total_additional_price += $additional_product_cost;
@@ -1537,7 +1578,6 @@ class InventoryController extends Controller
                         $additional_item_po->price_list = $i['price_list'];
                         $additional_item_po->discount_type = $i['discount_type'];
                         $additional_item_po->discount = $i['discount'];
-                        $additional_item_po->discount_price = $i['discount_price'];
                         $additional_item_po->total_cost_per_product = strval($additional_product_cost);
                     } else {
                         //Create PO Items
@@ -1548,7 +1588,6 @@ class InventoryController extends Controller
                             'unit_id' => $i['unit_id'],
                             'price_list' => $i['price_list'],
                             'discount' => $i['discount'],
-                            'discount_price' => $i['discount_price'],
                             'discount_type' => $i['discount_type'],
                             'total_cost_per_product' => strval($additional_product_cost)
                         ]);
@@ -1570,20 +1609,30 @@ class InventoryController extends Controller
             $purchaseOrder = POInventory::where('id', $request->id)->first();
 
             if ($purchaseOrder) {
-
                 $purchaseOrder->description = $request->description;
                 $purchaseOrder->total_price = strval($total_price_after_tax);
                 $purchaseOrder->total_inventory_price = strval($total_inventory_price);
                 $purchaseOrder->total_additional_price = strval($total_additional_price);
                 $purchaseOrder->tax = $taxes;
                 $purchaseOrder->date = $request->date;
-                $purchaseOrder->supplier_id = $request->supplier_id;
                 $purchaseOrder->telephone_billing = $request->telephone_billing;
                 $purchaseOrder->telephone_shipping = $request->telephone_shipping;
                 $purchaseOrder->billing_id = $request->billing_id;
                 $purchaseOrder->shipping_id = $request->shipping_id;
                 $purchaseOrder->type = $request->type;
+                if ($request->type == 'project') {
+                    $purchaseOrder->project_id = $request->project_id;
+                } else {
+                    $purchaseOrder->project_id = null;
+                }
                 $purchaseOrder->payment_term = $request->payment_term;
+                if ($request->payment_term == 'down_payment') {
+                    $purchaseOrder->down_payment = $request->down_payment;
+                    $purchaseOrder->termin_duration = null;
+                } elseif ($request->payment_term == 'termin') {
+                    $purchaseOrder->termin_duration = $request->down_payment;
+                    $purchaseOrder->down_payment = null;
+                }
                 $purchaseOrder->shipping_term = $request->shipping_term;
                 $purchaseOrder->remarks = $request->remarks;
                 $purchaseOrder->save();
@@ -2066,7 +2115,7 @@ class InventoryController extends Controller
     {
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
-        $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'po_additional_items.unit', 'supplier', 'logs', 'billing_pic', 'shipping_pic', 'billing'])
+        $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'po_additional_items.unit', 'logs', 'billing_pic', 'shipping_pic', 'billing'])
             ->when($request->type === 'stock', function ($query) {
                 $query->with('shipping');
             })
@@ -2104,12 +2153,11 @@ class InventoryController extends Controller
 
             $poItems = $purchase_order->po_items->map(function ($poItem) {
                 return [
-                    'inventory' => $poItem->inventory,
+                    'inventory' => $poItem->inventory->inventory,
+                    'inventory_items' => $poItem->inventory,
                     'qty' => $poItem->qty,
-                    'product_cost' => $poItem->product_cost,
                     'discount_type' => $poItem->discount_type,
                     'discount' => $poItem->discount,
-                    'discount_price' => $poItem->discount_price,
                     'total_cost_per_product' => $poItem->total_cost_per_product
                 ];
             });
@@ -2123,7 +2171,6 @@ class InventoryController extends Controller
                     'price_list' => $item->price_list,
                     'discount_type' => $item->discount_type,
                     'discount' => $item->discount,
-                    'discount_price' => $item->discount_price,
                     'total_cost_per_product' => $item->total_cost_per_product
                 ];
             });
@@ -2137,10 +2184,8 @@ class InventoryController extends Controller
                 'total_inventory_price' => $purchase_order->total_inventory_price,
                 'total_additional_price' => $purchase_order->total_additional_price,
                 'date' => $purchase_order->date,
-                'supplier_id' => $purchase_order->supplier_id,
                 'status' => $purchase_order->status,
                 'pic' => $pic,
-                'supplier' => $purchase_order->supplier,
                 'po_items' => $poItems,
                 'po_additonal_items' => $poAdditionalItems,
                 'logs' => $purchase_order->logs,
@@ -2152,6 +2197,9 @@ class InventoryController extends Controller
                 'shipping' => $purchase_order->shipping,
                 'billing' => $purchase_order->billing,
                 'payment_term' => $purchase_order->payment_term,
+                'termin_duration' => $purchase_order->termin_duration,
+                'down_payment' => $purchase_order->down_payment,
+                'project_id' => $purchase_order->project_id,
                 'shipping_term' => $purchase_order->shipping_term,
                 'remarks' => $purchase_order->remarks,
             ];

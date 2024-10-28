@@ -99,6 +99,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('create/unit-report', [InventoryController::class, 'createUnitOfReport']);
     Route::post('update/unit-report', [InventoryController::class, 'updateUnitOfReport']);
     Route::get('unit-report', [InventoryController::class, 'getUnitOfReport']);
+    Route::get('unit-report/{id}', [InventoryController::class, 'getUnitOfReportByMeasurement']);
     Route::post('create/product-category', [InventoryController::class, 'createProductCategory']);
     Route::get('product-category', [InventoryController::class, 'getProductCategory']);
     Route::get('delete/product-category', [InventoryController::class, 'deleteProductCategory']);

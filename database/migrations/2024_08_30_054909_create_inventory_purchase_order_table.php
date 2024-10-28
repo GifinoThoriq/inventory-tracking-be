@@ -16,7 +16,6 @@ return new class extends Migration
             $table->string('po_number');
             $table->string('description')->nullable();
             $table->date('date');
-            $table->string('supplier_id');
             $table->string('tax');
             $table->string('total_price');
             $table->string('total_inventory_price');
@@ -25,10 +24,13 @@ return new class extends Migration
             $table->string('telephone_shipping');
             $table->string('billing_id');
             $table->string('shipping_id');
-            $table->string('payment_term');
+            $table->enum('payment_term', ['down_payment', 'termin', 'cash_on_delivery'])->default('cash_on_delivery');
+            $table->string('termin_duration')->nullable();
+            $table->string('down_payment')->nullable();
             $table->string('remarks');
             $table->string('shipping_term');
             $table->enum('type', ['project', 'stock'])->default('stock');
+            $table->string('project_id')->nullable();
             $table->enum('status', ['Open', 'Approved', 'Rejected', 'Revised', 'Hold', 'Finished'])->default('Open');
             $table->timestamps();
         });

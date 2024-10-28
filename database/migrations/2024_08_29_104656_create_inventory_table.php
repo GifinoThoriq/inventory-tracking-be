@@ -13,22 +13,20 @@ return new class extends Migration
     {
         Schema::create('inventory', function (Blueprint $table) {
             $table->uuid('id')->primary();
-            $table->string('name');
             $table->string('code');
             $table->longText('description');
             $table->integer('unit_id');
+            $table->integer('unit_report_id');
             $table->integer('supplier_product_id');
-            $table->string('supplier_id');
+            $table->string('sub_category');
+            $table->string('manufacturer');
+            $table->string('alias');
             $table->string('price_list');
-            $table->string('discount');
-            $table->string('discount_price');
             $table->string('tax');
-            $table->enum('discount_type', ['percent', 'price'])->default('percent');
-            $table->string('product_cost');
-            $table->string('price_factor');
-            $table->string('selling_price');
+            $table->enum('inventory_source', ['local', 'import'])->default('local');
+            $table->string('hs_code')->nullable();
+            $table->string('attachment_path');
             $table->boolean('status');
-            $table->string('qty');
             $table->timestamps();
         });
     }

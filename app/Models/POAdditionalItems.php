@@ -20,7 +20,6 @@ class POAdditionalItems extends Model
         'price_list',
         'discount_type',
         'discount',
-        'discount_price',
         'total_cost_per_product',
     ];
 

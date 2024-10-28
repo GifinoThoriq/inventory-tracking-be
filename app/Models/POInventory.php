@@ -20,7 +20,6 @@ class POInventory extends Model
         'total_additional_price',
         'tax',
         'date',
-        'supplier_id',
         'status',
         'telephone_billing',
         'telephone_shipping',
@@ -29,7 +28,10 @@ class POInventory extends Model
         'type',
         'payment_term',
         'shipping_term',
-        'remarks'
+        'remarks',
+        'termin_duration',
+        'down_payment',
+        'project_id'
     ];
 
     protected $hidden = [
@@ -81,10 +83,10 @@ class POInventory extends Model
         return $this->hasMany(POAdditionalItems::class, 'po_id', 'id');
     }
 
-    public function supplier()
-    {
-        return $this->belongsTo(Supplier::class, 'supplier_id', 'id');
-    }
+    // public function supplier()
+    // {
+    //     return $this->belongsTo(Supplier::class, 'supplier_id', 'id');
+    // }
 
     public function logs()
     {
