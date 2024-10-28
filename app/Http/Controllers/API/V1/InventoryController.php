@@ -611,15 +611,32 @@ class InventoryController extends Controller
 
         $data = $inventory->map(function ($inventory) {
 
-            $attachment = $inventory->attachment->map(function ($attachment) {
+            $inventory_items = $inventory->inventory_items->map(function ($item) {
                 return [
-                    'id' => null,
-                    'attachment_path' => $attachment->attachment_path,
-                    'type' => $attachment->type,
-                    'file_name' => basename($attachment->attachment_path),
-                    'file_url' => Storage::disk('s3')->url($attachment->attachment_path),
+                    'inventory_id' => $item->inventory_id,
+                    'supplier_id' =>  $item->supplier_id,
+                    'discount_1' =>  $item->discount_1,
+                    'discount_type_1' =>  $item->discount_type_1,
+                    'product_cost_1' =>  $item->product_cost_1,
+                    'discount_2' =>  $item->discount_2,
+                    'discount_type_2' =>  $item->discount_type_2,
+                    'product_cost_2' =>  $item->product_cost_2,
+                    'price_factor' =>  $item->price_factor,
+                    'qty' =>  $item->qty,
+                    'selling_price' =>  $item->selling_price
                 ];
             });
+
+            $total_qty = $inventory->inventory_items->sum('qty');
+            $highest_selling_price = $inventory->inventory_items->max('selling_price');
+
+            $attachment = [
+                'id' => null,
+                'attachment_path' => $inventory->attachment_path,
+                'type' => null,
+                'file_name' => basename($inventory->attachment_path),
+                'file_url' => Storage::disk('s3')->url($inventory->attachment_path),
+            ];
 
             return [
                 'id' => $inventory->id,
@@ -636,7 +653,10 @@ class InventoryController extends Controller
                 'inventory_source' => $inventory->inventory_source,
                 'hs_code' => $inventory->hs_code,
                 'attachment' => $attachment,
-                'status' => $inventory->status
+                'status' => $inventory->status,
+                'total_qty' => $total_qty,
+                'highest_selling_price' => $highest_selling_price,
+                'inventory_items' => $inventory_items
             ];
         });
 
