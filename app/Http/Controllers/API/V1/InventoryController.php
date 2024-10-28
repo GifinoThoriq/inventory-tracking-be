@@ -699,7 +699,7 @@ class InventoryController extends Controller
                 'required_with:inventory_items_new',
                 'string',
                 function ($attribute, $value, $fail) use ($request) {
-                    $supplier_ids = array_column($request->supplier_id, 'supplier_id');
+                    $supplier_ids = array_column($request->inventory_items_new, 'supplier_id');
                     if (count(array_filter($supplier_ids)) !== count(array_unique(array_filter($supplier_ids)))) {
                         $fail('The ' . $attribute . ' has select duplicate supplier.');
                     }
