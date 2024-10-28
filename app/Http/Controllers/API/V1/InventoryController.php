@@ -762,7 +762,7 @@ class InventoryController extends Controller
             $inventory->inventory_source = $request->inventory_source;
             $inventory->hs_code = $request->hs_code;
             if ($new_attachment) {
-                $inventory->attachment_path = $request->path;
+                $inventory->attachment_path = $path;
             }
             $inventory->status = $request->status;
             $inventory->save();
