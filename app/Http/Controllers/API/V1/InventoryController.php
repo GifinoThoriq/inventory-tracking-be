@@ -534,7 +534,9 @@ class InventoryController extends Controller
                 'status' => $request->status,
             ]);
 
-            foreach ($request->inventory_items as $item) {
+            $inventory_items = json_decode($request->input('inventory_items'), true);
+
+            foreach ($inventory_items as $item) {
                 $selling_price = 0;
                 $discount_1 = $item['discount_1'];
                 $discount_2 = $item['discount_2'];
@@ -753,7 +755,9 @@ class InventoryController extends Controller
                 InventoryItemMapping::whereIn('id', $request->inventory_items_delete_ids)->delete();
             }
 
-            foreach ($request->inventory_items_new as $item) {
+            $inventory_items_new = json_decode($request->input('inventory_items_new'), true);
+
+            foreach ($inventory_items_new as $item) {
                 $selling_price = 0;
                 $discount_1 = $item['discount_1'];
                 $discount_2 = $item['discount_2'];
