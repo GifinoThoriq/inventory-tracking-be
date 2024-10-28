@@ -610,6 +610,17 @@ class InventoryController extends Controller
             ->paginate($perPage, ['*'], 'page', $page);
 
         $data = $inventory->map(function ($inventory) {
+
+            $attachment = $inventory->attachment->map(function ($attachment) {
+                return [
+                    'id' => null,
+                    'attachment_path' => $attachment->attachment_path,
+                    'type' => $attachment->type,
+                    'file_name' => basename($attachment->attachment_path),
+                    'file_url' => Storage::disk('s3')->url($attachment->attachment_path),
+                ];
+            });
+
             return [
                 'id' => $inventory->id,
                 'code' => $inventory->code,
@@ -624,7 +635,7 @@ class InventoryController extends Controller
                 'tax' => $inventory->tax,
                 'inventory_source' => $inventory->inventory_source,
                 'hs_code' => $inventory->hs_code,
-                'attachment_path' => $inventory->attachment_path,
+                'attachment' => $attachment,
                 'status' => $inventory->status
             ];
         });
