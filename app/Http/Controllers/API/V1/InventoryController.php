@@ -2218,6 +2218,7 @@ class InventoryController extends Controller
                     'inventory_items' => [
                         'id' => $inventory->id,
                         'inventory' => [
+                            'id' => $inventory_main->id,
                             'code' => $inventory_main->code,
                             'alias' => $inventory_main->alias,
                             'description' => $inventory_main->description,
