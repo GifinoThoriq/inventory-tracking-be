@@ -1209,8 +1209,8 @@ class InventoryController extends Controller
             'type' => 'required|in:stock,project',
             'telephone_billing' => 'required|regex:/^\d+$/',
             'telephone_shipping' => 'required|regex:/^\d+$/',
-            'billing_id' => 'required',
-            'shipping_id' => 'required',
+            'billing_id' => 'nullable',
+            'shipping_id' => 'nullable',
             'payment_term' => 'required|in:down_payment,termin,cash_on_delivery',
             'payment_due_date' => 'nullable|string',
             'manufacture' => 'required|string',
@@ -1459,8 +1459,8 @@ class InventoryController extends Controller
             'type' => 'required|in:stock,project',
             'telephone_billing' => 'required|regex:/^\d+$/',
             'telephone_shipping' => 'required|regex:/^\d+$/',
-            'billing_id' => 'required',
-            'shipping_id' => 'required',
+            'billing_id' => 'nullable',
+            'shipping_id' => 'nullable',
             'payment_term' => 'required|in:down_payment,termin,cash_on_delivery',
             'payment_due_date' => 'nullable|string',
             'manufacture' => 'required|string',
@@ -2210,13 +2210,47 @@ class InventoryController extends Controller
             });
 
             $poItems = $purchase_order->po_items->map(function ($poItem) {
+                $inventory = $poItem->inventory;
+                $inventory_main = $inventory->inventory;
+                $supplier = $inventory->supplier;
+
                 return [
-                    'inventory' => $poItem->inventory->inventory,
-                    'inventory_items' => $poItem->inventory,
+                    'inventory_items' => [
+                        'id' => $inventory->id,
+                        'inventory' => [
+                            'code' => $inventory_main->code,
+                            'alias' => $inventory_main->alias,
+                            'description' => $inventory_main->description,
+                            'unit' => $inventory_main->unit,
+                            'unit_report' => $inventory_main->unit_report,
+                            'supplier_product' => $inventory_main->supplierProduct,
+                            'sub_category' => $inventory_main->sub_category,
+                            'manufacturer' => $inventory_main->manufacturer,
+                            'price_list' => $inventory_main->price_list,
+                            'tax' => $inventory_main->tax,
+                            'inventory_source' => $inventory_main->inventory_source,
+                            'hs_code' => $inventory_main->hs_code,
+                            'attachment_path' => $inventory_main->attachment_path,
+                            'status' => $inventory_main->status,
+                        ],
+                        'supplier' => [
+                            'supplier_id' => $supplier->id,
+                            'name' => $supplier->name
+                        ],
+                        'discount_1' => $inventory->discount_1,
+                        'discount_type_1' => $inventory->discount_type_1,
+                        'product_cost_1' => $inventory->product_cost_1,
+                        'discount_2' => $inventory->discount_2,
+                        'discount_type_2' => $inventory->discount_type_2,
+                        'product_cost_2' => $inventory->product_cost_2,
+                        'price_factor' => $inventory->price_factor,
+                        'qty' => $inventory->qty,
+                        'selling_price' => $inventory->selling_price,
+                    ],
                     'qty' => $poItem->qty,
                     'discount_type' => $poItem->discount_type,
                     'discount' => $poItem->discount,
-                    'total_cost_per_product' => $poItem->total_cost_per_product
+                    'total_cost_per_product' => $poItem->total_cost_per_product,
                 ];
             });
 
