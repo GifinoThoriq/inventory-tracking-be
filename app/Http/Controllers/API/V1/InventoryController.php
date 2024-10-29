@@ -965,6 +965,7 @@ class InventoryController extends Controller
                 'inventory_items' => $inventory_items
             ];
         });
+
         $response = [
             'data' => $data,
             'pagination' => [
@@ -1065,6 +1066,7 @@ class InventoryController extends Controller
                 'inventory_items' => $inventory_items
             ];
         });
+
         $response = [
             'data' => $data,
             'pagination' => [
@@ -1834,7 +1836,7 @@ class InventoryController extends Controller
         $searchTerm = $request->input('search');
 
         if ($request->filled('search')) {
-            $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'po_additional_items.unit', 'supplier', 'logs', 'billing_pic', 'shipping_pic', 'billing'])
+            $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.inventory', 'po_additional_items.unit', 'logs', 'billing_pic', 'shipping_pic', 'billing'])
                 ->when($request->type === 'stock', function ($query) {
                     $query->with('shipping');
                 })
@@ -1851,7 +1853,7 @@ class InventoryController extends Controller
                 ->orderBy('date', 'desc')
                 ->paginate($perPage, ['*'], 'page', $page);
         } else {
-            $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'po_additional_items.unit', 'supplier', 'logs', 'billing_pic', 'shipping_pic', 'billing'])
+            $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.inventory', 'po_additional_items.unit', 'logs', 'billing_pic', 'shipping_pic', 'billing'])
                 ->when($request->type === 'stock', function ($query) {
                     $query->with('shipping');
                 })
@@ -1889,14 +1891,48 @@ class InventoryController extends Controller
             });
 
             $poItems = $purchase_order->po_items->map(function ($poItem) {
+                $inventory = $poItem->inventory;
+                $inventory_main = $inventory->inventory;
+                $supplier = $inventory->supplier;
+
                 return [
-                    'inventory' => $poItem->inventory,
+                    'inventory_items' => [
+                        'id' => $inventory->id,
+                        'inventory' => [
+                            'id' => $inventory_main->id,
+                            'code' => $inventory_main->code,
+                            'alias' => $inventory_main->alias,
+                            'description' => $inventory_main->description,
+                            'unit' => $inventory_main->unit,
+                            'unit_report' => $inventory_main->unit_report,
+                            'supplier_product' => $inventory_main->supplierProduct,
+                            'sub_category' => $inventory_main->sub_category,
+                            'manufacturer' => $inventory_main->manufacturer,
+                            'price_list' => $inventory_main->price_list,
+                            'tax' => $inventory_main->tax,
+                            'inventory_source' => $inventory_main->inventory_source,
+                            'hs_code' => $inventory_main->hs_code,
+                            'attachment_path' => $inventory_main->attachment_path,
+                            'status' => $inventory_main->status,
+                        ],
+                        'supplier' => [
+                            'supplier_id' => $supplier->id,
+                            'name' => $supplier->name
+                        ],
+                        'discount_1' => $inventory->discount_1,
+                        'discount_type_1' => $inventory->discount_type_1,
+                        'product_cost_1' => $inventory->product_cost_1,
+                        'discount_2' => $inventory->discount_2,
+                        'discount_type_2' => $inventory->discount_type_2,
+                        'product_cost_2' => $inventory->product_cost_2,
+                        'price_factor' => $inventory->price_factor,
+                        'qty' => $inventory->qty,
+                        'selling_price' => $inventory->selling_price,
+                    ],
                     'qty' => $poItem->qty,
-                    'product_cost' => $poItem->product_cost,
                     'discount_type' => $poItem->discount_type,
                     'discount' => $poItem->discount,
-                    'discount_price' => $poItem->discount_price,
-                    'total_cost_per_product' => $poItem->total_cost_per_product
+                    'total_cost_per_product' => $poItem->total_cost_per_product,
                 ];
             });
 
@@ -1909,7 +1945,6 @@ class InventoryController extends Controller
                     'price_list' => $item->price_list,
                     'discount_type' => $item->discount_type,
                     'discount' => $item->discount,
-                    'discount_price' => $item->discount_price,
                     'total_cost_per_product' => $item->total_cost_per_product
                 ];
             });
@@ -1923,10 +1958,8 @@ class InventoryController extends Controller
                 'total_inventory_price' => $purchase_order->total_inventory_price,
                 'total_additional_price' => $purchase_order->total_additional_price,
                 'date' => $purchase_order->date,
-                'supplier_id' => $purchase_order->supplier_id,
                 'status' => $purchase_order->status,
                 'pic' => $pic,
-                'supplier' => $purchase_order->supplier,
                 'po_items' => $poItems,
                 'po_additonal_items' => $poAdditionalItems,
                 'logs' => $purchase_order->logs,
@@ -1938,10 +1971,14 @@ class InventoryController extends Controller
                 'shipping' => $purchase_order->shipping,
                 'billing' => $purchase_order->billing,
                 'payment_term' => $purchase_order->payment_term,
+                'payment_due_date' => $purchase_order->payment_due_date,
+                'manufacture' => $purchase_order->manufacture,
+                'project_id' => $purchase_order->project_id,
                 'shipping_term' => $purchase_order->shipping_term,
                 'remarks' => $purchase_order->remarks,
             ];
         });
+
 
         $response = [
             'data' => $data,
@@ -1963,8 +2000,7 @@ class InventoryController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'status' => 'nullable|in:Open,Hold,Revised,Approved,Rejected,Finished',
-            'sort_by' => 'nullable|string|in:asc,desc',
-            'supplier' => 'nullable|exists:suppliers,id',
+            'sort_by' => 'nullable|string|in:asc,desc'
         ]);
 
         if ($validator->fails()) {
@@ -1982,9 +2018,8 @@ class InventoryController extends Controller
         $page = $request->query('page', 1);
         $status = $request->input('status');
         $sortBy = $request->input('sort_by');
-        $supplierId = $request->input('supplier');
 
-        $query = POInventory::with(['pic.employee', 'po_items.inventory.unit', 'po_additional_items.unit', 'supplier', 'logs', 'billing_pic', 'shipping_pic', 'billing'])
+        $query = POInventory::with(['pic.employee', 'po_items.inventory.inventory', 'po_additional_items.unit', 'logs', 'billing_pic', 'shipping_pic', 'billing'])
             ->when($request->type === 'stock', function ($query) {
                 $query->with('shipping');
             })
@@ -1994,10 +2029,6 @@ class InventoryController extends Controller
 
         if ($status != null) {
             $query->where('status', $status);
-        }
-
-        if ($supplierId !== null) {
-            $query->where('supplier_id', $supplierId);
         }
 
         if ($sortBy != null) {
@@ -2035,14 +2066,48 @@ class InventoryController extends Controller
             });
 
             $poItems = $purchase_order->po_items->map(function ($poItem) {
+                $inventory = $poItem->inventory;
+                $inventory_main = $inventory->inventory;
+                $supplier = $inventory->supplier;
+
                 return [
-                    'inventory' => $poItem->inventory,
+                    'inventory_items' => [
+                        'id' => $inventory->id,
+                        'inventory' => [
+                            'id' => $inventory_main->id,
+                            'code' => $inventory_main->code,
+                            'alias' => $inventory_main->alias,
+                            'description' => $inventory_main->description,
+                            'unit' => $inventory_main->unit,
+                            'unit_report' => $inventory_main->unit_report,
+                            'supplier_product' => $inventory_main->supplierProduct,
+                            'sub_category' => $inventory_main->sub_category,
+                            'manufacturer' => $inventory_main->manufacturer,
+                            'price_list' => $inventory_main->price_list,
+                            'tax' => $inventory_main->tax,
+                            'inventory_source' => $inventory_main->inventory_source,
+                            'hs_code' => $inventory_main->hs_code,
+                            'attachment_path' => $inventory_main->attachment_path,
+                            'status' => $inventory_main->status,
+                        ],
+                        'supplier' => [
+                            'supplier_id' => $supplier->id,
+                            'name' => $supplier->name
+                        ],
+                        'discount_1' => $inventory->discount_1,
+                        'discount_type_1' => $inventory->discount_type_1,
+                        'product_cost_1' => $inventory->product_cost_1,
+                        'discount_2' => $inventory->discount_2,
+                        'discount_type_2' => $inventory->discount_type_2,
+                        'product_cost_2' => $inventory->product_cost_2,
+                        'price_factor' => $inventory->price_factor,
+                        'qty' => $inventory->qty,
+                        'selling_price' => $inventory->selling_price,
+                    ],
                     'qty' => $poItem->qty,
-                    'product_cost' => $poItem->product_cost,
                     'discount_type' => $poItem->discount_type,
                     'discount' => $poItem->discount,
-                    'discount_price' => $poItem->discount_price,
-                    'total_cost_per_product' => $poItem->total_cost_per_product
+                    'total_cost_per_product' => $poItem->total_cost_per_product,
                 ];
             });
 
@@ -2055,7 +2120,6 @@ class InventoryController extends Controller
                     'price_list' => $item->price_list,
                     'discount_type' => $item->discount_type,
                     'discount' => $item->discount,
-                    'discount_price' => $item->discount_price,
                     'total_cost_per_product' => $item->total_cost_per_product
                 ];
             });
@@ -2069,10 +2133,8 @@ class InventoryController extends Controller
                 'total_inventory_price' => $purchase_order->total_inventory_price,
                 'total_additional_price' => $purchase_order->total_additional_price,
                 'date' => $purchase_order->date,
-                'supplier_id' => $purchase_order->supplier_id,
                 'status' => $purchase_order->status,
                 'pic' => $pic,
-                'supplier' => $purchase_order->supplier,
                 'po_items' => $poItems,
                 'po_additonal_items' => $poAdditionalItems,
                 'logs' => $purchase_order->logs,
@@ -2084,10 +2146,14 @@ class InventoryController extends Controller
                 'shipping' => $purchase_order->shipping,
                 'billing' => $purchase_order->billing,
                 'payment_term' => $purchase_order->payment_term,
+                'payment_due_date' => $purchase_order->payment_due_date,
+                'manufacture' => $purchase_order->manufacture,
+                'project_id' => $purchase_order->project_id,
                 'shipping_term' => $purchase_order->shipping_term,
                 'remarks' => $purchase_order->remarks,
             ];
         });
+
 
         $response = [
             'data' => $data,
