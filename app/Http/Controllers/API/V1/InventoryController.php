@@ -545,12 +545,16 @@ class InventoryController extends Controller
                     $product_cost_1 = Calculation::calculateProductCostAfterDiscount(floatval($request->price_list), floatval($discount_1));
                 } elseif ($discount_1 != '0' && $item['discount_type_1'] == 'price') {
                     $product_cost_1 = Calculation::calculateProductCostAfterDiscountPrice(floatval($request->price_list), floatval($discount_1));
+                } else {
+                    $product_cost_1 = $request->price_list;
                 }
 
                 if ($discount_2 != '0' && $item['discount_type_2'] == 'percent') {
                     $product_cost_2 = Calculation::calculateProductCostAfterDiscount(floatval($product_cost_1), floatval($discount_2));
                 } elseif ($discount_2 != '0' && $item['discount_type_2'] == 'price') {
                     $product_cost_2 = Calculation::calculateProductCostAfterDiscountPrice(floatval($product_cost_1), floatval($discount_2));
+                } else {
+                    $product_cost_2 = $product_cost_1;
                 }
 
                 $selling_price = floatval($product_cost_2) * floatval($item['price_factor']);
@@ -799,12 +803,16 @@ class InventoryController extends Controller
                     $product_cost_1 = Calculation::calculateProductCostAfterDiscount(floatval($request->price_list), floatval($discount_1));
                 } elseif ($discount_1 != '0' && $item['discount_type_1'] == 'price') {
                     $product_cost_1 = Calculation::calculateProductCostAfterDiscountPrice(floatval($request->price_list), floatval($discount_1));
+                } else {
+                    $product_cost_1 = $request->price_list;
                 }
 
                 if ($discount_2 != '0' && $item['discount_type_2'] == 'percent') {
                     $product_cost_2 = Calculation::calculateProductCostAfterDiscount(floatval($product_cost_1), floatval($discount_2));
                 } elseif ($discount_2 != '0' && $item['discount_type_2'] == 'price') {
                     $product_cost_2 = Calculation::calculateProductCostAfterDiscountPrice(floatval($product_cost_1), floatval($discount_2));
+                } else {
+                    $product_cost_2 = $product_cost_1;
                 }
 
                 $selling_price = floatval($product_cost_2) * floatval($item['price_factor']);
