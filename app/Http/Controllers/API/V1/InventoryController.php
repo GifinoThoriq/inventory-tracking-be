@@ -875,8 +875,6 @@ class InventoryController extends Controller
             'status' => 'nullable|boolean',
             'sort_by' => 'nullable|string|in:asc,desc',
             'supplier_product' => 'nullable|exists:supplier_product,id',
-            'supplier_source' => 'nullable|exists:supplier_source,id',
-            'supplier' => 'nullable|exists:suppliers,id',
         ]);
 
         if ($validator->fails()) {
@@ -895,15 +893,8 @@ class InventoryController extends Controller
         $status = $request->input('status');
         $sortBy = $request->input('sort_by');
         $supplierProduct = $request->input('supplier_product');
-        $supplierSource = $request->input('supplier_source');
-        $supplierId = $request->input('supplier');
 
-        $query = Inventory::with([
-            'unit',
-            'inventory_items',
-            'unit_report',
-            'supplierProduct'
-        ]);
+        $query = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct']);
 
         if ($status != null) {
             $query->where('status', $status);
@@ -915,16 +906,6 @@ class InventoryController extends Controller
             });
         }
 
-        if ($supplierSource !== null) {
-            $query->whereHas('supplier.supplierSource', function ($query) use ($supplierSource) {
-                $query->where('id', $supplierSource);
-            });
-        }
-
-        if ($supplierId !== null) {
-            $query->where('supplier_id', $supplierId);
-        }
-
         if ($sortBy != null) {
             $query->orderBy('created_at', $sortBy);
         } else {
@@ -934,40 +915,56 @@ class InventoryController extends Controller
         $inventory = $query->paginate($perPage, ['*'], 'page', $page);
 
         $data = $inventory->map(function ($inventory) {
-            // Map the PIC information
-            $pic = $inventory->pic->map(function ($pic) {
+
+            $inventory_items = $inventory->inventory_items->map(function ($item) {
                 return [
-                    'pic_id' => $pic->pic_id,
-                    'is_pic_internal' => $pic->is_pic_internal,
-                    'name' => $pic->employee->name,
+                    'id' => $item->id,
+                    'inventory_id' => $item->inventory_id,
+                    'supplier' =>  $item->supplier,
+                    'discount_1' =>  $item->discount_1,
+                    'discount_type_1' =>  $item->discount_type_1,
+                    'product_cost_1' =>  $item->product_cost_1,
+                    'discount_2' =>  $item->discount_2,
+                    'discount_type_2' =>  $item->discount_type_2,
+                    'product_cost_2' =>  $item->product_cost_2,
+                    'price_factor' =>  $item->price_factor,
+                    'qty' =>  $item->qty,
+                    'selling_price' =>  $item->selling_price
                 ];
             });
 
+            $total_qty = $inventory->inventory_items->sum('qty');
+            $highest_selling_price = $inventory->inventory_items->max('selling_price');
+
+            $attachment = [
+                'id' => null,
+                'attachment_path' => $inventory->attachment_path,
+                'type' => null,
+                'file_name' => basename($inventory->attachment_path),
+                'file_url' => Storage::disk('s3')->url($inventory->attachment_path),
+            ];
+
             return [
                 'id' => $inventory->id,
-                'name' => $inventory->name,
                 'code' => $inventory->code,
+                'alias' => $inventory->alias,
                 'description' => $inventory->description,
-                'unit_id' => $inventory->unit_id,
-                'supplier_product_id' => $inventory->supplier_product_id,
-                'supplier_id' => $inventory->supplier_id,
-                'price_list' => $inventory->price_list,
-                'discount' => $inventory->discount,
-                'discount_price' => $inventory->discount_price,
-                'tax' => $inventory->tax,
-                'discount_type' => $inventory->discount_type,
-                'product_cost' => $inventory->product_cost,
-                'price_factor' => $inventory->price_factor,
-                'selling_price' => $inventory->selling_price,
-                'status' => $inventory->status,
-                'qty' => $inventory->qty,
-                'pic' => $pic,
                 'unit' => $inventory->unit,
+                'unit_report' => $inventory->unit_report,
                 'supplier_product' => $inventory->supplierProduct,
-                'supplier' => $inventory->supplier
+                'sub_category' => $inventory->sub_category,
+                'manufacturer' => $inventory->manufacturer,
+                'price_list' => $inventory->price_list,
+                'tax' => $inventory->tax,
+                'inventory_source' => $inventory->inventory_source,
+                'hs_code' => $inventory->hs_code,
+                'attachment' => $attachment,
+                'status' => $inventory->status,
+                'total_qty' => $total_qty,
+                'highest_selling_price' => $highest_selling_price,
+                'inventory_items' => $inventory_items
             ];
         });
-
         $response = [
             'data' => $data,
             'pagination' => [
@@ -1018,6 +1015,35 @@ class InventoryController extends Controller
         }
 
         $data = $inventory->map(function ($inventory) {
+
+            $inventory_items = $inventory->inventory_items->map(function ($item) {
+                return [
+                    'id' => $item->id,
+                    'inventory_id' => $item->inventory_id,
+                    'supplier' =>  $item->supplier,
+                    'discount_1' =>  $item->discount_1,
+                    'discount_type_1' =>  $item->discount_type_1,
+                    'product_cost_1' =>  $item->product_cost_1,
+                    'discount_2' =>  $item->discount_2,
+                    'discount_type_2' =>  $item->discount_type_2,
+                    'product_cost_2' =>  $item->product_cost_2,
+                    'price_factor' =>  $item->price_factor,
+                    'qty' =>  $item->qty,
+                    'selling_price' =>  $item->selling_price
+                ];
+            });
+
+            $total_qty = $inventory->inventory_items->sum('qty');
+            $highest_selling_price = $inventory->inventory_items->max('selling_price');
+
+            $attachment = [
+                'id' => null,
+                'attachment_path' => $inventory->attachment_path,
+                'type' => null,
+                'file_name' => basename($inventory->attachment_path),
+                'file_url' => Storage::disk('s3')->url($inventory->attachment_path),
+            ];
+
             return [
                 'id' => $inventory->id,
                 'code' => $inventory->code,
@@ -1032,11 +1058,13 @@ class InventoryController extends Controller
                 'tax' => $inventory->tax,
                 'inventory_source' => $inventory->inventory_source,
                 'hs_code' => $inventory->hs_code,
-                'attachment_path' => $inventory->attachment_path,
-                'status' => $inventory->status
+                'attachment' => $attachment,
+                'status' => $inventory->status,
+                'total_qty' => $total_qty,
+                'highest_selling_price' => $highest_selling_price,
+                'inventory_items' => $inventory_items
             ];
         });
-
         $response = [
             'data' => $data,
             'pagination' => [
@@ -1097,35 +1125,35 @@ class InventoryController extends Controller
             ->orderBy('code', 'asc')
             ->get();
 
-            $data = $inventory->map(function ($inventory) {
+        $data = $inventory->map(function ($inventory) {
 
-                $inventory_items = $inventory->inventory_items->map(function ($item) {
-                    return [
-                        'id' => $item->id,
-                        'inventory_id' => $item->inventory_id,
-                        'supplier' =>  $item->supplier,
-                        'discount_1' =>  $item->discount_1,
-                        'discount_type_1' =>  $item->discount_type_1,
-                        'product_cost_1' =>  $item->product_cost_1,
-                        'discount_2' =>  $item->discount_2,
-                        'discount_type_2' =>  $item->discount_type_2,
-                        'product_cost_2' =>  $item->product_cost_2,
-                        'price_factor' =>  $item->price_factor,
-                        'qty' =>  $item->qty,
-                        'selling_price' =>  $item->selling_price
-                    ];
-                });
-
+            $inventory_items = $inventory->inventory_items->map(function ($item) {
                 return [
-                    'id' => $inventory->id,
-                    'code' => $inventory->code,
-                    'alias' => $inventory->alias,
-                    'description' => $inventory->description,
-                    'unit' => $inventory->unit,
-                    'unit_report' => $inventory->unit_report,
-                    'inventory_items' => $inventory_items
+                    'id' => $item->id,
+                    'inventory_id' => $item->inventory_id,
+                    'supplier' =>  $item->supplier,
+                    'discount_1' =>  $item->discount_1,
+                    'discount_type_1' =>  $item->discount_type_1,
+                    'product_cost_1' =>  $item->product_cost_1,
+                    'discount_2' =>  $item->discount_2,
+                    'discount_type_2' =>  $item->discount_type_2,
+                    'product_cost_2' =>  $item->product_cost_2,
+                    'price_factor' =>  $item->price_factor,
+                    'qty' =>  $item->qty,
+                    'selling_price' =>  $item->selling_price
                 ];
             });
+
+            return [
+                'id' => $inventory->id,
+                'code' => $inventory->code,
+                'alias' => $inventory->alias,
+                'description' => $inventory->description,
+                'unit' => $inventory->unit,
+                'unit_report' => $inventory->unit_report,
+                'inventory_items' => $inventory_items
+            ];
+        });
 
         $response = [
             'data' => $data,
@@ -1434,8 +1462,8 @@ class InventoryController extends Controller
             'billing_id' => 'required',
             'shipping_id' => 'required',
             'payment_term' => 'required|in:down_payment,termin,cash_on_delivery',
-            'termin_duration' => 'nullable|string',
-            'down_payment' => 'nullable|string',
+            'payment_due_date' => 'nullable|string',
+            'manufacture' => 'required|string',
             'project_id' => 'nullable',
             'shipping_term' => 'required',
             'remarks' => 'required',
@@ -1659,19 +1687,10 @@ class InventoryController extends Controller
                 $purchaseOrder->billing_id = $request->billing_id;
                 $purchaseOrder->shipping_id = $request->shipping_id;
                 $purchaseOrder->type = $request->type;
-                if ($request->type == 'project') {
-                    $purchaseOrder->project_id = $request->project_id;
-                } else {
-                    $purchaseOrder->project_id = null;
-                }
+                $purchaseOrder->project_id = $request->project_id;
                 $purchaseOrder->payment_term = $request->payment_term;
-                if ($request->payment_term == 'down_payment') {
-                    $purchaseOrder->down_payment = $request->down_payment;
-                    $purchaseOrder->termin_duration = null;
-                } elseif ($request->payment_term == 'termin') {
-                    $purchaseOrder->termin_duration = $request->down_payment;
-                    $purchaseOrder->down_payment = null;
-                }
+                $purchaseOrder->payment_due_date = $request->payment_due_date;
+                $purchaseOrder->manufacture = $request->manufacture;
                 $purchaseOrder->shipping_term = $request->shipping_term;
                 $purchaseOrder->remarks = $request->remarks;
                 $purchaseOrder->save();
@@ -2236,8 +2255,8 @@ class InventoryController extends Controller
                 'shipping' => $purchase_order->shipping,
                 'billing' => $purchase_order->billing,
                 'payment_term' => $purchase_order->payment_term,
-                'termin_duration' => $purchase_order->termin_duration,
-                'down_payment' => $purchase_order->down_payment,
+                'payment_due_date' => $purchase_order->payment_due_date,
+                'manufacture' => $purchase_order->manufacture,
                 'project_id' => $purchase_order->project_id,
                 'shipping_term' => $purchase_order->shipping_term,
                 'remarks' => $purchase_order->remarks,
