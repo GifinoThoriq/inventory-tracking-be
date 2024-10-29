@@ -29,8 +29,8 @@ class POInventory extends Model
         'payment_term',
         'shipping_term',
         'remarks',
-        'termin_duration',
-        'down_payment',
+        'payment_due_date',
+        'manufacture',
         'project_id'
     ];
 

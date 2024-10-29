@@ -25,8 +25,8 @@ return new class extends Migration
             $table->string('billing_id');
             $table->string('shipping_id');
             $table->enum('payment_term', ['down_payment', 'termin', 'cash_on_delivery'])->default('cash_on_delivery');
-            $table->string('termin_duration')->nullable();
-            $table->string('down_payment')->nullable();
+            $table->string('manufacture');
+            $table->string('payment_due_date')->nullable();
             $table->string('remarks');
             $table->string('shipping_term');
             $table->enum('type', ['project', 'stock'])->default('stock');

@@ -1093,30 +1093,39 @@ class InventoryController extends Controller
 
     public function getSimpleInventoryList()
     {
-        $inventory = Inventory::with('unit')
-            ->orderBy('name', 'asc')
-            ->get(['id', 'name', 'code', 'price_list', 'discount', 'discount_type', 'discount_price', 'tax', 'product_cost', 'description', 'unit_id']);
+        $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report'])
+            ->orderBy('code', 'asc')
+            ->get();
 
-        $data = $inventory->map(function ($item) {
-            return [
-                'id' => $item->id,
-                'name' => $item->name,
-                'code' => $item->code,
-                'price_list' => $item->price_list,
-                'discount' => $item->discount,
-                'discount_price' => $item->discount_price,
-                'discount_type' => $item->discount_type,
-                'tax' => $item->tax,
-                'product_cost' => $item->product_cost,
-                'description' => $item->description,
-                'unit' => $item->unit ? [
-                    'id' => $item->unit->id,
-                    'name' => $item->unit->name,
-                    'measurement' => $item->unit->measurement,
-                    'unit' => $item->unit->unit,
-                ] : null,
-            ];
-        });
+            $data = $inventory->map(function ($inventory) {
+
+                $inventory_items = $inventory->inventory_items->map(function ($item) {
+                    return [
+                        'id' => $item->id,
+                        'inventory_id' => $item->inventory_id,
+                        'supplier' =>  $item->supplier,
+                        'discount_1' =>  $item->discount_1,
+                        'discount_type_1' =>  $item->discount_type_1,
+                        'product_cost_1' =>  $item->product_cost_1,
+                        'discount_2' =>  $item->discount_2,
+                        'discount_type_2' =>  $item->discount_type_2,
+                        'product_cost_2' =>  $item->product_cost_2,
+                        'price_factor' =>  $item->price_factor,
+                        'qty' =>  $item->qty,
+                        'selling_price' =>  $item->selling_price
+                    ];
+                });
+
+                return [
+                    'id' => $inventory->id,
+                    'code' => $inventory->code,
+                    'alias' => $inventory->alias,
+                    'description' => $inventory->description,
+                    'unit' => $inventory->unit,
+                    'unit_report' => $inventory->unit_report,
+                    'inventory_items' => $inventory_items
+                ];
+            });
 
         $response = [
             'data' => $data,
@@ -1175,8 +1184,8 @@ class InventoryController extends Controller
             'billing_id' => 'required',
             'shipping_id' => 'required',
             'payment_term' => 'required|in:down_payment,termin,cash_on_delivery',
-            'termin_duration' => 'nullable|string',
-            'down_payment' => 'nullable|string',
+            'payment_due_date' => 'nullable|string',
+            'manufacture' => 'required|string',
             'project_id' => 'nullable',
             'shipping_term' => 'required',
             'remarks' => 'required',
@@ -1317,20 +1326,13 @@ class InventoryController extends Controller
                 'billing_id' => $request->billing_id,
                 'shipping_id' => $request->shipping_id,
                 'type' => $request->type,
+                'manufacture' => $request->manufacture,
                 'payment_term' => $request->payment_term,
                 'shipping_term' => $request->shipping_term,
-                'remarks' => $request->remarks
+                'payment_due_date' => $request->payment_due_date,
+                'remarks' => $request->remarks,
+                'project_id' => $request->project_id
             ];
-
-            if ($request->payment_term == 'down_payment') {
-                $data['down_payment'] = $request->down_payment;
-            } elseif ($request->payment_term == 'termin') {
-                $data['termin_duration'] == $request->termin_duration;
-            }
-
-            if ($request->type == 'project') {
-                $data['project_id'] == $request->project_id;
-            }
 
             $purchaseOrder = POInventory::create($data);
 
