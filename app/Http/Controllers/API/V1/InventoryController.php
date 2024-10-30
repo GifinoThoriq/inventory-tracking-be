@@ -2547,6 +2547,7 @@ class InventoryController extends Controller
             $assemblyInventory = AssemblyInventory::create([
                 'no_ref' => $request->no_ref,
                 'description' => $request->description,
+                'qty' => $request->qty,
                 'total_inventory_price' => strval($total_inventory_price),
                 'total_additional_items_price' => strval($total_additional_price),
                 'total_price' => strval($grand_total_price),
@@ -2644,7 +2645,7 @@ class InventoryController extends Controller
             'inventories_new.*.inventory_id' => [
                 'required_with:inventories_new',
                 'string',
-                'exists:inventory,id',
+                'exists:inventory_items_mapping,id',
                 function ($attribute, $value, $fail) use ($request) {
                     $inventories = array_column($request->inventories_new, 'inventory_id');
                     if (count(array_filter($inventories)) !== count(array_unique(array_filter($inventories)))) {
@@ -2788,6 +2789,7 @@ class InventoryController extends Controller
             if ($assemblyInventory) {
                 $assemblyInventory->no_ref = $request->no_ref;
                 $assemblyInventory->description = $request->description;
+                $assemblyInventory->qty = $request->qty;
                 $assemblyInventory->total_price = strval($grand_total_price);
                 $assemblyInventory->total_inventory_price = strval($total_inventory_price);
                 $assemblyInventory->total_additional_items_price = strval($total_additional_price);
