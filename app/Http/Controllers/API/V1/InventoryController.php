@@ -2581,7 +2581,6 @@ class InventoryController extends Controller
                             'price_list' => $additional_item['price_list'],
                             'discount_type' => $additional_item['discount_type'],
                             'discount' => $additional_item['discount'],
-                            'discount_price' => $additional_item['discount_price'],
                             'total_product_cost' => $additional_item['total_product_cost']
                         ]);
                     }
