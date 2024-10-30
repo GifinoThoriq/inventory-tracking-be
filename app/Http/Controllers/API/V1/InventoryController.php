@@ -2856,7 +2856,8 @@ class InventoryController extends Controller
         $page = $request->query('page', 1);
         $assembly_inventory = AssemblyInventory::with([
             'pic.employee',
-            'assembly_items.relatedInventory',
+            'assembly_items.inventory',
+            'assembly_items.assemblyInventory',
             'assembly_additional_items.unit'
         ])
             ->orderBy('date', 'desc')
@@ -2874,12 +2875,11 @@ class InventoryController extends Controller
 
             $assemblyItems = $assembly_inventory->assembly_items->map(function ($assembly_item) {
                 return [
-                    'related_inventory' => [
-                        'id' => $assembly_item->related_inventory->id,
-                        'description' => $assembly_item->related_inventory->description
-                    ],
+                    'raw_material_inventory' => $assembly_item->inventory ?? null,
+                    'raw_material_assembly' => $assembly_item->assemblyInventory ?? null,
                     'qty' => $assembly_item->qty,
                     'total_qty' => $assembly_item->total_qty,
+                    'type' => $assembly_item->type,
                     'each_product_cost' => $assembly_item->each_product_cost,
                     'total_product_cost' => $assembly_item->total_product_cost
                 ];

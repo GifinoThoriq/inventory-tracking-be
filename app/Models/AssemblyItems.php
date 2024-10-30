@@ -30,23 +30,12 @@ class AssemblyItems extends Model
     // Relationship when type is 'inventory'
     public function inventory()
     {
-        return $this->belongsTo(Inventory::class, 'inventory_id', 'id');
+        return $this->belongsTo(InventoryItemMapping::class, 'inventory_id', 'id');
     }
 
     // Relationship when type is 'assembly'
     public function assemblyInventory()
     {
         return $this->belongsTo(AssemblyInventory::class, 'inventory_id', 'id');
-    }
-
-    // Accessor to return the appropriate relationship based on type
-    public function getRelatedInventoryAttribute()
-    {
-        if ($this->type === 'inventory') {
-            return $this->inventory;
-        } elseif ($this->type === 'assembly') {
-            return $this->assemblyInventory;
-        }
-        return null;
     }
 }
