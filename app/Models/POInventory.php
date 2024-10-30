@@ -93,11 +93,6 @@ class POInventory extends Model
         return $this->hasMany(POLogs::class, 'po_id', 'id');
     }
 
-    public function warehouse()
-    {
-        return $this->belongsTo(Warehouse::class, 'shipping_id', 'id');
-    }
-
     // public function project()
     // {
     //     return $this->belongsTo(Project::class, 'shipping_id');
@@ -110,11 +105,7 @@ class POInventory extends Model
 
     public function shipping()
     {
-        if ($this->type === 'stock') {
-            return $this->warehouse();  // Return Warehouse if 'stock'
-        } // } elseif ($this->type === 'project') {
-        //     return $this->project();  // Return Project if 'project'
-        // }
+        return $this->belongsTo(Warehouse::class, 'shipping_id', 'id');
     }
 
     public function billing_pic()
