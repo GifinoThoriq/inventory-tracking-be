@@ -22,8 +22,8 @@ return new class extends Migration
             $table->string('total_additional_price');
             $table->string('telephone_billing');
             $table->string('telephone_shipping');
-            $table->string('billing_id');
-            $table->string('shipping_id');
+            $table->string('billing_id')->nullable();
+            $table->string('shipping_id')->nullable();
             $table->enum('payment_term', ['down_payment', 'termin', 'cash_on_delivery'])->default('cash_on_delivery');
             $table->string('manufacture');
             $table->string('payment_due_date')->nullable();
