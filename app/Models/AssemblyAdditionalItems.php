@@ -20,7 +20,6 @@ class AssemblyAdditionalItems extends Model
         'price_list',
         'discount_type',
         'discount',
-        'discount_price',
         'total_product_cost',
     ];
 

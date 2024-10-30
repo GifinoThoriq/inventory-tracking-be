@@ -20,7 +20,6 @@ return new class extends Migration
             $table->string('price_list');
             $table->enum('discount_type', ['percent', 'price'])->default('percent');
             $table->string('discount');
-            $table->string('discount_price');
             $table->string('total_product_cost');
             $table->timestamps();
         });

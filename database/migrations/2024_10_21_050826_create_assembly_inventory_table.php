@@ -16,6 +16,7 @@ return new class extends Migration
             $table->string('no_ref');
             $table->date('date');
             $table->string('description');
+            $table->string('qty');
             $table->string('total_price');
             $table->string('total_inventory_price');
             $table->string('total_additional_items_price');

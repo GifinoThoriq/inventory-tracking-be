@@ -16,6 +16,9 @@ return new class extends Migration
             $table->string('assembly_id');
             $table->string('inventory_id');
             $table->string('qty');
+            $table->string('total_qty');
+            $table->enum('type', ['inventory', 'assembly'])->default('inventory');
+            $table->string('each_product_cost');
             $table->string('total_product_cost');
             $table->timestamps();
         });
