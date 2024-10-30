@@ -2440,7 +2440,6 @@ class InventoryController extends Controller
             'inventories.*.inventory_id' => [
                 'required_with:inventories',
                 'string',
-                'exists:inventory_items_mapping,id',
                 function ($attribute, $value, $fail) use ($request) {
                     $inventories = array_column($request->inventories, 'inventory_id');
                     if (count(array_filter($inventories)) !== count(array_unique(array_filter($inventories)))) {
@@ -2644,7 +2643,6 @@ class InventoryController extends Controller
             'inventories_new.*.inventory_id' => [
                 'required_with:inventories_new',
                 'string',
-                'exists:inventory_items_mapping,id',
                 function ($attribute, $value, $fail) use ($request) {
                     $inventories = array_column($request->inventories_new, 'inventory_id');
                     if (count(array_filter($inventories)) !== count(array_unique(array_filter($inventories)))) {
