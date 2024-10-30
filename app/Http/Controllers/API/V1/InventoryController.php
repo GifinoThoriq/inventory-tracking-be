@@ -1163,6 +1163,7 @@ class InventoryController extends Controller
                 'code' => $inventory->code,
                 'alias' => $inventory->alias,
                 'description' => $inventory->description,
+                'price_list' => $inventory->price_list,
                 'unit' => $inventory->unit,
                 'unit_report' => $inventory->unit_report,
                 'inventory_items' => $inventory_items
@@ -2212,12 +2213,12 @@ class InventoryController extends Controller
                     $po_items = POItems::where('po_id', $purchase_order->id)->get();
 
                     foreach ($po_items as $item) {
-                        $inventory = Inventory::where('id', $item->inventory_id)->first();
+                        $inventory_items = InventoryItemMapping::where('id', $item->inventory_item_id)->first();
                         $qty = floatval($item->qty);
-                        $invent_qty = floatval($inventory->qty);
+                        $invent_qty = floatval($inventory_items->qty);
                         $new_qty = $invent_qty + $qty;
-                        $inventory->qty = strval($new_qty);
-                        $inventory->save();
+                        $inventory_items->qty = strval($new_qty);
+                        $inventory_items->save();
                     }
                 }
 
@@ -2262,8 +2263,7 @@ class InventoryController extends Controller
             ->when($request->type === 'stock', function ($query) {
                 $query->with(['shipping', 'billing']);
             })
-            ->when($request->type === 'project', function ($query) {
-            })
+            ->when($request->type === 'project', function ($query) {})
             ->orderBy('date', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
 
@@ -2421,6 +2421,7 @@ class InventoryController extends Controller
             'no_ref' => 'required|string',
             'description' => 'required|string',
             'date' => 'required|date_format:Y-m-d',
+            'qty' => 'required|string',
             'status' => 'required|boolean',
             'pic' => 'required',
             'pic.*.pic_id' => [
@@ -2448,14 +2449,14 @@ class InventoryController extends Controller
                 }
             ],
             'inventories.*.qty' => 'required_with:inventories|string',
+            'inventories.*.type' => 'required_with:inventories|in:inventory,assembly',
             'additional_items' => 'nullable',
             'additional_items.*.product_description' => 'required_with:additional_items|string',
             'additional_items.*.qty' => 'required_with:additional_items|string',
             'additional_items.*.unit_id' => 'required_with:additional_items|exists:unit_of_measurement,id',
             'additional_items.*.price_list' => 'required_with:additional_items|string',
             'additional_items.*.discount_type' => 'required_with:additional_items|in:percent,price',
-            'additional_items.*.discount' => 'required_with:additional_items|string',
-            'additional_items.*.discount_price' => 'required_with:additional_items|string'
+            'additional_items.*.discount' => 'required_with:additional_items|string'
         ]);
 
         if ($validator->fails()) {
@@ -2472,6 +2473,7 @@ class InventoryController extends Controller
         DB::beginTransaction();
 
         try {
+            $assembly_qty = $request->qty;
             $total_inventory_price = 0;
             $total_additional_price = 0;
             $grand_total_price = 0;
@@ -2479,16 +2481,30 @@ class InventoryController extends Controller
             $assemblyAdditionalItemsData = [];
             //Calculate Assembly Items
             foreach ($request->inventories as $item) {
-                $invent = Inventory::where('id', $item['inventory_id'])->first();
-                $product_cost = floatval($invent->product_cost);
                 $qty = floatval($item['qty']);
-                $total_product_cost = $product_cost * $qty;
+                $total_qty = $qty * floatval($assembly_qty);
+
+                if ($item['type'] == 'inventory') {
+                    $invent = InventoryItemMapping::where('id', $item['inventory_id'])->first();
+                    $product_cost = floatval($invent->product_cost_2);
+                    $each_product_cost = $product_cost * $qty;
+                } else {
+                    $assembly = AssemblyInventory::where('id', $item['inventory_id'])->first();
+                    $product_cost = floatval($assembly->total_price);
+                    $each_product_cost = $product_cost * $qty;
+                }
+
+                $total_product_cost = $each_product_cost * floatval($assembly_qty);
+
                 $total_inventory_price += $total_product_cost;
 
                 //Create PO Items
                 $assemblyItemsData[] = [
                     'inventory_id' => $item['inventory_id'],
                     'qty' => $item['qty'],
+                    'total_qty' => strval($total_qty),
+                    'type' => $item['type'],
+                    'each_product_cost' => strval($each_product_cost),
                     'total_product_cost' => strval($total_product_cost)
                 ];
             }
@@ -2498,16 +2514,16 @@ class InventoryController extends Controller
                 foreach ($request->additional_items as $i) {
                     $additional_price_list = floatval($i['price_list']);
                     $discount = $i['discount'];
-                    $discount_price = $i['discount_price'];
+                    $discount_type = $i['discount_type'];
                     $qty = floatval($i['qty']);
                     $additional_product_cost = $additional_price_list * $qty;
 
-                    if ($discount != '0') {
+                    if ($discount != '0' && $discount_type == 'percent') {
                         $discount = floatval($discount);
                         $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscount($additional_product_cost, $discount));
-                    } elseif ($discount_price != '0') {
-                        $discount_price = floatval($discount_price);
-                        $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($additional_product_cost, $discount_price));
+                    } elseif ($discount != '0' && $discount_type == 'price') {
+                        $discount = floatval($discount);
+                        $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($additional_product_cost, $discount));
                     }
 
                     $total_additional_price += $additional_product_cost;
@@ -2519,7 +2535,6 @@ class InventoryController extends Controller
                         'unit_id' => $i['unit_id'],
                         'price_list' => $i['price_list'],
                         'discount' => $i['discount'],
-                        'discount_price' => $i['discount_price'],
                         'discount_type' => $i['discount_type'],
                         'total_product_cost' => strval($additional_product_cost)
                     ];
@@ -2547,6 +2562,9 @@ class InventoryController extends Controller
                         'assembly_id' => $assemblyInventory->id,
                         'inventory_id' => $item['inventory_id'],
                         'qty' => $item['qty'],
+                        'total_qty' => $item['total_qty'],
+                        'type' => $item['type'],
+                        'each_product_cost' => $item['each_product_cost'],
                         'total_product_cost' => $item['total_product_cost']
                     ]);
                 }
@@ -2608,6 +2626,7 @@ class InventoryController extends Controller
             'no_ref' => 'required|string',
             'description' => 'required|string',
             'date' => 'required|date_format:Y-m-d',
+            'qty' => 'required|string',
             'status' => 'required|boolean',
             'pic_new' => 'required',
             'pic_new.*.pic_id' => [
@@ -2634,6 +2653,7 @@ class InventoryController extends Controller
                 }
             ],
             'inventories_new.*.qty' => 'required_with:inventories_new|string',
+            'inventories_new.*.type' => 'required_with:inventories_new|in:inventory,assembly',
             'additional_items_new' => 'nullable',
             'additional_items_new.*.id' => 'nullable|exists:assembly_additional_items,id',
             'additional_items_new.*.product_description' => 'required_with:additional_items_new|string',
@@ -2642,7 +2662,6 @@ class InventoryController extends Controller
             'additional_items_new.*.price_list' => 'required_with:additional_items_new|string',
             'additional_items_new.*.discount_type' => 'required_with:additional_items_new|in:percent,price',
             'additional_items_new.*.discount' => 'required_with:additional_items_new|string',
-            'additional_items_new.*.discount_price' => 'required_with:additional_items_new|string',
             'deleted_additional_item_ids' => 'nullable'
         ]);
 
@@ -2660,23 +2679,38 @@ class InventoryController extends Controller
         DB::beginTransaction();
 
         try {
+            $assembly_qty = $request->qty;
             $grand_total_price = 0;
             $total_inventory_price = 0;
             $total_additional_price = 0;
             $existingItems = AssemblyItems::where('assembly_id', $request->id)->get()->keyBy('inventory_id');
             $newInventoryIds = array_column($request->inventories_new, 'inventory_id');
+
             //Recalculate Assembly Items
             foreach ($request->inventories_new as $item) {
-                $invent = Inventory::where('id', $item['inventory_id'])->first();
-                $product_cost = floatval($invent->product_cost);
                 $qty = floatval($item['qty']);
-                $total_product_cost = $product_cost * $qty;
+                $total_qty = $qty * floatval($assembly_qty);
+
+                if ($item['type'] == 'inventory') {
+                    $invent = InventoryItemMapping::where('id', $item['inventory_id'])->first();
+                    $product_cost = floatval($invent->product_cost_2);
+                    $each_product_cost = $product_cost * $qty;
+                } else {
+                    $assembly = AssemblyInventory::where('id', $item['inventory_id'])->first();
+                    $product_cost = floatval($assembly->total_price);
+                    $each_product_cost = $product_cost * $qty;
+                }
+
+                $total_product_cost = $each_product_cost * floatval($assembly_qty);
 
                 $total_inventory_price += $total_product_cost;
 
                 if ($existingItems->has($item['inventory_id'])) {
                     $assemblyItem = $existingItems->get($item['inventory_id']);
                     $assemblyItem->qty = $item['qty'];
+                    $assemblyItem->total_qty = strval($total_qty);
+                    $assemblyItem->type = $item['type'];
+                    $assemblyItem->each_product_cost = strval($each_product_cost);
                     $assemblyItem->total_product_cost = strval($total_product_cost);
                     $assemblyItem->save();
                 } else {
@@ -2684,6 +2718,9 @@ class InventoryController extends Controller
                         'assembly_id' => $request->id,
                         'inventory_id' => $item['inventory_id'],
                         'qty' => $item['qty'],
+                        'total_qty' => strval($total_qty),
+                        'type' => $item['type'],
+                        'each_product_cost' => strval($each_product_cost),
                         'total_product_cost' => strval($total_product_cost)
                     ]);
                 }
@@ -2703,16 +2740,16 @@ class InventoryController extends Controller
                 foreach ($request->additional_items_new as $i) {
                     $additional_price_list = floatval($i['price_list']);
                     $discount = $i['discount'];
-                    $discount_price = $i['discount_price'];
+                    $discount_type = $i['discount_type'];
                     $qty = floatval($i['qty']);
                     $additional_product_cost = $additional_price_list * $qty;
 
-                    if ($discount != '0') {
+                    if ($discount != '0' && $discount_type == 'percent') {
                         $discount = floatval($discount);
                         $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscount($additional_product_cost, $discount));
-                    } elseif ($discount_price != '0') {
-                        $discount_price = floatval($discount_price);
-                        $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($additional_product_cost, $discount_price));
+                    } elseif ($discount != '0' && $discount_type == 'price') {
+                        $discount = floatval($discount);
+                        $additional_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($additional_product_cost, $discount));
                     }
 
                     $total_additional_price += $additional_product_cost;
@@ -2816,7 +2853,11 @@ class InventoryController extends Controller
     {
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
-        $assembly_inventory = AssemblyInventory::with(['pic.employee', 'assembly_items.inventory.unit', 'assembly_additional_items.unit'])
+        $assembly_inventory = AssemblyInventory::with([
+            'pic.employee',
+            'assembly_items.relatedInventory',
+            'assembly_additional_items.unit'
+        ])
             ->orderBy('date', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
 
@@ -2832,8 +2873,13 @@ class InventoryController extends Controller
 
             $assemblyItems = $assembly_inventory->assembly_items->map(function ($assembly_item) {
                 return [
-                    'inventory' => $assembly_item->inventory,
+                    'related_inventory' => [
+                        'id' => $assembly_item->related_inventory->id,
+                        'description' => $assembly_item->related_inventory->description
+                    ],
                     'qty' => $assembly_item->qty,
+                    'total_qty' => $assembly_item->total_qty,
+                    'each_product_cost' => $assembly_item->each_product_cost,
                     'total_product_cost' => $assembly_item->total_product_cost
                 ];
             });
