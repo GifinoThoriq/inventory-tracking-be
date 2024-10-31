@@ -3111,6 +3111,7 @@ class InventoryController extends Controller
                     $highest_selling_price = $inventory->inventory_items->max('selling_price');
 
                     return [
+                        'id' => $inventory->id,
                         'code' => $inventory->code,
                         'description' => $inventory->description,
                         'qty' => $total_qty,
@@ -3123,6 +3124,7 @@ class InventoryController extends Controller
             ->merge(
                 $assembly_inventory->map(function ($assembly) {
                     return [
+                        'id' => $assembly->id,
                         'code' => $assembly->no_ref,
                         'description' => $assembly->description,
                         'qty' => $assembly->qty,
@@ -3145,6 +3147,194 @@ class InventoryController extends Controller
                 'status_code' => Response::HTTP_OK
             ]
         ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function filterInventoryAndAssembly(Request $request)
+    {
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+
+        $validator = Validator::make($request->all(), [
+            'type' => 'required|in:assembly,inventory',
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $type = $request->input('type');
+        $data = collect();
+        $totalItems = 0;
+
+        if ($type === 'inventory') {
+            $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct'])
+                ->orderBy('code', 'asc')
+                ->paginate($perPage, ['*'], 'page', $page);
+
+            $data = $inventory->map(function ($inventory) {
+                $total_qty = $inventory->inventory_items->sum('qty');
+                $highest_selling_price = $inventory->inventory_items->max('selling_price');
+
+                return [
+                    'id' => $inventory->id,
+                    'code' => $inventory->code,
+                    'description' => $inventory->description,
+                    'qty' => $total_qty,
+                    'price_list' => $inventory->price_list,
+                    'selling_price' => $highest_selling_price,
+                    'type' => 'inventory'
+                ];
+            });
+
+            $totalItems = $inventory->total();
+        } elseif ($type === 'assembly') {
+            $assembly_inventory = AssemblyInventory::with([
+                'pic.employee',
+                'assembly_items.inventory',
+                'assembly_items.assemblyInventory',
+                'assembly_additional_items'
+            ])
+                ->orderBy('date', 'desc')
+                ->paginate($perPage, ['*'], 'page', $page);
+
+            $data = $assembly_inventory->map(function ($assembly) {
+                return [
+                    'id' => $assembly->id,
+                    'code' => $assembly->no_ref,
+                    'description' => $assembly->description,
+                    'qty' => $assembly->qty,
+                    'price_list' => $assembly->total_price_per_assembly,
+                    'selling_price' => null,
+                    'type' => 'assembly'
+                ];
+            });
+
+            $totalItems = $assembly_inventory->total();
+        }
+
+        $response = [
+            'data' => $data,
+            'pagination' => [
+                'current_page' => $page,
+                'per_page' => $perPage,
+                'total' => $totalItems,
+            ],
+            'meta' => [
+                'message' => 'Inventories and Assembly data retrieved.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function searchInventoryAndAssembly(Request $request)
+    {
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+
+        $validator = Validator::make($request->all(), [
+            'search' => 'nullable|string',
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $search = $request->input('search');
+
+        $inventoryQuery = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct'])
+            ->orderBy('code', 'asc');
+
+        // Apply search filter if "search" parameter is provided
+        if ($search) {
+            $inventoryQuery->where(function ($query) use ($search) {
+                $query->where('code', 'like', "%$search%")
+                    ->orWhere('description', 'like', "%$search%");
+            });
+        }
+
+        $inventory = $inventoryQuery->paginate($perPage, ['*'], 'page', $page);
+
+        // Map inventory data
+        $inventoryData = $inventory->map(function ($inventory) {
+            $total_qty = $inventory->inventory_items->sum('qty');
+            $highest_selling_price = $inventory->inventory_items->max('selling_price');
+
+            return [
+                'id' => $inventory->id,
+                'code' => $inventory->code,
+                'description' => $inventory->description,
+                'qty' => $total_qty,
+                'price_list' => $inventory->price_list,
+                'selling_price' => $highest_selling_price,
+                'type' => 'inventory'
+            ];
+        });
+
+        // Assembly Inventory query
+        $assemblyQuery = AssemblyInventory::with([
+            'pic.employee',
+            'assembly_items.inventory',
+            'assembly_items.assemblyInventory',
+            'assembly_additional_items'
+        ])
+            ->orderBy('date', 'desc');
+
+        // Apply search filter if "search" parameter is provided
+        if ($search) {
+            $assemblyQuery->where(function ($query) use ($search) {
+                $query->where('no_ref', 'like', "%$search%")
+                    ->orWhere('description', 'like', "%$search%");
+            });
+        }
+
+        $assemblyInventory = $assemblyQuery->paginate($perPage, ['*'], 'page', $page);
+
+        // Map assembly inventory data
+        $assemblyData = $assemblyInventory->map(function ($assembly) {
+            return [
+                'id' => $assembly->id,
+                'code' => $assembly->no_ref,
+                'description' => $assembly->description,
+                'qty' => $assembly->qty,
+                'price_list' => $assembly->total_price_per_assembly,
+                'selling_price' => null,
+                'type' => 'assembly'
+            ];
+        });
+
+        // Combine data
+        $data = $inventoryData->merge($assemblyData);
+
+        // Prepare response
+        $response = [
+            'data' => $data,
+            'pagination' => [
+                'current_page' => $page,
+                'per_page' => $perPage,
+                'total' => $inventory->total() + $assemblyInventory->total(),
+            ],
+            'meta' => [
+                'message' => 'Search results for inventories and assembly items retrieved successfully.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+
         return response()->json($response, Response::HTTP_OK);
     }
 
