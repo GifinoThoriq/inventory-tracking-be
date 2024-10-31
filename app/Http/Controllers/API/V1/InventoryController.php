@@ -3089,7 +3089,8 @@ class InventoryController extends Controller
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
 
-        $inventory = InventoryItemMapping::with(['inventory', 'supplier'])
+        $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct'])
+            ->orderBy('code', 'asc')
             ->paginate($perPage, ['*'], 'page', $page);
 
         $assembly_inventory = AssemblyInventory::with([
@@ -3103,13 +3104,16 @@ class InventoryController extends Controller
 
         $data = collect()
             ->merge(
-                $inventory->map(function ($inventory_item) {
+                $inventory->map(function ($inventory) {
+                    $total_qty = $inventory->inventory_items->sum('qty');
+                    $highest_selling_price = $inventory->inventory_items->max('selling_price');
+
                     return [
-                        'code' => $inventory_item->inventory->code,
-                        'description' => $inventory_item->inventory->description,
-                        'qty' => $inventory_item->qty,
-                        'product_cost' => $inventory_item->product_cost_2,
-                        'selling_price' => $inventory_item->selling_price
+                        'code' => $inventory->code,
+                        'description' => $inventory->description,
+                        'qty' => $total_qty,
+                        'price_list' => $inventory->price_list,
+                        'selling_price' => $highest_selling_price
                     ];
                 })
             )
@@ -3119,7 +3123,7 @@ class InventoryController extends Controller
                         'code' => $assembly->no_ref,
                         'description' => $assembly->description,
                         'qty' => $assembly->qty,
-                        'product_cost' => $assembly->total_price_per_assembly,
+                        'price_list' => $assembly->total_price_per_assembly,
                         'selling_price' => null
                     ];
                 })
