@@ -67,7 +67,6 @@ class POInventory extends Model
         return 'SFM-' . $today . '-' . $newSequence;
     }
 
-
     public function pic()
     {
         return $this->hasMany(POInventoryPIC::class, 'po_id', 'id');
@@ -82,11 +81,6 @@ class POInventory extends Model
     {
         return $this->hasMany(POAdditionalItems::class, 'po_id', 'id');
     }
-
-    // public function supplier()
-    // {
-    //     return $this->belongsTo(Supplier::class, 'supplier_id', 'id');
-    // }
 
     public function logs()
     {

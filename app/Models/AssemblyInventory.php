@@ -17,8 +17,10 @@ class AssemblyInventory extends Model
         'date',
         'description',
         'qty',
+        'total_price_per_assembly',
         'total_price',
         'total_inventory_price',
+        'total_inventory_price_per_assembly',
         'total_additional_items_price',
         'status'
     ];

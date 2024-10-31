@@ -2474,6 +2474,8 @@ class InventoryController extends Controller
         try {
             $assembly_qty = $request->qty;
             $total_inventory_price = 0;
+            $total_inventory_price_per_assembly = 0;
+            $total_price_per_assembly = 0;
             $total_additional_price = 0;
             $grand_total_price = 0;
             $assemblyItemsData = [];
@@ -2495,6 +2497,7 @@ class InventoryController extends Controller
 
                 $total_product_cost = $each_product_cost * floatval($assembly_qty);
 
+                $total_inventory_price_per_assembly += $each_product_cost;
                 $total_inventory_price += $total_product_cost;
 
                 //Create PO Items
@@ -2541,6 +2544,7 @@ class InventoryController extends Controller
             }
 
             $grand_total_price = $total_inventory_price + $total_additional_price;
+            $total_price_per_assembly = $total_inventory_price_per_assembly + $total_additional_price;
 
             //Create PO
             $assemblyInventory = AssemblyInventory::create([
@@ -2548,8 +2552,10 @@ class InventoryController extends Controller
                 'description' => $request->description,
                 'qty' => $request->qty,
                 'total_inventory_price' => strval($total_inventory_price),
+                'total_inventory_price_per_assembly' => strval($total_inventory_price_per_assembly),
                 'total_additional_items_price' => strval($total_additional_price),
                 'total_price' => strval($grand_total_price),
+                'total_price_per_assembly' => strval($total_price_per_assembly),
                 'date' => $request->date,
                 'status' => $request->status
             ]);
@@ -2681,6 +2687,8 @@ class InventoryController extends Controller
             $grand_total_price = 0;
             $total_inventory_price = 0;
             $total_additional_price = 0;
+            $total_inventory_price_per_assembly = 0;
+            $total_price_per_assembly = 0;
             $existingItems = AssemblyItems::where('assembly_id', $request->id)->get()->keyBy('inventory_id');
             $newInventoryIds = array_column($request->inventories_new, 'inventory_id');
 
@@ -2701,6 +2709,7 @@ class InventoryController extends Controller
 
                 $total_product_cost = $each_product_cost * floatval($assembly_qty);
 
+                $total_inventory_price_per_assembly += $each_product_cost;
                 $total_inventory_price += $total_product_cost;
 
                 if ($existingItems->has($item['inventory_id'])) {
@@ -2780,6 +2789,7 @@ class InventoryController extends Controller
             }
 
             $grand_total_price = $total_inventory_price + $total_additional_price;
+            $total_price_per_assembly = $total_inventory_price_per_assembly + $total_additional_price;
 
             $assemblyInventory = AssemblyInventory::where('id', $request->id)->first();
 
@@ -2788,7 +2798,9 @@ class InventoryController extends Controller
                 $assemblyInventory->description = $request->description;
                 $assemblyInventory->qty = $request->qty;
                 $assemblyInventory->total_price = strval($grand_total_price);
+                $assemblyInventory->total_price_per_assembly = strval($total_price_per_assembly);
                 $assemblyInventory->total_inventory_price = strval($total_inventory_price);
+                $assemblyInventory->total_inventory_price_per_assembly = strval($total_inventory_price_per_assembly);
                 $assemblyInventory->total_additional_items_price = strval($total_additional_price);
                 $assemblyInventory->date = $request->date;
                 $assemblyInventory->status = $request->status;
@@ -2856,7 +2868,7 @@ class InventoryController extends Controller
             'pic.employee',
             'assembly_items.inventory',
             'assembly_items.assemblyInventory',
-            'assembly_additional_items.unit'
+            'assembly_additional_items'
         ])
             ->orderBy('date', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
@@ -2903,6 +2915,8 @@ class InventoryController extends Controller
                 'date' => $assembly_inventory->date,
                 'description' => $assembly_inventory->description,
                 'total_price' => $assembly_inventory->total_price,
+                'total_price_per_assembly' => $assembly_inventory->total_price_per_assembly,
+                'total_inventory_price_per_assembly' => $assembly_inventory->total_inventory_price_per_assembly,
                 'total_inventory_price' => $assembly_inventory->total_inventory_price,
                 'total_additional_items_price' => $assembly_inventory->total_additional_items_price,
                 'status' => $assembly_inventory->status,
@@ -2934,66 +2948,124 @@ class InventoryController extends Controller
             'pic.employee',
             'assembly_items.inventory',
             'assembly_items.assemblyInventory',
-            'assembly_additional_items.unit'
+            'assembly_additional_items'
         ])
             ->orderBy('date', 'desc')
             ->get();
 
-            $data = $assembly_inventory->map(function ($assembly_inventory) {
-                // Map the PIC information
-                $pic = $assembly_inventory->pic->map(function ($pic) {
-                    return [
-                        'pic_id' => $pic->pic_id,
-                        'is_pic_internal' => $pic->is_pic_internal,
-                        'name' => $pic->employee->name,
-                    ];
-                });
-
-                $assemblyItems = $assembly_inventory->assembly_items->map(function ($assembly_item) {
-                    return [
-                        'raw_material_inventory' => $assembly_item->inventory ?? null,
-                        'raw_material_assembly' => $assembly_item->assemblyInventory ?? null,
-                        'qty' => $assembly_item->qty,
-                        'total_qty' => $assembly_item->total_qty,
-                        'type' => $assembly_item->type,
-                        'each_product_cost' => $assembly_item->each_product_cost,
-                        'total_product_cost' => $assembly_item->total_product_cost
-                    ];
-                });
-
-                $assemblyAdditionalItems = $assembly_inventory->assembly_additional_items->map(function ($item) {
-                    return [
-                        'id' => $item->id,
-                        'product_description' => $item->product_description,
-                        'qty' => $item->qty,
-                        'unit' => $item->unit,
-                        'price_list' => $item->price_list,
-                        'discount_type' => $item->discount_type,
-                        'discount' => $item->discount,
-                        'discount_price' => $item->discount_price,
-                        'total_product_cost' => $item->total_product_cost
-                    ];
-                });
-
+        $data = $assembly_inventory->map(function ($assembly_inventory) {
+            // Map the PIC information
+            $pic = $assembly_inventory->pic->map(function ($pic) {
                 return [
-                    'id' => $assembly_inventory->id,
-                    'no_ref' => $assembly_inventory->no_ref,
-                    'date' => $assembly_inventory->date,
-                    'description' => $assembly_inventory->description,
-                    'total_price' => $assembly_inventory->total_price,
-                    'total_inventory_price' => $assembly_inventory->total_inventory_price,
-                    'total_additional_items_price' => $assembly_inventory->total_additional_items_price,
-                    'status' => $assembly_inventory->status,
-                    'pic' => $pic,
-                    'assembly_inventory_items' => $assemblyItems,
-                    'assembly_additional_items' => $assemblyAdditionalItems
+                    'pic_id' => $pic->pic_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
                 ];
             });
+
+            $assemblyItems = $assembly_inventory->assembly_items->map(function ($assembly_item) {
+                return [
+                    'raw_material_inventory' => $assembly_item->inventory ?? null,
+                    'raw_material_assembly' => $assembly_item->assemblyInventory ?? null,
+                    'qty' => $assembly_item->qty,
+                    'total_qty' => $assembly_item->total_qty,
+                    'type' => $assembly_item->type,
+                    'each_product_cost' => $assembly_item->each_product_cost,
+                    'total_product_cost' => $assembly_item->total_product_cost
+                ];
+            });
+
+            $assemblyAdditionalItems = $assembly_inventory->assembly_additional_items->map(function ($item) {
+                return [
+                    'id' => $item->id,
+                    'product_description' => $item->product_description,
+                    'qty' => $item->qty,
+                    'unit' => $item->unit,
+                    'price_list' => $item->price_list,
+                    'discount_type' => $item->discount_type,
+                    'discount' => $item->discount,
+                    'discount_price' => $item->discount_price,
+                    'total_product_cost' => $item->total_product_cost
+                ];
+            });
+
+            return [
+                'id' => $assembly_inventory->id,
+                'no_ref' => $assembly_inventory->no_ref,
+                'date' => $assembly_inventory->date,
+                'description' => $assembly_inventory->description,
+                'total_price' => $assembly_inventory->total_price,
+                'total_price_per_assembly' => $assembly_inventory->total_price_per_assembly,
+                'total_inventory_price_per_assembly' => $assembly_inventory->total_inventory_price_per_assembly,
+                'total_inventory_price' => $assembly_inventory->total_inventory_price,
+                'total_additional_items_price' => $assembly_inventory->total_additional_items_price,
+                'status' => $assembly_inventory->status,
+                'pic' => $pic,
+                'assembly_inventory_items' => $assemblyItems,
+                'assembly_additional_items' => $assemblyAdditionalItems
+            ];
+        });
 
         $response = [
             'data' => $data,
             'meta' => [
                 'message' => 'Assembly Inventory data retrieved.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function getInventoryAndAssembly(Request $request)
+    {
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+
+        $inventory = InventoryItemMapping::with(['inventory', 'supplier'])
+            ->paginate($perPage, ['*'], 'page', $page);
+
+        $assembly_inventory = AssemblyInventory::with([
+            'pic.employee',
+            'assembly_items.inventory',
+            'assembly_items.assemblyInventory',
+            'assembly_additional_items'
+        ])
+            ->orderBy('date', 'desc')
+            ->paginate($perPage, ['*'], 'page', $page);
+
+        $data = collect()
+            ->merge(
+                $inventory->map(function ($inventory_item) {
+                    return [
+                        'code' => $inventory_item->inventory->code,
+                        'description' => $inventory_item->inventory->description,
+                        'qty' => $inventory_item->qty,
+                        'product_cost' => $inventory_item->product_cost_2,
+                        'selling_price' => $inventory_item->selling_price
+                    ];
+                })
+            )
+            ->merge(
+                $assembly_inventory->map(function ($assembly) {
+                    return [
+                        'code' => $assembly->no_ref,
+                        'description' => $assembly->description,
+                        'qty' => $assembly->qty,
+                        'product_cost' => $assembly->total_price_per_assembly,
+                        'selling_price' => null
+                    ];
+                })
+            );
+
+        $response = [
+            'data' => $data,
+            'pagination' => [
+                'current_page' => max($inventory->currentPage(), $assembly_inventory->currentPage()),
+                'per_page' => $perPage,
+                'total' => $inventory->total() + $assembly_inventory->total(),
+            ],
+            'meta' => [
+                'message' => 'Inventories and Assembly data retrieved.',
                 'status_code' => Response::HTTP_OK
             ]
         ];
