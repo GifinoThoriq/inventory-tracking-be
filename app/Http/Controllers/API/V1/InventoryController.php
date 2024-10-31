@@ -1287,8 +1287,9 @@ class InventoryController extends Controller
                 foreach ($request->inventories as $item) {
                     $discount = $item['discount'];
                     $discount_type = $item['discount_type'];
-                    $invent = InventoryItemMapping::where('id', $item['inventory_item_id'])->first();
-                    $product_cost = floatval($invent->selling_price);
+                    $invent_item = InventoryItemMapping::where('id', $item['inventory_item_id'])->first();
+                    $inventory = Inventory::where('id', $invent_item->inventory_id)->first();
+                    $product_cost = floatval($inventory->price_list);
                     $qty = floatval($item['qty']);
                     $total_product_cost = $product_cost * $qty;
 
@@ -1572,8 +1573,9 @@ class InventoryController extends Controller
                 foreach ($request->inventories_new as $item) {
                     $discount = $item['discount'];
                     $discount_type = $item['discount_type'];
-                    $invent = InventoryItemMapping::where('id', $item['inventory_item_id'])->first();
-                    $product_cost = floatval($invent->selling_price);
+                    $invent_item = InventoryItemMapping::where('id', $item['inventory_item_id'])->first();
+                    $inventory = Inventory::where('id', $invent_item->inventory_id)->first();
+                    $product_cost = floatval($inventory->price_list);
                     $qty = floatval($item['qty']);
                     $total_product_cost = $product_cost * $qty;
 
