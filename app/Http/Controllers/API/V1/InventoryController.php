@@ -520,22 +520,26 @@ class InventoryController extends Controller
             }
 
             //Add inventory
-            $createInventory = Inventory::create([
-                'code' => $request->code,
-                'description' => $request->description,
-                'alias' => $request->alias,
-                'sub_category_id' => $request->sub_category_id,
-                'manufacture_id' => $request->manufacture_id,
-                'unit_id' => $request->unit_id,
-                'unit_report_id' => $request->input('unit_report_id') ?? null,
-                'supplier_product_id' => $request->supplier_product_id,
-                'tax' => $request->tax,
-                'inventory_source' => $request->inventory_source,
-                'price_list' => $request->price_list,
-                'hs_code' => $request->hs_code,
-                'attachment_path' => $path,
-                'status' => $request->status,
-            ]);
+            $createInventory = new Inventory();
+            $createInventory->code = $request->code;
+            $createInventory->description = $request->description;
+            $createInventory->alias = $request->alias;
+            $createInventory->sub_category_id = $request->sub_category_id;
+            $createInventory->manufacture_id = $request->manufacture_id;
+            $createInventory->unit_id = $request->unit_id;
+            if($request->unit_report_id == null || $request->unit_report_id == '' || $request->unit_report_id == 'null') {
+                $createInventory->unit_report_id = null;
+            } else {
+                $createInventory->unit_report_id = $request->unit_report_id;
+            }
+            $createInventory->supplier_product_id = $request->supplier_product_id;
+            $createInventory->tax = $request->tax;
+            $createInventory->inventory_source = $request->inventory_source;
+            $createInventory->price_list = $request->price_list;
+            $createInventory->hs_code = $request->hs_code;
+            $createInventory->attachment_path = $request->attachment_path;
+            $createInventory->status = $request->status;
+            $createInventory->save();
 
             $inventory_items = json_decode($request->input('inventory_items'), true);
 
