@@ -23,7 +23,9 @@ class InventoryItemMapping extends Model
         'product_cost_2',
         'price_factor',
         'qty',
-        'selling_price'
+        'selling_price',
+        'is_default',
+        'gross_margin'
     ];
 
     public function supplier()

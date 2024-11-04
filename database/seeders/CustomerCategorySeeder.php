@@ -67,11 +67,27 @@ class CustomerCategorySeeder extends Seeder
             ]
         ];
 
+        $manufacture = [
+            [
+                'name' => 'Manufacture A',
+                'description' => 'Manufacturer A.',
+            ]
+        ];
+
+        $sub_category = [
+            [
+                'name' => 'Pipa uPvc',
+                'description' => 'Pipa uPvc',
+            ]
+        ];
+
         $createCategory = DB::table('customer_category')->insert($category);
         $createLoyalty = DB::table('loyal_customer_program')->insert($loyaltyProgram);
         $createFirm = DB::table('customer_firm')->insert($customerFirm);
         $createSector = DB::table('customer_sector')->insert($customerSector);
         $createSupProducts = DB::table('supplier_product')->insert($supplierProducts);
         $createSupSource = DB::table('supplier_source')->insert($supplierSource);
+        $createManufacture = DB::table('manufacturer')->insert($manufacture);
+        $createSubCategory = DB::table('sub_category')->insert($sub_category);
     }
 }

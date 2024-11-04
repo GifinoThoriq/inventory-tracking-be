@@ -461,10 +461,10 @@ class InventoryController extends Controller
             'description' => 'required|string',
             'alias' => 'required|string',
             'unit_id' => 'required|exists:unit_of_measurement,id',
-            'unit_report_id' => 'required|exists:unit_of_report,id',
+            'unit_report_id' => 'nullable|exists:unit_of_report,id',
             'supplier_product_id' => 'required|exists:supplier_product,id',
-            'sub_category' => 'required|string',
-            'manufacturer' => 'required|string',
+            'sub_category_id' => 'required|exists:sub_category,id',
+            'manufacture_id' => 'required|exists:manufacturer,id',
             'price_list' => 'required',
             'tax' => 'nullable|string',
             'inventory_source' => 'required|in:local,import',
@@ -486,7 +486,8 @@ class InventoryController extends Controller
             'inventory_items.*.discount_type_1' => 'required_with:inventory_items|in:percent,price',
             'inventory_items.*.discount_2' => 'required_with:inventory_items|string',
             'inventory_items.*.discount_type_2' => 'required_with:inventory_items|in:percent,price',
-            'inventory_items.*.price_factor' => 'required_with:inventory_items|string'
+            'inventory_items.*.price_factor' => 'required_with:inventory_items|string',
+            'inventory_items.*.is_default' => 'required_with:inventory_items|boolean'
         ]);
 
         if ($validator->fails()) {
@@ -523,8 +524,8 @@ class InventoryController extends Controller
                 'code' => $request->code,
                 'description' => $request->description,
                 'alias' => $request->alias,
-                'sub_category' => $request->sub_category,
-                'manufacturer' => $request->manufacturer,
+                'sub_category_id' => $request->sub_category_id,
+                'manufacture_id' => $request->manufacture_id,
                 'unit_id' => $request->unit_id,
                 'unit_report_id' => $request->unit_report_id,
                 'supplier_product_id' => $request->supplier_product_id,
@@ -565,12 +566,7 @@ class InventoryController extends Controller
                     $selling_price = floatval($product_cost_2) * floatval($item['price_factor']);
                 }
 
-                if ($request->tax != '0') {
-                    $tax = floatval($request->tax);
-                    $selling_price = Calculation::calculateProductCostAfterTax($selling_price, $tax);
-                } else {
-                    $selling_price = strval($selling_price);
-                }
+                $gross_margin = Calculation::calculateGrossMargin($selling_price, floatval($product_cost_2));
 
                 $create_item = InventoryItemMapping::create([
                     'inventory_id' => $createInventory->id,
@@ -583,7 +579,9 @@ class InventoryController extends Controller
                     'product_cost_2' => $product_cost_2,
                     'price_factor' => $item['price_factor'],
                     'qty' => 0,
-                    'selling_price' => $selling_price,
+                    'selling_price' => strval($selling_price),
+                    'gross_margin' => $gross_margin,
+                    'is_default' => $item['is_default']
                 ]);
             }
 
@@ -615,7 +613,7 @@ class InventoryController extends Controller
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
 
-        $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct'])
+        $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct', 'manufacture', 'sub_category'])
             ->orderBy('code', 'asc')
             ->paginate($perPage, ['*'], 'page', $page);
 
@@ -634,7 +632,9 @@ class InventoryController extends Controller
                     'product_cost_2' =>  $item->product_cost_2,
                     'price_factor' =>  $item->price_factor,
                     'qty' =>  $item->qty,
-                    'selling_price' =>  $item->selling_price
+                    'selling_price' =>  $item->selling_price,
+                    'gross_margin' =>  $item->gross_margin,
+                    'is_default' =>  $item->is_default,
                 ];
             });
 
@@ -655,10 +655,10 @@ class InventoryController extends Controller
                 'alias' => $inventory->alias,
                 'description' => $inventory->description,
                 'unit' => $inventory->unit,
-                'unit_report' => $inventory->unit_report,
+                'unit_report' => $inventory->unit_report ?? null,
                 'supplier_product' => $inventory->supplierProduct,
                 'sub_category' => $inventory->sub_category,
-                'manufacturer' => $inventory->manufacturer,
+                'manufacturer' => $inventory->manufacture,
                 'price_list' => $inventory->price_list,
                 'tax' => $inventory->tax,
                 'inventory_source' => $inventory->inventory_source,
@@ -694,10 +694,10 @@ class InventoryController extends Controller
             'description' => 'required|string',
             'alias' => 'required|string',
             'unit_id' => 'required|exists:unit_of_measurement,id',
-            'unit_report_id' => 'required|exists:unit_of_report,id',
+            'unit_report_id' => 'nullable|exists:unit_of_report,id',
             'supplier_product_id' => 'required|exists:supplier_product,id',
-            'sub_category' => 'required|string',
-            'manufacturer' => 'required|string',
+            'sub_category_id' => 'required|exists:sub_category,id',
+            'manufacture_id' => 'required|exists:manufacturer,id',
             'price_list' => 'required',
             'tax' => 'nullable|string',
             'inventory_source' => 'required|in:local,import',
@@ -721,6 +721,7 @@ class InventoryController extends Controller
             'inventory_items_new.*.discount_2' => 'required_with:inventory_items_new|string',
             'inventory_items_new.*.discount_type_2' => 'required_with:inventory_items_new|in:percent,price',
             'inventory_items_new.*.price_factor' => 'required_with:inventory_items_new|string',
+            'inventory_items_new.*.is_default' => 'required_with:inventory_items_new|boolean',
             'inventory_items_new.*.qty' => 'required_with:inventory_items_new|string',
             'inventory_items_delete_ids' => 'nullable',
         ]);
@@ -767,8 +768,8 @@ class InventoryController extends Controller
             $inventory->unit_id = $request->unit_id;
             $inventory->unit_report_id = $request->unit_report_id;
             $inventory->supplier_product_id = $request->supplier_product_id;
-            $inventory->sub_category = $request->sub_category;
-            $inventory->manufacturer = $request->manufacturer;
+            $inventory->sub_category_id = $request->sub_category_id;
+            $inventory->manufacture_id = $request->manufacture_id;
             $inventory->price_list = $request->price_list;
             $inventory->tax = $request->tax;
             $inventory->inventory_source = $request->inventory_source;
@@ -821,14 +822,13 @@ class InventoryController extends Controller
                     $product_cost_2 = $product_cost_1;
                 }
 
-                $selling_price = floatval($product_cost_2) * floatval($item['price_factor']);
-
-                if ($request->tax != '0') {
-                    $tax = floatval($request->tax);
-                    $selling_price = Calculation::calculateProductCostAfterTax($selling_price, $tax);
+                if ($item['price_factor'] == '0') {
+                    $selling_price = floatval($product_cost_2);
                 } else {
-                    $selling_price = strval($selling_price);
+                    $selling_price = floatval($product_cost_2) * floatval($item['price_factor']);
                 }
+
+                $gross_margin = Calculation::calculateGrossMargin($selling_price, floatval($product_cost_2));
 
                 if ($item['id'] != null) {
                     $inventory_item = InventoryItemMapping::where('id', $item['id'])->first();
@@ -841,7 +841,9 @@ class InventoryController extends Controller
                     $inventory_item->product_cost_2 = $product_cost_2;
                     $inventory_item->price_factor = $item['price_factor'];
                     $inventory_item->qty = $item['qty'];
-                    $inventory_item->selling_price = $selling_price;
+                    $inventory_item->selling_price = strval($selling_price);
+                    $inventory_item->gross_margin = $gross_margin;
+                    $inventory_item->is_default = $item['is_default'];
                     $inventory_item->save();
                 } else {
                     $create_item = InventoryItemMapping::create([
@@ -855,7 +857,9 @@ class InventoryController extends Controller
                         'product_cost_2' => $product_cost_2,
                         'price_factor' => $item['price_factor'],
                         'qty' => 0,
-                        'selling_price' => $selling_price,
+                        'selling_price' => strval($selling_price),
+                        'gross_margin' => $gross_margin,
+                        'is_default' => $item['is_default']
                     ]);
                 }
             }
@@ -908,7 +912,7 @@ class InventoryController extends Controller
         $sortBy = $request->input('sort_by');
         $supplierProduct = $request->input('supplier_product');
 
-        $query = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct']);
+        $query = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct', 'manufacture', 'sub_category']);
 
         if ($status != null) {
             $query->where('status', $status);
@@ -943,7 +947,9 @@ class InventoryController extends Controller
                     'product_cost_2' =>  $item->product_cost_2,
                     'price_factor' =>  $item->price_factor,
                     'qty' =>  $item->qty,
-                    'selling_price' =>  $item->selling_price
+                    'selling_price' =>  $item->selling_price,
+                    'gross_margin' =>  $item->gross_margin,
+                    'is_default' =>  $item->is_default,
                 ];
             });
 
@@ -964,10 +970,10 @@ class InventoryController extends Controller
                 'alias' => $inventory->alias,
                 'description' => $inventory->description,
                 'unit' => $inventory->unit,
-                'unit_report' => $inventory->unit_report,
+                'unit_report' => $inventory->unit_report ?? null,
                 'supplier_product' => $inventory->supplierProduct,
                 'sub_category' => $inventory->sub_category,
-                'manufacturer' => $inventory->manufacturer,
+                'manufacturer' => $inventory->manufacture,
                 'price_list' => $inventory->price_list,
                 'tax' => $inventory->tax,
                 'inventory_source' => $inventory->inventory_source,
@@ -1019,12 +1025,12 @@ class InventoryController extends Controller
         $searchTerm = $request->input('search');
 
         if ($request->filled('search')) {
-            $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct'])
+            $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct', 'manufacture', 'sub_category'])
                 ->where('name', 'LIKE', "%{$searchTerm}%")
                 ->orderBy('code', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         } else {
-            $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct'])
+            $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct', 'manufacture', 'sub_category'])
                 ->orderBy('code', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         }
@@ -1044,7 +1050,9 @@ class InventoryController extends Controller
                     'product_cost_2' =>  $item->product_cost_2,
                     'price_factor' =>  $item->price_factor,
                     'qty' =>  $item->qty,
-                    'selling_price' =>  $item->selling_price
+                    'selling_price' =>  $item->selling_price,
+                    'gross_margin' =>  $item->gross_margin,
+                    'is_default' =>  $item->is_default,
                 ];
             });
 
@@ -1065,10 +1073,10 @@ class InventoryController extends Controller
                 'alias' => $inventory->alias,
                 'description' => $inventory->description,
                 'unit' => $inventory->unit,
-                'unit_report' => $inventory->unit_report,
+                'unit_report' => $inventory->unit_report ?? null,
                 'supplier_product' => $inventory->supplierProduct,
                 'sub_category' => $inventory->sub_category,
-                'manufacturer' => $inventory->manufacturer,
+                'manufacturer' => $inventory->manufacture,
                 'price_list' => $inventory->price_list,
                 'tax' => $inventory->tax,
                 'inventory_source' => $inventory->inventory_source,

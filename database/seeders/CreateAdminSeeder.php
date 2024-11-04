@@ -55,7 +55,7 @@ class CreateAdminSeeder extends Seeder
             ],
             [
                 'name' => 'Hendrian Noviyanto',
-                'email' => 'hendrian@siphonicflowmandiri.com',
+                'email' => 'dejasketchup@gmail.com',
                 'role_id' => $getRole->id
             ],
             [

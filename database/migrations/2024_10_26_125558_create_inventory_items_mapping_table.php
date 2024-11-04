@@ -23,7 +23,9 @@ return new class extends Migration
             $table->string('product_cost_2');
             $table->string('price_factor');
             $table->string('qty');
+            $table->string('gross_margin');
             $table->string('selling_price');
+            $table->boolean('is_default')->default(1);
             $table->timestamps();
         });
     }

@@ -48,10 +48,10 @@ class Calculation
 
     public static function calculateGrossMargin($final_selling_price, $unit_cost)
     {
-        $unitCost = floatval($unit_cost);
-        $price = ($final_selling_price - $unitCost) / $final_selling_price;
+        $price = ($final_selling_price - $unit_cost) / $final_selling_price;
         $grossMargin = $price * 100;
+        $finalGrossMargin = strval($grossMargin);
 
-        return $grossMargin;
+        return $finalGrossMargin;
     }
 }

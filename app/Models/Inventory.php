@@ -19,8 +19,8 @@ class Inventory extends Model
         'unit_id',
         'unit_report_id',
         'supplier_product_id',
-        'sub_category',
-        'manufacturer',
+        'sub_category_id',
+        'manufacture_id',
         'price_list',
         'tax',
         'inventory_source',
@@ -57,5 +57,15 @@ class Inventory extends Model
     public function supplierProduct()
     {
         return $this->belongsTo(SupplierProduct::class, 'supplier_product_id', 'id');
+    }
+
+    public function manufacture()
+    {
+        return $this->belongsTo(Manufacture::class, 'manufacture_id', 'id');
+    }
+
+    public function sub_category()
+    {
+        return $this->belongsTo(InventorySubCategory::class, 'sub_category_id', 'id');
     }
 }

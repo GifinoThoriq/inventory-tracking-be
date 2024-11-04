@@ -16,10 +16,10 @@ return new class extends Migration
             $table->string('code');
             $table->longText('description');
             $table->integer('unit_id');
-            $table->integer('unit_report_id');
+            $table->integer('unit_report_id')->nullable();
             $table->integer('supplier_product_id');
-            $table->string('sub_category');
-            $table->string('manufacturer');
+            $table->integer('sub_category_id');
+            $table->integer('manufacture_id');
             $table->string('alias');
             $table->string('price_list');
             $table->string('tax');
