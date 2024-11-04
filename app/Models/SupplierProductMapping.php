@@ -29,12 +29,12 @@ class SupplierProductMapping extends Model
         return $this->belongsTo(SupplierProduct::class, 'product_id', 'id');
     }
 
-    public function manufacture()
+    public function manufacture_relation()
     {
         return $this->belongsTo(Manufacture::class, 'manufacture', 'id');
     }
 
-    public function sub_category()
+    public function sub_category_relation()
     {
         return $this->belongsTo(InventorySubCategory::class, 'sub_category', 'id');
     }

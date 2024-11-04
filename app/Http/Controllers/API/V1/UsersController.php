@@ -2848,7 +2848,7 @@ class UsersController extends Controller
             $suppliers = Supplier::with([
                 'pic.employee',
                 'contactPerson.pic.employee',
-                'supplierProducts.product',
+                'supplierProducts',
                 'attachments',
                 'contactPerson.attachments',
                 'contactPerson.profilePicture'
@@ -2862,7 +2862,7 @@ class UsersController extends Controller
                 ->with([
                     'pic.employee',
                     'contactPerson.pic.employee',
-                    'supplierProducts.product',
+                    'supplierProducts',
                     'attachments',
                     'contactPerson.attachments',
                     'contactPerson.profilePicture'
@@ -2884,11 +2884,11 @@ class UsersController extends Controller
             $supplierProducts = $supplier->supplierProducts->map(function ($supplierProduct) {
                 return [
                     'supplier_product_mapping_id' => $supplierProduct->id,
-                    'product_id' => $supplierProduct->product_id,
+                    'product' => $supplierProduct->product,
                     'product_name' => $supplierProduct->product->name ?? null,
                     'product_description' => $supplierProduct->product->description ?? null,
-                    'sub_category' => $supplierProduct->sub_category,
-                    'manufacture' => $supplierProduct->manufacture,
+                    'sub_category' => $supplierProduct->sub_category_relation,
+                    'manufacture' => $supplierProduct->manufacture_relation,
                 ];
             });
 
@@ -3800,7 +3800,6 @@ class UsersController extends Controller
             'status' => 'nullable|boolean',
             'sort_by' => 'nullable|string|in:asc,desc',
             'supplier_product' => 'nullable|exists:supplier_product,id',
-            'supplier_source' => 'nullable|exists:supplier_source,id',
             'province' => 'nullable',
             'city' => 'nullable'
         ]);
@@ -3823,14 +3822,13 @@ class UsersController extends Controller
         $status = $request->input('status');
         $sortBy = $request->input('sort_by');
         $supplierProduct = $request->input('supplier_product');
-        $supplierSource = $request->input('supplier_source');
         $province = $request->input('province');
         $city = $request->input('city');
 
         $query = Supplier::with([
             'pic.employee',
             'contactPerson.pic.employee',
-            'supplierProducts.product',
+            'supplierProducts',
             'attachments',
             'contactPerson.attachments',
             'contactPerson.profilePicture'
@@ -3842,10 +3840,6 @@ class UsersController extends Controller
 
         if ($type != null) {
             $query->where('type', $type);
-        }
-
-        if ($supplierSource != null) {
-            $query->where('supplier_source_id', $supplierSource);
         }
 
         if ($supplierProduct != null) {
@@ -3883,11 +3877,11 @@ class UsersController extends Controller
             $supplierProducts = $supplier->supplierProducts->map(function ($supplierProduct) {
                 return [
                     'supplier_product_mapping_id' => $supplierProduct->id,
-                    'product_id' => $supplierProduct->product_id,
+                    'product' => $supplierProduct->product,
                     'product_name' => $supplierProduct->product->name ?? null,
                     'product_description' => $supplierProduct->product->description ?? null,
-                    'sub_category' => $supplierProduct->sub_category,
-                    'manufacture' => $supplierProduct->manufacture,
+                    'sub_category' => $supplierProduct->sub_category_relation,
+                    'manufacture' => $supplierProduct->manufacture_relation,
                 ];
             });
 
@@ -4019,7 +4013,7 @@ class UsersController extends Controller
             $suppliers = Supplier::with([
                 'pic.employee',
                 'contactPerson.pic.employee',
-                'supplierProducts.product',
+                'supplierProducts',
                 'attachments',
                 'contactPerson.attachments',
                 'contactPerson.profilePicture'
@@ -4029,7 +4023,7 @@ class UsersController extends Controller
             $suppliers = Supplier::with([
                 'pic.employee',
                 'contactPerson.pic.employee',
-                'supplierProducts.product',
+                'supplierProducts',
                 'attachments',
                 'contactPerson.attachments',
                 'contactPerson.profilePicture'
@@ -4049,11 +4043,11 @@ class UsersController extends Controller
             $supplierProducts = $supplier->supplierProducts->map(function ($supplierProduct) {
                 return [
                     'supplier_product_mapping_id' => $supplierProduct->id,
-                    'product_id' => $supplierProduct->product_id,
+                    'product' => $supplierProduct->product,
                     'product_name' => $supplierProduct->product->name ?? null,
                     'product_description' => $supplierProduct->product->description ?? null,
-                    'sub_category' => $supplierProduct->sub_category,
-                    'manufacture' => $supplierProduct->manufacture,
+                    'sub_category' => $supplierProduct->sub_category_relation,
+                    'manufacture' => $supplierProduct->manufacture_relation,
                 ];
             });
 
