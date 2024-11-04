@@ -643,7 +643,11 @@ class InventoryController extends Controller
             });
 
             $total_qty = $inventory->inventory_items->sum('qty');
-            $highest_selling_price = $inventory->inventory_items->max('selling_price');
+
+            $default_item = $inventory->inventory_items->firstWhere('is_default', 1);
+            $default_selling_price = $default_item ? $default_item->selling_price : null;
+            $default_product_cost_2 = $default_item ? $default_item->product_cost_2 : null;
+            $default_gross_margin = $default_item ? $default_item->gross_margin : null;
 
             $attachment = [
                 'id' => null,
@@ -670,7 +674,9 @@ class InventoryController extends Controller
                 'attachment' => $attachment,
                 'status' => $inventory->status,
                 'total_qty' => $total_qty,
-                'highest_selling_price' => $highest_selling_price,
+                'default_selling_price' => $default_selling_price,
+                'default_product_cost_2' => $default_product_cost_2,
+                'default_gross_margin' => $default_gross_margin,
                 'inventory_items' => $inventory_items
             ];
         });
@@ -962,7 +968,11 @@ class InventoryController extends Controller
             });
 
             $total_qty = $inventory->inventory_items->sum('qty');
-            $highest_selling_price = $inventory->inventory_items->max('selling_price');
+
+            $default_item = $inventory->inventory_items->firstWhere('is_default', 1);
+            $default_selling_price = $default_item ? $default_item->selling_price : null;
+            $default_product_cost_2 = $default_item ? $default_item->product_cost_2 : null;
+            $default_gross_margin = $default_item ? $default_item->gross_margin : null;
 
             $attachment = [
                 'id' => null,
@@ -989,7 +999,9 @@ class InventoryController extends Controller
                 'attachment' => $attachment,
                 'status' => $inventory->status,
                 'total_qty' => $total_qty,
-                'highest_selling_price' => $highest_selling_price,
+                'default_selling_price' => $default_selling_price,
+                'default_product_cost_2' => $default_product_cost_2,
+                'default_gross_margin' => $default_gross_margin,
                 'inventory_items' => $inventory_items
             ];
         });
@@ -1065,7 +1077,11 @@ class InventoryController extends Controller
             });
 
             $total_qty = $inventory->inventory_items->sum('qty');
-            $highest_selling_price = $inventory->inventory_items->max('selling_price');
+
+            $default_item = $inventory->inventory_items->firstWhere('is_default', 1);
+            $default_selling_price = $default_item ? $default_item->selling_price : null;
+            $default_product_cost_2 = $default_item ? $default_item->product_cost_2 : null;
+            $default_gross_margin = $default_item ? $default_item->gross_margin : null;
 
             $attachment = [
                 'id' => null,
@@ -1092,7 +1108,9 @@ class InventoryController extends Controller
                 'attachment' => $attachment,
                 'status' => $inventory->status,
                 'total_qty' => $total_qty,
-                'highest_selling_price' => $highest_selling_price,
+                'default_selling_price' => $default_selling_price,
+                'default_product_cost_2' => $default_product_cost_2,
+                'default_gross_margin' => $default_gross_margin,
                 'inventory_items' => $inventory_items
             ];
         });
