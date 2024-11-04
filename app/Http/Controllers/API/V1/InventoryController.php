@@ -528,8 +528,10 @@ class InventoryController extends Controller
             $createInventory->manufacture_id = $request->manufacture_id;
             $createInventory->unit_id = $request->unit_id;
             if($request->unit_report_id == null || $request->unit_report_id == '' || $request->unit_report_id == 'null') {
+                Log::info('Its null');
                 $createInventory->unit_report_id = null;
             } else {
+                Log::info('Its Have value');
                 $createInventory->unit_report_id = $request->unit_report_id;
             }
             $createInventory->supplier_product_id = $request->supplier_product_id;
