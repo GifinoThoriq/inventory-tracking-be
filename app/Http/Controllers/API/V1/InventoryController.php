@@ -16,6 +16,8 @@ use App\Models\BillingAddress;
 use App\Models\InventoryItemMapping;
 use App\Models\InventoryPhotos;
 use App\Models\InventoryPIC;
+use App\Models\InventorySubCategory;
+use App\Models\Manufacture;
 use App\Models\POAdditionalItems;
 use App\Models\POBillingPIC;
 use App\Models\POInventory;
@@ -3572,6 +3574,222 @@ class InventoryController extends Controller
             'data' => $billing,
             'meta' => [
                 'message' => 'Successfully get billing address.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function addManufacture(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string|unique:manufacturer,name',
+            'description' => 'string|nullable'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $result = Manufacture::create([
+            'name' => $request->name,
+            'description' => $request->description
+        ]);
+
+        if ($result) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully create Manufacture.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        } else {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to create Manufacture.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
+    }
+
+    public function editManufacture(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:manufacturer,id',
+            'name' => [
+                'required',
+                'string',
+                Rule::unique('manufacturer', 'name')->ignore($request->id),
+            ],
+            'description' => 'string|nullable'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $data = Manufacture::find($request->id);
+
+        if (!$data) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Manufacture not found.',
+                    'status_code' => Response::HTTP_NOT_FOUND
+                ]
+            ];
+            return response()->json($response, Response::HTTP_NOT_FOUND);
+        }
+
+        $data->name = $request->name;
+        $data->description = $request->description;
+        $data->save();
+
+        $response = [
+            'data' => '',
+            'meta' => [
+                'message' => 'Successfully update Manufacture.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function getManufacture()
+    {
+        $data = Manufacture::orderBy('name', 'asc')->get();
+
+        $response = [
+            'data' => $data,
+            'meta' => [
+                'message' => 'Successfully get Manufacture.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function addSubCategory(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string|unique:sub_category,name',
+            'description' => 'string|nullable'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $result = InventorySubCategory::create([
+            'name' => $request->name,
+            'description' => $request->description
+        ]);
+
+        if ($result) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully create sub category.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        } else {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to create sub category.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
+    }
+
+    public function editSubCategory(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:sub_category,id',
+            'name' => [
+                'required',
+                'string',
+                Rule::unique('sub_category', 'name')->ignore($request->id),
+            ],
+            'description' => 'string|nullable'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $data = InventorySubCategory::find($request->id);
+
+        if (!$data) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Sub category not found.',
+                    'status_code' => Response::HTTP_NOT_FOUND
+                ]
+            ];
+            return response()->json($response, Response::HTTP_NOT_FOUND);
+        }
+
+        $data->name = $request->name;
+        $data->description = $request->description;
+        $data->save();
+
+        $response = [
+            'data' => '',
+            'meta' => [
+                'message' => 'Successfully update sub category.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function getSubCategory()
+    {
+        $data = InventorySubCategory::orderBy('name', 'asc')->get();
+
+        $response = [
+            'data' => $data,
+            'meta' => [
+                'message' => 'Successfully get sub category.',
                 'status_code' => Response::HTTP_OK
             ]
         ];

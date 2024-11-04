@@ -115,6 +115,12 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('search-inventory', [InventoryController::class, 'searchInventory']);
     Route::get('inventory-bysupplier/{id}', [InventoryController::class, 'getInventoryBySupplier']);
     Route::get('inventory-list', [InventoryController::class, 'getSimpleInventoryList']);
+    Route::post('create/manufacture', [InventoryController::class, 'addManufacture']);
+    Route::post('edit/manufacture', [InventoryController::class, 'editManufacture']);
+    Route::get('manufacture', [InventoryController::class, 'getManufacture']);
+    Route::post('create/sub-category', [InventoryController::class, 'addSubCategory']);
+    Route::post('edit/sub-category', [InventoryController::class, 'editSubCategory']);
+    Route::get('sub-category', [InventoryController::class, 'getSubCategory']);
 
     //PurchaseOrder API
     Route::post('create/po-inventory', [InventoryController::class, 'createPOInventory']);
