@@ -770,7 +770,11 @@ class InventoryController extends Controller
             $inventory->alias = $request->alias;
             $inventory->description = $request->description;
             $inventory->unit_id = $request->unit_id;
-            $inventory->unit_report_id = $request->input('unit_report_id') ?? null;
+            if($request->unit_report_id == null || $request->unit_report_id == '' || $request->unit_report_id == 'null') {
+                $inventory->unit_report_id = null;
+            } else {
+                $inventory->unit_report_id = $request->unit_report_id;
+            }
             $inventory->supplier_product_id = $request->supplier_product_id;
             $inventory->sub_category_id = $request->sub_category_id;
             $inventory->manufacture_id = $request->manufacture_id;
