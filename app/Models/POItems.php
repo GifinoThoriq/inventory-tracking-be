@@ -18,7 +18,8 @@ class POItems extends Model
         'qty',
         'discount_type',
         'discount',
-        'total_cost_per_product'
+        'total_cost_per_product',
+        'include_inventory_tax'
     ];
 
     protected $hidden = [

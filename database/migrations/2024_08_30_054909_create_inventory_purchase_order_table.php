@@ -32,6 +32,8 @@ return new class extends Migration
             $table->enum('type', ['project', 'stock'])->default('stock');
             $table->string('project_id')->nullable();
             $table->enum('status', ['Open', 'Approved', 'Rejected', 'Revised', 'Hold', 'Finished'])->default('Open');
+            $table->enum('discount_type', ['percent', 'price'])->default('percent');
+            $table->string('discount');
             $table->timestamps();
         });
     }

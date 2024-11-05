@@ -527,7 +527,7 @@ class InventoryController extends Controller
             $createInventory->sub_category_id = $request->sub_category_id;
             $createInventory->manufacture_id = $request->manufacture_id;
             $createInventory->unit_id = $request->unit_id;
-            if($request->unit_report_id == null || $request->unit_report_id == '' || $request->unit_report_id == 'null') {
+            if ($request->unit_report_id == null || $request->unit_report_id == '' || $request->unit_report_id == 'null') {
                 $createInventory->unit_report_id = null;
             } else {
                 $createInventory->unit_report_id = $request->unit_report_id;
@@ -776,7 +776,7 @@ class InventoryController extends Controller
             $inventory->alias = $request->alias;
             $inventory->description = $request->description;
             $inventory->unit_id = $request->unit_id;
-            if($request->unit_report_id == null || $request->unit_report_id == '' || $request->unit_report_id == 'null') {
+            if ($request->unit_report_id == null || $request->unit_report_id == '' || $request->unit_report_id == 'null') {
                 $inventory->unit_report_id = null;
             } else {
                 $inventory->unit_report_id = $request->unit_report_id;
@@ -1250,6 +1250,7 @@ class InventoryController extends Controller
             'inventories.*.qty' => 'required_with:inventories|string',
             'inventories.*.discount_type' => 'required_with:inventories|in:percent,price',
             'inventories.*.discount' => 'nullable|string',
+            'inventories.*.include_inventory_tax' => 'required_with:inventories|boolean',
             'additional_items' => 'nullable',
             'additional_items.*.product_description' => 'required_with:additional_items|string',
             'additional_items.*.qty' => 'required_with:additional_items|string',
@@ -1264,10 +1265,12 @@ class InventoryController extends Controller
             'shipping_id' => 'nullable',
             'payment_term' => 'required|in:down_payment,termin,cash_on_delivery',
             'payment_due_date' => 'nullable|string',
-            'manufacture' => 'required|string',
+            'manufacture' => 'required|exists:manufacturer,id',
             'project_id' => 'nullable',
             'shipping_term' => 'required',
             'remarks' => 'required',
+            'discount_type' => 'required|in:percent,price',
+            'discount' => 'required|string',
             'po_billing_pic' => 'required',
             'po_billing_pic.*.pic_id' => [
                 'required_with:po_billing_pic',
@@ -1325,7 +1328,7 @@ class InventoryController extends Controller
                     $discount_type = $item['discount_type'];
                     $invent_item = InventoryItemMapping::where('id', $item['inventory_item_id'])->first();
                     $inventory = Inventory::where('id', $invent_item->inventory_id)->first();
-                    $product_cost = floatval($inventory->price_list);
+                    $product_cost = floatval($invent_item->product_cost_2);
                     $qty = floatval($item['qty']);
                     $total_product_cost = $product_cost * $qty;
 
@@ -1337,7 +1340,13 @@ class InventoryController extends Controller
                         $total_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($total_product_cost, $discount));
                     }
 
-                    $total_inventory_price += $total_product_cost;
+                    if ($item['include_inventory_tax'] == true) {
+                        $total_product_cost = Calculation::calculateProductCostAfterTax($total_product_cost, floatval($inventory->tax));
+                    } else {
+                        $total_product_cost = strval($total_product_cost);
+                    }
+
+                    $total_inventory_price += floatval($total_product_cost);
 
                     //Create PO Items
                     $poItemsData[] = [
@@ -1345,7 +1354,8 @@ class InventoryController extends Controller
                         'qty' => $item['qty'],
                         'discount_type' => $item['discount_type'],
                         'discount' => $item['discount'],
-                        'total_cost_per_product' => strval($total_product_cost)
+                        'total_cost_per_product' => $total_product_cost,
+                        'include_inventory_tax' => $item['include_inventory_tax']
                     ];
                 }
             }
@@ -1384,6 +1394,14 @@ class InventoryController extends Controller
 
             $grand_total_price = $total_inventory_price + $total_additional_price;
 
+            if ($request->discount != '0' && $request->discount_type == 'percent') {
+                $discount = floatval($request->discount);
+                $grand_total_price = floatval(Calculation::calculateProductCostAfterDiscount($grand_total_price, $discount));
+            } elseif ($request->discount != '0' && $request->discount_type == 'price') {
+                $discount = floatval($request->discount);
+                $grand_total_price = floatval(Calculation::calculateProductCostAfterDiscountPrice($grand_total_price, $discount));
+            }
+
             if ($tax != '0') {
                 $total_price_after_tax = $grand_total_price + ($grand_total_price * (floatval($tax) / 100));
                 $taxes = $tax;
@@ -1411,7 +1429,9 @@ class InventoryController extends Controller
                 'shipping_term' => $request->shipping_term,
                 'payment_due_date' => $request->payment_due_date,
                 'remarks' => $request->remarks,
-                'project_id' => $request->project_id
+                'project_id' => $request->project_id,
+                'discount_type' => $request->discount_type,
+                'discount' => $request->discount
             ];
 
             $purchaseOrder = POInventory::create($data);
@@ -1427,7 +1447,8 @@ class InventoryController extends Controller
                             'qty' => $poItem['qty'],
                             'discount_type' => $poItem['discount_type'],
                             'discount' => $poItem['discount'],
-                            'total_cost_per_product' => $poItem['total_cost_per_product']
+                            'total_cost_per_product' => $poItem['total_cost_per_product'],
+                            'include_inventory_tax' => $poItem['include_inventory_tax']
                         ]);
                     }
                 }
@@ -1515,10 +1536,12 @@ class InventoryController extends Controller
             'shipping_id' => 'nullable',
             'payment_term' => 'required|in:down_payment,termin,cash_on_delivery',
             'payment_due_date' => 'nullable|string',
-            'manufacture' => 'required|string',
+            'manufacture' => 'required|exists:manufacturer,id',
             'project_id' => 'nullable',
             'shipping_term' => 'required',
             'remarks' => 'required',
+            'discount_type' => 'required|in:percent,price',
+            'discount' => 'required|string',
             'pic_new' => 'required',
             'pic_new.*.pic_id' => [
                 'required_with:pic_new',
@@ -1546,6 +1569,7 @@ class InventoryController extends Controller
             'inventories_new.*.qty' => 'required_with:inventories_new|string',
             'inventories_new.*.discount_type' => 'required_with:inventories_new|in:percent,price',
             'inventories_new.*.discount' => 'nullable|string',
+            'inventories_new.*.include_inventory_tax' => 'required_with:inventories_new|boolean',
             'additional_items_new' => 'nullable',
             'additional_items_new.*.id' => 'nullable|exists:purchase_order_additional_items,id',
             'additional_items_new.*.product_description' => 'required_with:additional_items_new|string',
@@ -1611,7 +1635,7 @@ class InventoryController extends Controller
                     $discount_type = $item['discount_type'];
                     $invent_item = InventoryItemMapping::where('id', $item['inventory_item_id'])->first();
                     $inventory = Inventory::where('id', $invent_item->inventory_id)->first();
-                    $product_cost = floatval($inventory->price_list);
+                    $product_cost = floatval($invent_item->product_cost_2);
                     $qty = floatval($item['qty']);
                     $total_product_cost = $product_cost * $qty;
 
@@ -1623,7 +1647,13 @@ class InventoryController extends Controller
                         $total_product_cost = floatval(Calculation::calculateProductCostAfterDiscountPrice($total_product_cost, $discount));
                     }
 
-                    $total_inventory_price += $total_product_cost;
+                    if ($item['include_inventory_tax'] == true) {
+                        $total_product_cost = Calculation::calculateProductCostAfterTax($total_product_cost, floatval($inventory->tax));
+                    } else {
+                        $total_product_cost = strval($total_product_cost);
+                    }
+
+                    $total_inventory_price += floatval($total_product_cost);
 
                     // Check if inventory exists in existing PO Items
                     if ($existingItems->isNotEmpty()) {
@@ -1633,7 +1663,8 @@ class InventoryController extends Controller
                             $poItem->qty = $item['qty'];
                             $poItem->discount_type = $item['discount_type'];
                             $poItem->discount = $item['discount'];
-                            $poItem->total_cost_per_product = strval($total_product_cost);
+                            $poItem->total_cost_per_product = $total_product_cost;
+                            $poItem->include_inventory_tax = $item['include_inventory_tax'];
                             $poItem->save();
                         } else {
                             // Add new PO Item
@@ -1643,7 +1674,8 @@ class InventoryController extends Controller
                                 'qty' => $item['qty'],
                                 'discount_type' => $item['discount_type'],
                                 'discount' => $item['discount'],
-                                'total_cost_per_product' => strval($total_product_cost)
+                                'total_cost_per_product' => $total_product_cost,
+                                'include_inventory_tax' => $item['include_inventory_tax']
                             ]);
                         }
                     } else {
@@ -1654,7 +1686,8 @@ class InventoryController extends Controller
                             'qty' => $item['qty'],
                             'discount_type' => $item['discount_type'],
                             'discount' => $item['discount'],
-                            'total_cost_per_product' => strval($total_product_cost)
+                            'total_cost_per_product' => $total_product_cost,
+                            'include_inventory_tax' => $item['include_inventory_tax']
                         ]);
                     }
                 }
@@ -1717,6 +1750,14 @@ class InventoryController extends Controller
 
             $grand_total_price = $total_inventory_price + $total_additional_price;
 
+            if ($request->discount != '0' && $request->discount_type == 'percent') {
+                $discount = floatval($request->discount);
+                $grand_total_price = floatval(Calculation::calculateProductCostAfterDiscount($grand_total_price, $discount));
+            } elseif ($request->discount != '0' && $request->discount_type == 'price') {
+                $discount = floatval($request->discount);
+                $grand_total_price = floatval(Calculation::calculateProductCostAfterDiscountPrice($grand_total_price, $discount));
+            }
+
             if (!is_null($tax) && $tax !== '') {
                 $total_price_after_tax = $grand_total_price + ($grand_total_price * (floatval($tax) / 100));
                 $taxes = $tax;
@@ -1746,6 +1787,8 @@ class InventoryController extends Controller
                 $purchaseOrder->manufacture = $request->manufacture;
                 $purchaseOrder->shipping_term = $request->shipping_term;
                 $purchaseOrder->remarks = $request->remarks;
+                $purchaseOrder->discount_type = $request->discount_type;
+                $purchaseOrder->discount = $request->discount;
                 $purchaseOrder->save();
 
                 // Get existing PICs for the inventory
@@ -2296,7 +2339,8 @@ class InventoryController extends Controller
             'po_additional_items.unit',
             'logs',
             'billing_pic',
-            'shipping_pic'
+            'shipping_pic',
+            'manufacture_relation'
         ])
             ->when($request->type === 'stock', function ($query) {
                 $query->with(['shipping', 'billing']);
@@ -2348,7 +2392,7 @@ class InventoryController extends Controller
                             'unit_report' => $inventory_main->unit_report,
                             'supplier_product' => $inventory_main->supplierProduct,
                             'sub_category' => $inventory_main->sub_category,
-                            'manufacturer' => $inventory_main->manufacturer,
+                            'manufacturer' => $inventory_main->manufacture,
                             'price_list' => $inventory_main->price_list,
                             'tax' => $inventory_main->tax,
                             'inventory_source' => $inventory_main->inventory_source,
@@ -2369,11 +2413,14 @@ class InventoryController extends Controller
                         'price_factor' => $inventory->price_factor,
                         'qty' => $inventory->qty,
                         'selling_price' => $inventory->selling_price,
+                        'gross_margin' => $inventory->gross_margin,
+                        'is_default' => $inventory->is_default
                     ],
                     'qty' => $poItem->qty,
                     'discount_type' => $poItem->discount_type,
                     'discount' => $poItem->discount,
                     'total_cost_per_product' => $poItem->total_cost_per_product,
+                    'include_inventory_tax' => $poItem->include_inventory_tax
                 ];
             });
 
@@ -2413,10 +2460,12 @@ class InventoryController extends Controller
                 'billing' => $purchase_order->billing,
                 'payment_term' => $purchase_order->payment_term,
                 'payment_due_date' => $purchase_order->payment_due_date,
-                'manufacture' => $purchase_order->manufacture,
+                'manufacture' => $purchase_order->manufacture_relation,
                 'project_id' => $purchase_order->project_id,
                 'shipping_term' => $purchase_order->shipping_term,
                 'remarks' => $purchase_order->remarks,
+                'discount_type' => $purchase_order->discount_type,
+                'discount' => $purchase_order->discount
             ];
         });
 

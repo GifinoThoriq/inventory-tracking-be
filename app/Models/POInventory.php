@@ -31,7 +31,9 @@ class POInventory extends Model
         'remarks',
         'payment_due_date',
         'manufacture',
-        'project_id'
+        'project_id',
+        'discount_type',
+        'discount'
     ];
 
     protected $hidden = [
@@ -91,6 +93,11 @@ class POInventory extends Model
     // {
     //     return $this->belongsTo(Project::class, 'shipping_id');
     // }
+
+    public function manufacture_relation()
+    {
+        return $this->belongsTo(Manufacture::class, 'manufacture', 'id');
+    }
 
     public function billing()
     {
