@@ -1190,7 +1190,9 @@ class InventoryController extends Controller
                     'product_cost_2' =>  $item->product_cost_2,
                     'price_factor' =>  $item->price_factor,
                     'qty' =>  $item->qty,
-                    'selling_price' =>  $item->selling_price
+                    'selling_price' =>  $item->selling_price,
+                    'is_default' => $item->is_default,
+                    'gross_margin' => $item->gross_margin
                 ];
             });
 
@@ -1202,7 +1204,8 @@ class InventoryController extends Controller
                 'price_list' => $inventory->price_list,
                 'unit' => $inventory->unit,
                 'unit_report' => $inventory->unit_report,
-                'inventory_items' => $inventory_items
+                'inventory_items' => $inventory_items,
+                'tax' => $inventory->tax
             ];
         });
 
