@@ -1933,13 +1933,11 @@ class InventoryController extends Controller
         $searchTerm = $request->input('search');
 
         if ($request->filled('search')) {
-            $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.inventory', 'po_additional_items.unit', 'logs', 'billing_pic', 'shipping_pic', 'billing'])
+            $purchase_order = POInventory::with(['pic.employee', 'po_items.inventory.inventory', 'po_additional_items.unit', 'logs', 'billing_pic', 'shipping_pic', 'manufacture_relation'])
                 ->when($request->type === 'stock', function ($query) {
-                    $query->with('shipping');
+                    $query->with(['shipping', 'billing']);
                 })
-                ->when($request->type === 'project', function ($query) {
-                    $query->with('shipping');
-                })
+                ->when($request->type === 'project', function ($query) {})
                 ->where(function ($query) use ($searchTerm) {
                     $query->where('description', 'LIKE', "%{$searchTerm}%")
                         ->orWhere('po_number', 'LIKE', "%{$searchTerm}%");
@@ -2004,7 +2002,7 @@ class InventoryController extends Controller
                             'unit_report' => $inventory_main->unit_report,
                             'supplier_product' => $inventory_main->supplierProduct,
                             'sub_category' => $inventory_main->sub_category,
-                            'manufacturer' => $inventory_main->manufacturer,
+                            'manufacturer' => $inventory_main->manufacture,
                             'price_list' => $inventory_main->price_list,
                             'tax' => $inventory_main->tax,
                             'inventory_source' => $inventory_main->inventory_source,
@@ -2025,11 +2023,14 @@ class InventoryController extends Controller
                         'price_factor' => $inventory->price_factor,
                         'qty' => $inventory->qty,
                         'selling_price' => $inventory->selling_price,
+                        'gross_margin' => $inventory->gross_margin,
+                        'is_default' => $inventory->is_default
                     ],
                     'qty' => $poItem->qty,
                     'discount_type' => $poItem->discount_type,
                     'discount' => $poItem->discount,
                     'total_cost_per_product' => $poItem->total_cost_per_product,
+                    'include_inventory_tax' => $poItem->include_inventory_tax
                 ];
             });
 
@@ -2069,13 +2070,14 @@ class InventoryController extends Controller
                 'billing' => $purchase_order->billing,
                 'payment_term' => $purchase_order->payment_term,
                 'payment_due_date' => $purchase_order->payment_due_date,
-                'manufacture' => $purchase_order->manufacture,
+                'manufacture' => $purchase_order->manufacture_relation,
                 'project_id' => $purchase_order->project_id,
                 'shipping_term' => $purchase_order->shipping_term,
                 'remarks' => $purchase_order->remarks,
+                'discount_type' => $purchase_order->discount_type,
+                'discount' => $purchase_order->discount
             ];
         });
-
 
         $response = [
             'data' => $data,
@@ -2116,13 +2118,11 @@ class InventoryController extends Controller
         $status = $request->input('status');
         $sortBy = $request->input('sort_by');
 
-        $query = POInventory::with(['pic.employee', 'po_items.inventory.inventory', 'po_additional_items.unit', 'logs', 'billing_pic', 'shipping_pic', 'billing'])
+        $query = POInventory::with(['pic.employee', 'po_items.inventory.inventory', 'po_additional_items.unit', 'logs', 'billing_pic', 'shipping_pic', 'manufacture_relation'])
             ->when($request->type === 'stock', function ($query) {
-                $query->with('shipping');
+                $query->with(['shipping', 'billing']);
             })
-            ->when($request->type === 'project', function ($query) {
-                $query->with('shipping');
-            });
+            ->when($request->type === 'project', function ($query) {});
 
         if ($status != null) {
             $query->where('status', $status);
@@ -2179,7 +2179,7 @@ class InventoryController extends Controller
                             'unit_report' => $inventory_main->unit_report,
                             'supplier_product' => $inventory_main->supplierProduct,
                             'sub_category' => $inventory_main->sub_category,
-                            'manufacturer' => $inventory_main->manufacturer,
+                            'manufacturer' => $inventory_main->manufacture,
                             'price_list' => $inventory_main->price_list,
                             'tax' => $inventory_main->tax,
                             'inventory_source' => $inventory_main->inventory_source,
@@ -2200,11 +2200,14 @@ class InventoryController extends Controller
                         'price_factor' => $inventory->price_factor,
                         'qty' => $inventory->qty,
                         'selling_price' => $inventory->selling_price,
+                        'gross_margin' => $inventory->gross_margin,
+                        'is_default' => $inventory->is_default
                     ],
                     'qty' => $poItem->qty,
                     'discount_type' => $poItem->discount_type,
                     'discount' => $poItem->discount,
                     'total_cost_per_product' => $poItem->total_cost_per_product,
+                    'include_inventory_tax' => $poItem->include_inventory_tax
                 ];
             });
 
@@ -2244,10 +2247,12 @@ class InventoryController extends Controller
                 'billing' => $purchase_order->billing,
                 'payment_term' => $purchase_order->payment_term,
                 'payment_due_date' => $purchase_order->payment_due_date,
-                'manufacture' => $purchase_order->manufacture,
+                'manufacture' => $purchase_order->manufacture_relation,
                 'project_id' => $purchase_order->project_id,
                 'shipping_term' => $purchase_order->shipping_term,
                 'remarks' => $purchase_order->remarks,
+                'discount_type' => $purchase_order->discount_type,
+                'discount' => $purchase_order->discount
             ];
         });
 
