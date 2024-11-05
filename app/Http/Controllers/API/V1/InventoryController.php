@@ -1574,7 +1574,7 @@ class InventoryController extends Controller
             'inventories_new.*.discount' => 'nullable|string',
             'inventories_new.*.include_inventory_tax' => 'required_with:inventories_new|boolean',
             'additional_items_new' => 'nullable',
-            'additional_items_new.*.id' => 'nullable|exists:purchase_order_additional_items,id',
+            'additional_items_new.*.id' => 'nullable',
             'additional_items_new.*.product_description' => 'required_with:additional_items_new|string',
             'additional_items_new.*.qty' => 'required_with:additional_items_new|string',
             'additional_items_new.*.unit_id' => 'required_with:additional_items_new|exists:unit_of_measurement,id',
@@ -1726,7 +1726,7 @@ class InventoryController extends Controller
 
                     $total_additional_price += $additional_product_cost;
 
-                    if (isset($i['id']) && $i['id'] != null) {
+                    if ($i['id'] != null || $i['id'] != '') {
                         $additional_item_po = POAdditionalItems::where('id', $i['id'])->first();
                         $additional_item_po->product_description = $i['product_description'];
                         $additional_item_po->qty = $i['qty'];
@@ -1735,6 +1735,7 @@ class InventoryController extends Controller
                         $additional_item_po->discount_type = $i['discount_type'];
                         $additional_item_po->discount = $i['discount'];
                         $additional_item_po->total_cost_per_product = strval($additional_product_cost);
+                        $additional_item_po->save();
                     } else {
                         //Create PO Items
                         POAdditionalItems::create([
