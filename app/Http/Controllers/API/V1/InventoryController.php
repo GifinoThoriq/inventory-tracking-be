@@ -2514,7 +2514,7 @@ class InventoryController extends Controller
     public function createAssemblyInventory(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'no_ref' => 'required|string',
+            'no_ref' => 'required|string|unique:assembly_inventory,no_ref',
             'description' => 'required|string',
             'date' => 'required|date_format:Y-m-d',
             'qty' => 'required|string',
@@ -2724,7 +2724,11 @@ class InventoryController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'id' => 'required|string',
-            'no_ref' => 'required|string',
+            'no_ref' => [
+                'required',
+                'string',
+                Rule::unique('assembly_inventory', 'no_ref')->ignore($request->id)
+            ],
             'description' => 'required|string',
             'date' => 'required|date_format:Y-m-d',
             'qty' => 'required|string',
