@@ -100,11 +100,13 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('update/unit-report', [InventoryController::class, 'updateUnitOfReport']);
     Route::get('unit-report', [InventoryController::class, 'getUnitOfReport']);
     Route::get('unit-report/{id}', [InventoryController::class, 'getUnitOfReportByMeasurement']);
+    Route::delete('delete/unit-report', [InventoryController::class, 'deleteUnitOfReport']);
     Route::post('create/product-category', [InventoryController::class, 'createProductCategory']);
     Route::get('product-category', [InventoryController::class, 'getProductCategory']);
     Route::get('delete/product-category', [InventoryController::class, 'deleteProductCategory']);
     Route::post('create-inventory', [InventoryController::class, 'createInventory']);
     Route::get('inventory', [InventoryController::class, 'getInventory']);
+    Route::delete('delete-inventory', [InventoryController::class, 'deleteInventory']);
     Route::get('supplier-byproduct/{id}', [UsersController::class, 'getSupplierByProduct']);
     Route::get('supplier-bysource/{id}', [UsersController::class, 'getSupplierBySource']);
     Route::get('supplier-list', [UsersController::class, 'getSupplierList']);
@@ -118,9 +120,11 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('create/manufacture', [InventoryController::class, 'addManufacture']);
     Route::post('edit/manufacture', [InventoryController::class, 'editManufacture']);
     Route::get('manufacture', [InventoryController::class, 'getManufacture']);
+    Route::delete('delete/manufacture', [InventoryController::class, 'deleteManufacture']);
     Route::post('create/sub-category', [InventoryController::class, 'addSubCategory']);
     Route::post('edit/sub-category', [InventoryController::class, 'editSubCategory']);
     Route::get('sub-category', [InventoryController::class, 'getSubCategory']);
+    Route::delete('delete/sub-category', [InventoryController::class, 'deleteSubCategory']);
 
     //PurchaseOrder API
     Route::post('create/po-inventory', [InventoryController::class, 'createPOInventory']);
@@ -148,9 +152,11 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('create-warehouse', [InventoryController::class, 'createWarehouse']);
     Route::get('warehouse', [InventoryController::class, 'getWarehouse']);
     Route::post('update-warehouse', [InventoryController::class, 'updateWarehouse']);
+    Route::delete('delete/warehouse', [InventoryController::class, 'deleteWarehouse']);
     Route::post('create/billing-address', [InventoryController::class, 'createBillingAddress']);
     Route::post('update/billing-address', [InventoryController::class, 'updateBillingAddress']);
     Route::get('billing-address', [InventoryController::class, 'getBillingAddress']);
+    Route::delete('delete/billing-address', [InventoryController::class, 'deleteBillingAddress']);
     Route::post('logout', [AwsCognitoAuthController::class, 'logout']);
 });
 

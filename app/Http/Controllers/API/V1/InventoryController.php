@@ -25,6 +25,7 @@ use App\Models\POInventoryPIC;
 use App\Models\POItems;
 use App\Models\POLogs;
 use App\Models\POShippingPIC;
+use App\Models\SupplierProductMapping;
 use App\Models\UnitOfReport;
 use App\Models\Warehouse;
 use Exception;
@@ -175,8 +176,10 @@ class InventoryController extends Controller
         }
 
         $check = Inventory::where('unit_id', $request->id)->first();
+        $check_assembly = AssemblyAdditionalItems::where('unit_id', $request->id)->first();
+        $check_po = POAdditionalItems::where('unit_id', $request->id)->first();
 
-        if ($check) {
+        if ($check || $check_assembly || $check_po) {
             $response = [
                 'data' => '',
                 'meta' => [
@@ -313,6 +316,47 @@ class InventoryController extends Controller
             ]
         ];
         return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function deleteUnitOfReport(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:unit_of_report,id'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $check = Inventory::where('unit_report_id', $request->id)->first();
+
+        if ($check) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to delete unit of report. Unit is in used.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        } else {
+            $delete = UnitOfReport::where('id', $request->id)->delete();
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully delete unit of report.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        }
     }
 
     public function getUnitOfReport()
@@ -695,6 +739,58 @@ class InventoryController extends Controller
             ]
         ];
         return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function deleteInventory(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:inventory,id'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $inventoryId = $request->id;
+
+        // Check if this inventory is used in a PO and Assembly through InventoryItemMapping
+        $existsInPO = POItems::whereHas('inventory', function ($query) use ($inventoryId) {
+            $query->where('inventory_id', $inventoryId);
+        })->exists();
+
+        $existsInAssembly = AssemblyItems::whereHas('inventory', function ($query) use ($inventoryId) {
+            $query->where('inventory_id', $inventoryId);
+        })->exists();
+
+        if ($existsInPO || $existsInAssembly) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to delete inventory. Inventory is in used.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        } else {
+            $invent = Inventory::where('id', $request->id)->first();
+            $delete_invent_mapping = InventoryItemMapping::where('inventory_id', $request->id)->delete();
+            $invent->delete();
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully delete inventory.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        }
     }
 
     public function updateInventory(Request $request)
@@ -2583,10 +2679,34 @@ class InventoryController extends Controller
 
                 if ($item['type'] == 'inventory') {
                     $invent = InventoryItemMapping::where('id', $item['inventory_id'])->first();
+
+                    if ($total_qty > floatval($invent->qty)) {
+                        $response = [
+                            'data' => '',
+                            'meta' => [
+                                'message' => 'Failed to create assembly inventory. Inventory qty is not enough.',
+                                'status_code' => Response::HTTP_FORBIDDEN
+                            ]
+                        ];
+                        return response()->json($response, Response::HTTP_FORBIDDEN);
+                    }
+
                     $product_cost = floatval($invent->product_cost_2);
                     $each_product_cost = $product_cost * $qty;
                 } else {
                     $assembly = AssemblyInventory::where('id', $item['inventory_id'])->first();
+
+                    if ($total_qty > floatval($assembly->qty)) {
+                        $response = [
+                            'data' => '',
+                            'meta' => [
+                                'message' => 'Failed to create assembly inventory. Assembly qty is not enough.',
+                                'status_code' => Response::HTTP_FORBIDDEN
+                            ]
+                        ];
+                        return response()->json($response, Response::HTTP_FORBIDDEN);
+                    }
+
                     $product_cost = floatval($assembly->total_price);
                     $each_product_cost = $product_cost * $qty;
                 }
@@ -2799,10 +2919,34 @@ class InventoryController extends Controller
 
                 if ($item['type'] == 'inventory') {
                     $invent = InventoryItemMapping::where('id', $item['inventory_id'])->first();
+
+                    if ($total_qty > floatval($invent->qty)) {
+                        $response = [
+                            'data' => '',
+                            'meta' => [
+                                'message' => 'Failed to create assembly inventory. Inventory qty is not enough.',
+                                'status_code' => Response::HTTP_FORBIDDEN
+                            ]
+                        ];
+                        return response()->json($response, Response::HTTP_FORBIDDEN);
+                    }
+
                     $product_cost = floatval($invent->product_cost_2);
                     $each_product_cost = $product_cost * $qty;
                 } else {
                     $assembly = AssemblyInventory::where('id', $item['inventory_id'])->first();
+
+                    if ($total_qty > floatval($assembly->qty)) {
+                        $response = [
+                            'data' => '',
+                            'meta' => [
+                                'message' => 'Failed to create assembly inventory. Assembly qty is not enough.',
+                                'status_code' => Response::HTTP_FORBIDDEN
+                            ]
+                        ];
+                        return response()->json($response, Response::HTTP_FORBIDDEN);
+                    }
+
                     $product_cost = floatval($assembly->total_price);
                     $each_product_cost = $product_cost * $qty;
                 }
@@ -3890,5 +4034,172 @@ class InventoryController extends Controller
             ]
         ];
         return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function deleteSubCategory(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:sub_category,id'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $check = SupplierProductMapping::where('sub_category', $request->id)->first();
+        $check_invent = Inventory::where('sub_category_id', $request->id)->first();
+
+        if ($check || $check_invent) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to delete sub category. Sub category is in used.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        } else {
+            $delete = InventorySubCategory::where('id', $request->id)->delete();
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully delete sub category.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        }
+    }
+
+    public function deleteManufacture(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:manufacturer,id'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $check = SupplierProductMapping::where('manufacture', $request->id)->first();
+        $check_invent = Inventory::where('manufacture_id', $request->id)->first();
+        $check_po = POInventory::where('manufacture', $request->id)->first();
+
+        if ($check || $check_invent || $check_po) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to delete manufacture. Manufacture is in used.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        } else {
+            $delete = Manufacture::where('id', $request->id)->delete();
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully delete manufacture.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        }
+    }
+
+    public function deleteWarehouse(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:warehouse,id'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $check_po = POInventory::where('shipping_id', $request->id)->first();
+
+        if ($check_po) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to delete warehouse. Warehouse is in used.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        } else {
+            $delete = Warehouse::where('id', $request->id)->delete();
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully delete warehouse.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        }
+    }
+
+    public function deleteBillingAddress(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:billing_address,id'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $check_po = POInventory::where('billing_id', $request->id)->first();
+
+        if ($check_po) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to delete billing address. Billing address is in used.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        } else {
+            $delete = BillingAddress::where('id', $request->id)->delete();
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully delete billing address.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        }
     }
 }
