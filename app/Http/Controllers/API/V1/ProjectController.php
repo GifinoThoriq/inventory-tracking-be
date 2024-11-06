@@ -146,6 +146,46 @@ class ProjectController extends Controller
         return response()->json($response, Response::HTTP_OK);
     }
 
+    public function getAllProject(Request $request)
+    {
+        $project = Project::with(['pic.employee', 'customer',])
+            ->orderBy('project_pid', 'desc')
+            ->get();
+
+        $data = $project->map(function ($project) {
+            // Map the PIC information
+            $pic = $project->pic->map(function ($pic) {
+                return [
+                    'pic_id' => $pic->pic_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
+                ];
+            });
+
+            return [
+                'id' => $project->id,
+                'project_pid' => $project->project_pid,
+                'name' => $project->name,
+                'description' => $project->description,
+                // 'order_date' => $project->order_date,
+                // 'delivery_date' => $project->delivery_date,
+                'customer' => $project->customer,
+                'status' => $project->status,
+                // 'progress' => $project->progress,
+                'pic' => $pic
+            ];
+        });
+
+        $response = [
+            'data' => $data,
+            'meta' => [
+                'message' => 'Project data retrieved.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
     public function updateProject(Request $request)
     {
         $validator = Validator::make($request->all(), [

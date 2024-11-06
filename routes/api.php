@@ -143,6 +143,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('create-project', [ProjectController::class, 'createProject']);
     Route::get('project', [ProjectController::class, 'getProject']);
     Route::post('update-project', [ProjectController::class, 'updateProject']);
+    Route::get('all-project', [ProjectController::class, 'getAllProject']);
 
     Route::post('create-warehouse', [InventoryController::class, 'createWarehouse']);
     Route::get('warehouse', [InventoryController::class, 'getWarehouse']);
