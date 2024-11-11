@@ -3,13 +3,19 @@
 namespace App\Http\Controllers\API\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\Material;
 use App\Models\Project;
+use App\Models\ProjectDCEPIC;
+use App\Models\ProjectMaterial;
 use App\Models\ProjectPIC;
+use App\Models\ProjectSpecification;
+use App\Models\Segmentation;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Symfony\Component\HttpFoundation\Response;
 
 class ProjectController extends Controller
@@ -17,10 +23,9 @@ class ProjectController extends Controller
     public function createProject(Request $request)
     {
         $validator = Validator::make($request->all(), [
+            'project_pid' => 'required|string|unique:project,project_pid',
             'name' => 'required|string',
-            'description' => 'required|string',
-            // 'order_date' => 'nullable|date_format:Y-m-d',
-            // 'delivery_date' => 'nullable|date_format:Y-m-d',
+            'issue_date' => 'required|date_format:Y-m-d',
             'customer_id' => 'required|exists:customers,id',
             'pic' => 'required',
             'pic.*.pic_id' => [
@@ -35,8 +40,46 @@ class ProjectController extends Controller
                 }
             ],
             'pic.*.is_pic_internal' => 'required_with:pic|boolean',
+            'dce_pic' => 'required',
+            'dce_pic.*.pic_id' => [
+                'required_with:dce_pic',
+                'string',
+                'exists:employee,user_id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $pics = array_column($request->dce_pic, 'pic_id');
+                    if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
+                        $fail('The ' . $attribute . ' has selected duplicate PIC.');
+                    }
+                }
+            ],
+            'dce_pic.*.is_pic_internal' => 'required_with:dce_pic|boolean',
+            'specification' => [
+                'required',
+                'array',
+                function ($attribute, $value, $fail) {
+                    $allowedValues = ['siphonic_system', 'gravity_system'];
+                    foreach ($value as $item) {
+                        if (!in_array($item, $allowedValues)) {
+                            $fail("The $attribute contains an invalid value: $item.");
+                        }
+                    }
+                },
+            ],
+            'material' => 'required|array',
+            'project_category' => 'required|in:cat_awarded,cat_a_plus,cat_a,cat_b,cat_c,cat_d,cat_f',
+            'remarks' => 'required|in:siphonic_system,fastflow',
+            'address' => 'required|string',
+            'city' => 'required|string',
+            'province' => 'required|string',
+            'country' => 'required|string',
+            'postal_code' => 'required|string|regex:/^\d+$/',
+            'maps_url' => 'required|string',
+            'segmentation_id' => 'required|exists:segmentation,id',
+            'customer_firm_id' => 'required|exists:customer_firm,id',
+            'competitor' => 'required|string',
+            'year' => 'required|string',
+            'month' => 'required|string',
             'status' => 'required|boolean',
-            // 'progress' => 'nullable'
         ]);
 
         if ($validator->fails()) {
@@ -56,12 +99,23 @@ class ProjectController extends Controller
             //Create Project
             $project = Project::create([
                 'name' => $request->name,
-                'description' => $request->description,
-                // 'order_date' => $request->order_date,
-                // 'delivery_date' => $request->delivery_date,
+                'project_pid' => $request->project_pid,
+                'issue_date' => $request->issue_date,
                 'customer_id' => $request->customer_id,
+                'project_category' => $request->project_category,
+                'remarks' => $request->remarks,
+                'address' => $request->address,
+                'city' => $request->city,
+                'province' => $request->province,
+                'country' => $request->country,
+                'postal_code' => $request->postal_code,
+                'maps_url' => $request->maps_url,
+                'segmentation_id' => $request->segmentation_id,
+                'customer_firm_id' => $request->customer_firm_id,
+                'competitor' => $request->competitor,
+                'year' => $request->year,
+                'month' => $request->month,
                 'status' => $request->status
-                // 'progress' => $request->progress
             ]);
 
             if ($project) {
@@ -71,6 +125,28 @@ class ProjectController extends Controller
                         'pic_id' => $p['pic_id'],
                         'project_id' => $project->id,
                         'is_pic_internal' => $p['is_pic_internal']
+                    ]);
+                }
+
+                foreach ($request->dce_pic as $dce_p) {
+                    ProjectDCEPIC::create([
+                        'pic_id' => $dce_p['pic_id'],
+                        'project_id' => $project->id,
+                        'is_pic_internal' => $dce_p['is_pic_internal']
+                    ]);
+                }
+
+                foreach ($request->specification as $spec) {
+                    ProjectSpecification::create([
+                        'project_id' => $project->id,
+                        'specification' => $spec
+                    ]);
+                }
+
+                foreach ($request->material as $material) {
+                    ProjectMaterial::create([
+                        'project_id' => $project->id,
+                        'material_id' => $material
                     ]);
                 }
 
@@ -102,7 +178,7 @@ class ProjectController extends Controller
     {
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
-        $project = Project::with(['pic.employee', 'customer',])
+        $project = Project::with(['pic.employee', 'customer', 'segmentation', 'customer_firm', 'dce_pic.employee', 'specification', 'material'])
             ->orderBy('project_pid', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
 
@@ -116,17 +192,38 @@ class ProjectController extends Controller
                 ];
             });
 
+            $dce_pic = $project->dce_pic->map(function ($dce_pic) {
+                return [
+                    'pic_id' => $dce_pic->pic_id,
+                    'is_pic_internal' => $dce_pic->is_pic_internal,
+                    'name' => $dce_pic->employee->name,
+                ];
+            });
+
             return [
                 'id' => $project->id,
                 'project_pid' => $project->project_pid,
                 'name' => $project->name,
-                'description' => $project->description,
-                // 'order_date' => $project->order_date,
-                // 'delivery_date' => $project->delivery_date,
+                'issue_date' => $project->issue_date,
                 'customer' => $project->customer,
+                'project_category' => $project->project_category,
+                'remarks' => $project->remarks,
+                'address' => $project->address,
+                'city' => $project->city,
+                'province' => $project->province,
+                'country' => $project->country,
+                'postal_code' => $project->postal_code,
+                'maps_url' => $project->maps_url,
+                'competitor' => $project->competitor,
+                'year' => $project->year,
+                'month' => $project->month,
                 'status' => $project->status,
-                // 'progress' => $project->progress,
-                'pic' => $pic
+                'pic' => $pic,
+                'dce_pic' => $dce_pic,
+                'segmentation' => $project->segmentation,
+                'cluster' => $project->customer_firm,
+                'specification' => $project->specification,
+                'material' => $project->material,
             ];
         });
 
@@ -148,33 +245,54 @@ class ProjectController extends Controller
 
     public function getAllProject(Request $request)
     {
-        $project = Project::with(['pic.employee', 'customer',])
+        $project = Project::with(['pic.employee', 'customer', 'segmentation', 'customer_firm', 'dce_pic.employee', 'specification', 'material'])
             ->orderBy('project_pid', 'desc')
             ->get();
 
-        $data = $project->map(function ($project) {
-            // Map the PIC information
-            $pic = $project->pic->map(function ($pic) {
+            $data = $project->map(function ($project) {
+                // Map the PIC information
+                $pic = $project->pic->map(function ($pic) {
+                    return [
+                        'pic_id' => $pic->pic_id,
+                        'is_pic_internal' => $pic->is_pic_internal,
+                        'name' => $pic->employee->name,
+                    ];
+                });
+
+                $dce_pic = $project->dce_pic->map(function ($dce_pic) {
+                    return [
+                        'pic_id' => $dce_pic->pic_id,
+                        'is_pic_internal' => $dce_pic->is_pic_internal,
+                        'name' => $dce_pic->employee->name,
+                    ];
+                });
+
                 return [
-                    'pic_id' => $pic->pic_id,
-                    'is_pic_internal' => $pic->is_pic_internal,
-                    'name' => $pic->employee->name,
+                    'id' => $project->id,
+                    'project_pid' => $project->project_pid,
+                    'name' => $project->name,
+                    'issue_date' => $project->issue_date,
+                    'customer' => $project->customer,
+                    'project_category' => $project->project_category,
+                    'remarks' => $project->remarks,
+                    'address' => $project->address,
+                    'city' => $project->city,
+                    'province' => $project->province,
+                    'country' => $project->country,
+                    'postal_code' => $project->postal_code,
+                    'maps_url' => $project->maps_url,
+                    'competitor' => $project->competitor,
+                    'year' => $project->year,
+                    'month' => $project->month,
+                    'status' => $project->status,
+                    'pic' => $pic,
+                    'dce_pic' => $dce_pic,
+                    'segmentation' => $project->segmentation,
+                    'cluster' => $project->customer_firm,
+                    'specification' => $project->specification,
+                    'material' => $project->material,
                 ];
             });
-
-            return [
-                'id' => $project->id,
-                'project_pid' => $project->project_pid,
-                'name' => $project->name,
-                'description' => $project->description,
-                // 'order_date' => $project->order_date,
-                // 'delivery_date' => $project->delivery_date,
-                'customer' => $project->customer,
-                'status' => $project->status,
-                // 'progress' => $project->progress,
-                'pic' => $pic
-            ];
-        });
 
         $response = [
             'data' => $data,
@@ -190,10 +308,13 @@ class ProjectController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'id' => 'required|string',
+            'project_pid' => [
+                'required',
+                'string',
+                Rule::unique('project', 'project_pid')->ignore($request->id),
+            ],
             'name' => 'required|string',
-            'description' => 'required|string',
-            // 'order_date' => 'required|date_format:Y-m-d',
-            // 'delivery_date' => 'required|date_format:Y-m-d',
+            'issue_date' => 'required|date_format:Y-m-d',
             'customer_id' => 'required|exists:customers,id',
             'pic_new' => 'required',
             'pic_new.*.pic_id' => [
@@ -208,8 +329,46 @@ class ProjectController extends Controller
                 }
             ],
             'pic_new.*.is_pic_internal' => 'required_with:pic_new|boolean',
+            'dce_pic_new' => 'required',
+            'dce_pic_new.*.pic_id' => [
+                'required_with:dce_pic_new',
+                'string',
+                'exists:employee,user_id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $pics = array_column($request->dce_pic_new, 'pic_id');
+                    if (count(array_filter($pics)) !== count(array_unique(array_filter($pics)))) {
+                        $fail('The ' . $attribute . ' has selected duplicate PIC.');
+                    }
+                }
+            ],
+            'dce_pic_new.*.is_pic_internal' => 'required_with:dce_pic_new|boolean',
+            'specification_new' => [
+                'required',
+                'array',
+                function ($attribute, $value, $fail) {
+                    $allowedValues = ['siphonic_system', 'gravity_system'];
+                    foreach ($value as $item) {
+                        if (!in_array($item, $allowedValues)) {
+                            $fail("The $attribute contains an invalid value: $item.");
+                        }
+                    }
+                },
+            ],
+            'material_new' => 'required|array',
+            'project_category' => 'required|in:cat_awarded,cat_a_plus,cat_a,cat_b,cat_c,cat_d,cat_f',
+            'remarks' => 'required|in:siphonic_system,fastflow',
+            'address' => 'required|string',
+            'city' => 'required|string',
+            'province' => 'required|string',
+            'country' => 'required|string',
+            'postal_code' => 'required|string|regex:/^\d+$/',
+            'maps_url' => 'required|string',
+            'segmentation_id' => 'required|exists:segmentation,id',
+            'customer_firm_id' => 'required|exists:customer_firm,id',
+            'competitor' => 'required|string',
+            'year' => 'required|string',
+            'month' => 'required|string',
             'status' => 'required|boolean',
-            // 'progress' => 'required|string'
         ]);
 
         if ($validator->fails()) {
@@ -230,14 +389,24 @@ class ProjectController extends Controller
             $project = Project::where('id', $request->id)->first();
 
             if ($project) {
-
                 $project->name = $request->name;
-                $project->description = $request->description;
-                // $project->order_date = $request->order_date;
-                // $project->delivery_date = $request->delivery_date;
+                $project->project_pid = $request->project_pid;
+                $project->issue_date = $request->issue_date;
                 $project->customer_id = $request->customer_id;
+                $project->project_category = $request->project_category;
+                $project->remarks = $request->remarks;
+                $project->address = $request->address;
+                $project->city = $request->city;
+                $project->province = $request->province;
+                $project->country = $request->country;
+                $project->postal_code = $request->postal_code;
+                $project->maps_url = $request->maps_url;
+                $project->segmentation_id = $request->segmentation_id;
+                $project->customer_firm_id = $request->customer_firm_id;
+                $project->competitor = $request->competitor;
+                $project->year = $request->year;
+                $project->month = $request->month;
                 $project->status = $request->status;
-                // $project->progress = $request->progress;
                 $project->save();
 
                 // Get existing PICs for the project
@@ -270,6 +439,74 @@ class ProjectController extends Controller
                 // Delete obsolete PICs
                 ProjectPIC::whereIn('id', $picsToDelete)->delete();
 
+                // Get existing DCE PICs for the project
+                $existingDcePics = ProjectDCEPIC::where('project_id', $request->id)->get()->keyBy('pic_id');
+
+                // Process DCE PIC updates and creations
+                foreach ($request->dce_pic_new as $dce_pic) {
+                    if ($existingDcePics->has($dce_pic['pic_id'])) {
+                        // Update existing DCE PIC
+                        $existingDcePic = $existingDcePics->get($dce_pic['pic_id']);
+                        $existingDcePic->update([
+                            'is_pic_internal' => $dce_pic['is_pic_internal']
+                        ]);
+                    } else {
+                        // Create new DCE PIC
+                        ProjectDCEPIC::create([
+                            'pic_id' => $dce_pic['pic_id'],
+                            'project_id' => $request->id,
+                            'is_pic_internal' => $dce_pic['is_pic_internal']
+                        ]);
+                    }
+                }
+
+                // Determine DCE PICs to delete (those not in the `pic_new` array)
+                $dcePicNewIds = array_column($request->dce_pic_new, 'pic_id');
+                $dcePicsToDelete = $existingDcePics->filter(function ($pic) use ($dcePicNewIds) {
+                    return !in_array($pic->pic_id, $dcePicNewIds);
+                })->pluck('id');
+
+                // Delete obsolete DCE PICs
+                ProjectDCEPIC::whereIn('id', $dcePicsToDelete)->delete();
+
+                //Handle Specification
+                $existingSpecifications = ProjectSpecification::where('project_id', $request->id)->pluck('specification')->toArray();
+                $newSpecifications = $request->input('specification_new');
+
+                // Determine specifications to delete (present in the database but not in the new input)
+                $specificationsToDelete = array_diff($existingSpecifications, $newSpecifications);
+                ProjectSpecification::where('project_id', $request->id)
+                    ->whereIn('specification', $specificationsToDelete)
+                    ->delete();
+
+                // Determine specifications to create (present in the new input but not in the database)
+                $specificationsToCreate = array_diff($newSpecifications, $existingSpecifications);
+                foreach ($specificationsToCreate as $specification) {
+                    ProjectSpecification::create([
+                        'project_id' => $request->id,
+                        'specification' => $specification,
+                    ]);
+                }
+
+                //Handle Materials
+                $existingMaterials = ProjectMaterial::where('project_id', $request->id)->pluck('material_id')->toArray();
+                $newMaterials = $request->input('material_new');
+
+                // Determine specifications to delete (present in the database but not in the new input)
+                $materialsToDelete = array_diff($existingMaterials, $newMaterials);
+                ProjectMaterial::where('project_id', $request->id)
+                    ->whereIn('material_id', $materialsToDelete)
+                    ->delete();
+
+                // Determine specifications to create (present in the new input but not in the database)
+                $materialsToCreate = array_diff($newMaterials, $existingMaterials);
+                foreach ($materialsToCreate as $material_id) {
+                    ProjectMaterial::create([
+                        'project_id' => $request->id,
+                        'material_id' => $material_id,
+                    ]);
+                }
+
                 DB::commit();
                 $response = [
                     'data' => '',
@@ -280,6 +517,7 @@ class ProjectController extends Controller
                 ];
                 return response()->json($response, Response::HTTP_OK);
             }
+
         } catch (Exception $e) {
             DB::rollBack();
             Log::error("Failed to update project : " . $e->getMessage());
@@ -292,5 +530,221 @@ class ProjectController extends Controller
             ];
             return response()->json($response, Response::HTTP_FORBIDDEN);
         }
+    }
+
+    public function createSegmentation(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string|unique:segmentation,name',
+            'description' => 'string|nullable'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $create = Segmentation::create([
+            'name' => $request->name,
+            'description' => $request->description
+        ]);
+
+        if ($create) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully create segmentation.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        } else {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to create segmentation.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
+    }
+
+    public function updateSegmentation(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:segmentation,id',
+            'name' => [
+                'required',
+                'string',
+                Rule::unique('segmentation', 'name')->ignore($request->id),
+            ],
+            'description' => 'string|nullable'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $data = Segmentation::find($request->id);
+
+        if (!$data) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Segmentation not found.',
+                    'status_code' => Response::HTTP_NOT_FOUND
+                ]
+            ];
+            return response()->json($response, Response::HTTP_NOT_FOUND);
+        }
+
+        $data->name = $request->name;
+        $data->description = $request->description;
+        $data->save();
+
+        $response = [
+            'data' => '',
+            'meta' => [
+                'message' => 'Successfully update segmentation.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function getSegmentation()
+    {
+        $data = Segmentation::orderBy('name', 'asc')->get();
+
+        $response = [
+            'data' => $data,
+            'meta' => [
+                'message' => 'Successfully get segmentation.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function createMaterial(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'name' => 'required|string|unique:material,name',
+            'description' => 'string|nullable'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $create = Material::create([
+            'name' => $request->name,
+            'description' => $request->description
+        ]);
+
+        if ($create) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully create material.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        } else {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to create material.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
+    }
+
+    public function updateMaterial(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:material,id',
+            'name' => [
+                'required',
+                'string',
+                Rule::unique('material', 'name')->ignore($request->id),
+            ],
+            'description' => 'string|nullable'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $data = Material::find($request->id);
+
+        if (!$data) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Material not found.',
+                    'status_code' => Response::HTTP_NOT_FOUND
+                ]
+            ];
+            return response()->json($response, Response::HTTP_NOT_FOUND);
+        }
+
+        $data->name = $request->name;
+        $data->description = $request->description;
+        $data->save();
+
+        $response = [
+            'data' => '',
+            'meta' => [
+                'message' => 'Successfully update material.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function getMaterial()
+    {
+        $data = Material::orderBy('name', 'asc')->get();
+
+        $response = [
+            'data' => $data,
+            'meta' => [
+                'message' => 'Successfully get material.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
     }
 }

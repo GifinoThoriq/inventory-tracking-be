@@ -149,6 +149,14 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('update-project', [ProjectController::class, 'updateProject']);
     Route::get('all-project', [ProjectController::class, 'getAllProject']);
 
+    //Project Settings API
+    Route::post('create-segmentation', [ProjectController::class, 'createSegmentation']);
+    Route::post('update-segmentation', [ProjectController::class, 'updateSegmentation']);
+    Route::get('segmentation', [ProjectController::class, 'getSegmentation']);
+    Route::post('create-material', [ProjectController::class, 'createMaterial']);
+    Route::post('update-material', [ProjectController::class, 'updateMaterial']);
+    Route::get('material', [ProjectController::class, 'getMaterial']);
+
     Route::post('create-warehouse', [InventoryController::class, 'createWarehouse']);
     Route::get('warehouse', [InventoryController::class, 'getWarehouse']);
     Route::post('update-warehouse', [InventoryController::class, 'updateWarehouse']);
