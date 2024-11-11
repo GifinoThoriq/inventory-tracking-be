@@ -180,54 +180,96 @@ class ProjectController extends Controller
     {
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
-        $project = Project::with(['pic.employee', 'customer.contactPerson', 'segmentation', 'customer_firm', 'dce_pic.employee', 'specification', 'material'])
+        $project = Project::with(['pic.employee', 'customer', 'segmentation', 'customer_firm', 'dce_pic.employee', 'specification', 'material'])
             ->orderBy('project_pid', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
 
-        $data = $project->map(function ($project) {
-            // Map the PIC information
-            $pic = $project->pic->map(function ($pic) {
+            $data = $project->map(function ($project) {
+                // Map the PIC information
+                $pic = $project->pic->map(function ($pic) {
+                    return [
+                        'pic_id' => $pic->pic_id,
+                        'is_pic_internal' => $pic->is_pic_internal,
+                        'name' => $pic->employee->name,
+                    ];
+                });
+
+                $dce_pic = $project->dce_pic->map(function ($dce_pic) {
+                    return [
+                        'pic_id' => $dce_pic->pic_id,
+                        'is_pic_internal' => $dce_pic->is_pic_internal,
+                        'name' => $dce_pic->employee->name,
+                    ];
+                });
+
+                $customer = [
+                    'id' => $project->customer->id,
+                    'name' => $project->customer->name,
+                    'customer_pid' => $project->customer->customer_pid,
+                    'email' => $project->customer->email,
+                    'nib' => $project->customer->nib,
+                    'phone' => $project->customer->phone,
+                    'wa_phone' => $project->customer->wa_phone,
+                    'address' => $project->customer->address,
+                    'city' => $project->customer->city,
+                    'province' => $project->customer->province,
+                    'country' => $project->customer->country,
+                    'postal_code' => $project->customer->postal_code,
+                    'website' => $project->customer->website,
+                    'maps_url' => $project->customer->maps_url,
+                    'status' => $project->customer->status,
+                    'type' => $project->customer->type,
+                    'customer_firm_id' => $project->customer->customer_firm_id,
+                    'loyal_customer_program_id' => $project->customer->loyal_customer_program_id,
+                    'customer_sector_id' => $project->customer->customer_sector_id,
+                    'contactPerson' => $project->customer->contactPerson->map(function ($contact) {
+                        return [
+                            'id' => $contact->id,
+                            'name' => $contact->name,
+                            'customer_id' => $contact->customer_id,
+                            'cp_pid' => $contact->cp_pid,
+                            'email' => $contact->email,
+                            'nik' => $contact->nik,
+                            'phone' => $contact->phone,
+                            'wa_phone' => $contact->wa_phone,
+                            'address' => $contact->address,
+                            'city' => $contact->city,
+                            'province' => $contact->province,
+                            'country' => $contact->country,
+                            'postal_code' => $contact->postal_code,
+                            'is_pic_company' => $contact->is_pic_company,
+                            'loyal_customer_program_id' => $contact->loyal_customer_program_id,
+                            'customer_category' => $contact->customerCategory
+                        ];
+                    }),
+                ];
+
                 return [
-                    'pic_id' => $pic->pic_id,
-                    'is_pic_internal' => $pic->is_pic_internal,
-                    'name' => $pic->employee->name,
+                    'id' => $project->id,
+                    'project_pid' => $project->project_pid,
+                    'name' => $project->name,
+                    'issue_date' => $project->issue_date,
+                    'customer' => $customer,
+                    'project_category' => $project->project_category,
+                    'remarks' => $project->remarks,
+                    'address' => $project->address,
+                    'city' => $project->city,
+                    'province' => $project->province,
+                    'country' => $project->country,
+                    'postal_code' => $project->postal_code,
+                    'maps_url' => $project->maps_url,
+                    'competitor' => $project->competitor,
+                    'year' => $project->year,
+                    'month' => $project->month,
+                    'status' => $project->status,
+                    'pic' => $pic,
+                    'dce_pic' => $dce_pic,
+                    'segmentation' => $project->segmentation,
+                    'cluster' => $project->customer_firm,
+                    'specification' => $project->specification,
+                    'material' => $project->material,
                 ];
             });
-
-            $dce_pic = $project->dce_pic->map(function ($dce_pic) {
-                return [
-                    'pic_id' => $dce_pic->pic_id,
-                    'is_pic_internal' => $dce_pic->is_pic_internal,
-                    'name' => $dce_pic->employee->name,
-                ];
-            });
-
-            return [
-                'id' => $project->id,
-                'project_pid' => $project->project_pid,
-                'name' => $project->name,
-                'issue_date' => $project->issue_date,
-                'customer' => $project->customer,
-                'project_category' => $project->project_category,
-                'remarks' => $project->remarks,
-                'address' => $project->address,
-                'city' => $project->city,
-                'province' => $project->province,
-                'country' => $project->country,
-                'postal_code' => $project->postal_code,
-                'maps_url' => $project->maps_url,
-                'competitor' => $project->competitor,
-                'year' => $project->year,
-                'month' => $project->month,
-                'status' => $project->status,
-                'pic' => $pic,
-                'dce_pic' => $dce_pic,
-                'segmentation' => $project->segmentation,
-                'cluster' => $project->customer_firm,
-                'specification' => $project->specification,
-                'material' => $project->material,
-            ];
-        });
 
         $response = [
             'data' => $data,
@@ -247,7 +289,7 @@ class ProjectController extends Controller
 
     public function getAllProject(Request $request)
     {
-        $project = Project::with(['pic.employee', 'customer.contactPerson', 'segmentation', 'customer_firm', 'dce_pic.employee', 'specification', 'material'])
+        $project = Project::with(['pic.employee', 'customer', 'segmentation', 'customer_firm', 'dce_pic.employee', 'specification', 'material'])
             ->orderBy('project_pid', 'desc')
             ->get();
 
@@ -269,12 +311,54 @@ class ProjectController extends Controller
                     ];
                 });
 
+                $customer = [
+                    'id' => $project->customer->id,
+                    'name' => $project->customer->name,
+                    'customer_pid' => $project->customer->customer_pid,
+                    'email' => $project->customer->email,
+                    'nib' => $project->customer->nib,
+                    'phone' => $project->customer->phone,
+                    'wa_phone' => $project->customer->wa_phone,
+                    'address' => $project->customer->address,
+                    'city' => $project->customer->city,
+                    'province' => $project->customer->province,
+                    'country' => $project->customer->country,
+                    'postal_code' => $project->customer->postal_code,
+                    'website' => $project->customer->website,
+                    'maps_url' => $project->customer->maps_url,
+                    'status' => $project->customer->status,
+                    'type' => $project->customer->type,
+                    'customer_firm_id' => $project->customer->customer_firm_id,
+                    'loyal_customer_program_id' => $project->customer->loyal_customer_program_id,
+                    'customer_sector_id' => $project->customer->customer_sector_id,
+                    'contactPerson' => $project->customer->contactPerson->map(function ($contact) {
+                        return [
+                            'id' => $contact->id,
+                            'name' => $contact->name,
+                            'customer_id' => $contact->customer_id,
+                            'cp_pid' => $contact->cp_pid,
+                            'email' => $contact->email,
+                            'nik' => $contact->nik,
+                            'phone' => $contact->phone,
+                            'wa_phone' => $contact->wa_phone,
+                            'address' => $contact->address,
+                            'city' => $contact->city,
+                            'province' => $contact->province,
+                            'country' => $contact->country,
+                            'postal_code' => $contact->postal_code,
+                            'is_pic_company' => $contact->is_pic_company,
+                            'loyal_customer_program_id' => $contact->loyal_customer_program_id,
+                            'customer_category' => $contact->customerCategory
+                        ];
+                    }),
+                ];
+
                 return [
                     'id' => $project->id,
                     'project_pid' => $project->project_pid,
                     'name' => $project->name,
                     'issue_date' => $project->issue_date,
-                    'customer' => $project->customer,
+                    'customer' => $customer,
                     'project_category' => $project->project_category,
                     'remarks' => $project->remarks,
                     'address' => $project->address,
