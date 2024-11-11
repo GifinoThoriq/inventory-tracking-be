@@ -30,6 +30,7 @@ return new class extends Migration
             $table->string('competitor');
             $table->string('year');
             $table->string('month');
+            $table->string('reason_failed')->nullable();
             $table->boolean('status')->default(0);
             $table->timestamps();
         });

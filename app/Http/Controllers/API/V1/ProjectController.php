@@ -80,6 +80,7 @@ class ProjectController extends Controller
             'year' => 'required|string',
             'month' => 'required|string',
             'status' => 'required|boolean',
+            'reason_failed' => 'nullable'
         ]);
 
         if ($validator->fails()) {
@@ -115,7 +116,8 @@ class ProjectController extends Controller
                 'competitor' => $request->competitor,
                 'year' => $request->year,
                 'month' => $request->month,
-                'status' => $request->status
+                'status' => $request->status,
+                'reason_failed' => $request->reason_failed
             ]);
 
             if ($project) {
@@ -369,6 +371,7 @@ class ProjectController extends Controller
             'year' => 'required|string',
             'month' => 'required|string',
             'status' => 'required|boolean',
+            'reason_failed' => 'nullable'
         ]);
 
         if ($validator->fails()) {
@@ -407,6 +410,7 @@ class ProjectController extends Controller
                 $project->year = $request->year;
                 $project->month = $request->month;
                 $project->status = $request->status;
+                $project->reason_failed = $request->reason_failed;
                 $project->save();
 
                 // Get existing PICs for the project

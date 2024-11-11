@@ -30,7 +30,8 @@ class Project extends Model
         'competitor',
         'year',
         'month',
-        'status'
+        'status',
+        'reason_failed'
     ];
 
     protected $hidden = [
