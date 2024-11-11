@@ -180,7 +180,7 @@ class ProjectController extends Controller
     {
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
-        $project = Project::with(['pic.employee', 'customer', 'segmentation', 'customer_firm', 'dce_pic.employee', 'specification', 'material'])
+        $project = Project::with(['pic.employee', 'customer', 'segmentation', 'customer_firm', 'dce_pic.employee', 'specification', 'material.material'])
             ->orderBy('project_pid', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
 
@@ -289,7 +289,7 @@ class ProjectController extends Controller
 
     public function getAllProject(Request $request)
     {
-        $project = Project::with(['pic.employee', 'customer', 'segmentation', 'customer_firm', 'dce_pic.employee', 'specification', 'material'])
+        $project = Project::with(['pic.employee', 'customer', 'segmentation', 'customer_firm', 'dce_pic.employee', 'specification', 'material.material'])
             ->orderBy('project_pid', 'desc')
             ->get();
 
