@@ -148,6 +148,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::get('project', [ProjectController::class, 'getProject']);
     Route::post('update-project', [ProjectController::class, 'updateProject']);
     Route::get('all-project', [ProjectController::class, 'getAllProject']);
+    Route::post('update/project-category', [ProjectController::class, 'updateProjectCategory']);
 
     //Project Settings API
     Route::post('create-segmentation', [ProjectController::class, 'createSegmentation']);
