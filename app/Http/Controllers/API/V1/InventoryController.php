@@ -1301,7 +1301,8 @@ class InventoryController extends Controller
                 'unit' => $inventory->unit,
                 'unit_report' => $inventory->unit_report,
                 'inventory_items' => $inventory_items,
-                'tax' => $inventory->tax
+                'tax' => $inventory->tax,
+                'product_category' => $inventory->supplierProduct
             ];
         });
 
