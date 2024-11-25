@@ -1292,6 +1292,11 @@ class InventoryController extends Controller
                 ];
             });
 
+            $default_item = $inventory->inventory_items->firstWhere('is_default', 1);
+            $default_selling_price = $default_item ? $default_item->selling_price : null;
+            $default_product_cost_2 = $default_item ? $default_item->product_cost_2 : null;
+            $default_gross_margin = $default_item ? $default_item->gross_margin : null;
+
             return [
                 'id' => $inventory->id,
                 'code' => $inventory->code,
@@ -1302,7 +1307,10 @@ class InventoryController extends Controller
                 'unit_report' => $inventory->unit_report,
                 'inventory_items' => $inventory_items,
                 'tax' => $inventory->tax,
-                'product_category' => $inventory->supplierProduct
+                'product_category' => $inventory->supplierProduct,
+                'default_selling_price' => $default_selling_price,
+                'default_product_cost_2' => $default_product_cost_2,
+                'default_gross_margin' => $default_gross_margin
             ];
         });
 
