@@ -107,8 +107,9 @@ class QuotationController extends Controller
             $total_inventory_price = 0;
 
             //Calculate PO Items
-            if ($request->inventories != null && !empty($request->inventories)) {
-                foreach ($request->inventories as $item) {
+            $inventories = json_decode($request->inventories, true);
+            if ($inventories != null && !empty($inventories)) {
+                foreach ($inventories as $item) {
                     $invent_item = InventoryItemMapping::where(['inventory_id' => $item['inventory_id'], 'is_default' => 1])->first();
                     $product_cost = floatval($invent_item->selling_price);
                     $qty = floatval($item['qty']);
@@ -199,9 +200,10 @@ class QuotationController extends Controller
                         ]);
                     }
                 }
-
-                if (isset($request->quotation_stack)) {
-                    foreach ($request->quotation_stack as $qs) {
+                // $quotation_stack = json_decode($request->quotation_stack, true);
+                $quotation_stack = $request->quotation_stack;
+                if (isset($quotation_stack)) {
+                    foreach ($quotation_stack as $qs) {
                         //Store stack attachment
                         if (isset($qs['stack_document'])) {
                             $attachment = $qs['stack_document'];
