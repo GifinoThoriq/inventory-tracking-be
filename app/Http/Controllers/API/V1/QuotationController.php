@@ -68,10 +68,10 @@ class QuotationController extends Controller
             'inventories.*.qty' => 'required_with:inventories|string',
             'inventories.*.dn_1' => 'required_with:inventories|string',
             'inventories.*.dn_2' => 'required_with:inventories|string',
-            'project_document' => 'required|file|max:10240',
+            'project_document' => 'required',
             'quotation_stack' => 'nullable',
             'quotation_stack.*.name' => 'required_with:quotation_stack|string',
-            'quotation_stack.*.stack_document' => 'required_with:quotation_stack|file|max:10240'
+            'quotation_stack.*.stack_document' => 'required_with:quotation_stack'
         ]);
 
         if ($validator->fails()) {
