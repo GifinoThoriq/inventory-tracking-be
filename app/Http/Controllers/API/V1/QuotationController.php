@@ -335,9 +335,9 @@ class QuotationController extends Controller
                 'id' => $latestQuotation->id,
                 'quotation_no' => $latestQuotation->quotation_no,
                 'project_id' => $latestQuotation->project_id,
-                'prepared_by' => $latestQuotation->prepared_by ? [
-                    'id' => $latestQuotation->prepared_by->id,
-                    'name' => $latestQuotation->prepared_by->name
+                'prepared_by' => $latestQuotation->prepared_by_data ? [
+                    'id' => $latestQuotation->prepared_by_data->id,
+                    'name' => $latestQuotation->prepared_by_data->name
                 ] : null,
                 'quotation_type' => $latestQuotation->quotation_type,
                 'revision' => $latestQuotation->revision,

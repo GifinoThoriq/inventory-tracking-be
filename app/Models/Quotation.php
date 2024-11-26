@@ -43,7 +43,7 @@ class Quotation extends Model
         return $this->hasMany(QuotationStack::class, 'quotation_id', 'id');
     }
 
-    public function prepared_by()
+    public function prepared_by_data()
     {
         return $this->belongsTo(Employee::class, 'prepared_by', 'id');
     }
