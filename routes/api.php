@@ -4,6 +4,7 @@ use App\Http\Controllers\API\V1\AwsCognitoAuthController;
 use App\Http\Controllers\API\V1\InventoryController;
 use App\Http\Controllers\API\V1\ProfileController;
 use App\Http\Controllers\API\V1\ProjectController;
+use App\Http\Controllers\API\V1\QuotationController;
 use App\Http\Controllers\API\V1\RoleController;
 use App\Http\Controllers\API\V1\UsersController;
 use Illuminate\Http\Request;
@@ -149,6 +150,10 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('update-project', [ProjectController::class, 'updateProject']);
     Route::get('all-project', [ProjectController::class, 'getAllProject']);
     Route::post('update/project-category', [ProjectController::class, 'updateProjectCategory']);
+
+    //Quotation API
+    Route::post('create-quotation', [QuotationController::class, 'createQuotation']);
+    Route::get('all-quotation', [QuotationController::class, 'getAllQuotation']);
 
     //Project Settings API
     Route::post('create-segmentation', [ProjectController::class, 'createSegmentation']);

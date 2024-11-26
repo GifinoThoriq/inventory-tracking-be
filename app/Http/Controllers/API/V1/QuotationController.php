@@ -1,0 +1,364 @@
+<?php
+
+namespace App\Http\Controllers\API\V1;
+
+use App\Http\Controllers\Controller;
+use App\Models\Employee;
+use App\Models\Inventory;
+use App\Models\InventoryItemMapping;
+use App\Models\POInventory;
+use App\Models\Project;
+use App\Models\Quotation;
+use App\Models\QuotationItems;
+use App\Models\QuotationStack;
+use App\Models\User;
+use Exception;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Validator;
+use Symfony\Component\HttpFoundation\Response;
+
+class QuotationController extends Controller
+{
+    protected $user;
+
+    public function __construct(Request $request)
+    {
+        $this->user = $this->authenticateUser($request->header('Authorization'));
+    }
+
+    public function authenticateUser($token)
+    {
+        if (strpos($token, 'Bearer ') === 0) {
+            $token = substr($token, 7);
+            $user = User::where('auth_token', $token)->first();
+            if (!$user) {
+                $response = [
+                    'data' => '',
+                    'meta' => [
+                        'message' => 'Unauthorized: Invalid token.',
+                        'status_code' => Response::HTTP_UNAUTHORIZED
+                    ]
+                ];
+                return response()->json($response, Response::HTTP_UNAUTHORIZED);
+            }
+            return $user;
+        }
+    }
+
+    public function createQuotation(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'project_id' => 'required|exists:project,id',
+            'quotation_type' => 'required|in:automatic,manual',
+            'issued_date' => 'required|date_format:Y-m-d',
+            'inventories' => 'required',
+            'inventories.*.inventory_id' => [
+                'required_with:inventories',
+                'string',
+                'exists:inventory,id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $inventories = array_column($request->inventories, 'inventory_id');
+                    if (count(array_filter($inventories)) !== count(array_unique(array_filter($inventories)))) {
+                        $fail('The ' . $attribute . ' has selected duplicate Inventory.');
+                    }
+                }
+            ],
+            'inventories.*.qty' => 'required_with:inventories|string',
+            'inventories.*.dn_1' => 'required_with:inventories|string',
+            'inventories.*.dn_2' => 'required_with:inventories|string',
+            'project_document' => 'required|file|max:10240',
+            'quotation_stack' => 'nullable',
+            'quotation_stack.*.name' => 'required_with:quotation_stack|string',
+            'quotation_stack.*.stack_document' => 'required_with:quotation_stack|file|max:10240'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        DB::beginTransaction();
+
+        try {
+
+            $datePrefix = now()->format('dmy');
+            $latestQuotation = Quotation::where('quotation_no', 'like', 'QUO' . $datePrefix . '%')
+                ->orderBy('quotation_no', 'desc')
+                ->first();
+
+            if ($latestQuotation) {
+                $lastNumber = (int) substr($latestQuotation->quotation_no, -4); // Extract the last 4 digits
+                $newNumber = str_pad($lastNumber + 1, 4, '0', STR_PAD_LEFT); // Increment and pad with zeros
+            } else {
+                $newNumber = '0001'; // Start with 0001 if no matching record exists
+            }
+
+            $quotationNo = 'QUO' . $datePrefix . $newNumber;
+
+            $quotation_items_data = [];
+            $total_inventory_price = 0;
+
+            //Calculate PO Items
+            if ($request->inventories != null && !empty($request->inventories)) {
+                foreach ($request->inventories as $item) {
+                    $invent_item = InventoryItemMapping::where(['inventory_id' => $item['inventory_id'], 'is_default' => 1])->first();
+                    $product_cost = floatval($invent_item->selling_price);
+                    $qty = floatval($item['qty']);
+                    $total_product_cost = $product_cost * $qty;
+
+                    $total_inventory_price += floatval($total_product_cost);
+
+                    //Create Quotation Items
+                    $quotation_items_data[] = [
+                        'inventory_id' => $item['inventory_id'],
+                        'qty' => $item['qty'],
+                        'dn_1' => $item['dn_1'],
+                        'dn_2' => $item['dn_2'],
+                        'total_price_per_product' => strval($total_product_cost)
+                    ];
+                }
+            }
+
+            // Check if a PO exists for the given project_id
+            $check_po = POInventory::where('project_id', $request->project_id)->exists();
+
+            if ($check_po) {
+                $last_quotation = Quotation::where('project_id', $request->project_id)
+                    ->where('revision', 'like', 'R%') // filter revisions that start with R followed by a number
+                    ->orderBy('revision', 'desc')
+                    ->first();
+
+                if ($last_quotation && preg_match('/R(\d+)/', $last_quotation->revision, $matches)) {
+                    $revision_number = (int) $matches[1] + 1;
+                    $revision = 'R' . $revision_number;
+                } else {
+                    $revision = 'R0';
+                }
+            } else {
+                $last_quotation = Quotation::where('project_id', $request->project_id)
+                    ->where('revision', 'like', 'R%')
+                    ->orderBy('revision', 'desc')
+                    ->first();
+
+                if ($last_quotation && preg_match('/R([A-Z])/', $last_quotation->revision, $matches)) {
+                    $last_letter = $matches[1];
+                    $new_letter = chr(ord($last_letter) + 1);
+                    $revision = 'R' . $new_letter;
+                } else {
+                    $revision = 'RA';
+                }
+            }
+
+            $project = Project::where('id', $request->project_id)->first();
+            //Store attachment to S3
+            if ($request->hasFile('project_document')) {
+                $attachment = $request->file('project_document');
+                if ($attachment->isValid()) {
+                    $fileName = $attachment->getClientOriginalName();
+                    $project_document_path = $attachment->storeAs(
+                        "quotation/{$project->project_pid}/{$quotationNo}/project-document/{$revision}",
+                        $fileName,
+                        's3'
+                    );
+                } else {
+                    Log::error('Invalid project document attachment:', ['file' => $attachment]);
+                }
+            }
+
+            $employee = Employee::where('user_id', $this->user->id)->first();
+
+            $create_quotation = Quotation::create([
+                'quotation_no' => $quotationNo,
+                'project_id' => $request->project_id,
+                'prepared_by' => $employee->id,
+                'revision' => $revision,
+                'quotation_type' => $request->quotation_type,
+                'issued_date' => $request->issued_date,
+                'project_document_path' => $project_document_path,
+                'total_price' => strval($total_inventory_price)
+            ]);
+
+            if ($create_quotation) {
+                if (isset($quotation_items_data) && !empty($quotation_items_data)) {
+                    foreach ($quotation_items_data as $item) {
+                        QuotationItems::create([
+                            'quotation_id' => $create_quotation->id,
+                            'inventory_item_id' => $item['inventory_item_id'],
+                            'qty' => $item['qty'],
+                            'dn_1' => $item['dn_1'],
+                            'dn_2' => $item['dn_2'],
+                            'total_price_per_product' => $item['total_price_per_product']
+                        ]);
+                    }
+                }
+
+                if (isset($request->quotation_stack)) {
+                    foreach ($request->quotation_stack as $qs) {
+                        //Store stack attachment
+                        if (isset($qs['stack_document'])) {
+                            $attachment = $qs['stack_document'];
+                            if ($attachment->isValid()) {
+                                $fileName = $attachment->getClientOriginalName();
+                                $stack_document_path = $attachment->storeAs(
+                                    "quotation/{$project->project_pid}/{$quotationNo}/stack-document/{$revision}",
+                                    $fileName,
+                                    's3'
+                                );
+                            } else {
+                                Log::error('Invalid project document attachment:', ['file' => $attachment]);
+                            }
+                        }
+
+                        $create_stack = QuotationStack::create([
+                            'quotation_id' => $create_quotation->id,
+                            'name' => $qs['name'],
+                            'stack_file_path' => $stack_document_path
+                        ]);
+                    }
+                }
+            }
+
+            DB::commit();
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully create new quotation.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error("Failed to add new quotation : " . $e->getMessage());
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to add new quotation.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
+    }
+
+    public function getAllQuotation(Request $request)
+    {
+        $perPage = $request->query('per_page', 10);
+        $page = $request->query('page', 1);
+        $project = Project::with(['pic.employee', 'customer', 'segmentation', 'customer_firm', 'dce_pic.employee', 'specification', 'material.material', 'latest_quotation_revision'])
+            ->orderBy('project_pid', 'desc')
+            ->paginate($perPage, ['*'], 'page', $page);
+
+        $data = $project->map(function ($project) {
+            // Map the PIC information
+            $pic = $project->pic->map(function ($pic) {
+                return [
+                    'pic_id' => $pic->pic_id,
+                    'is_pic_internal' => $pic->is_pic_internal,
+                    'name' => $pic->employee->name,
+                ];
+            });
+
+            $dce_pic = $project->dce_pic->map(function ($dce_pic) {
+                return [
+                    'pic_id' => $dce_pic->pic_id,
+                    'is_pic_internal' => $dce_pic->is_pic_internal,
+                    'name' => $dce_pic->employee->name,
+                ];
+            });
+
+            $customer = [
+                'id' => $project->customer->id,
+                'name' => $project->customer->name,
+                'customer_pid' => $project->customer->customer_pid,
+                'email' => $project->customer->email,
+                'nib' => $project->customer->nib,
+                'phone' => $project->customer->phone,
+                'wa_phone' => $project->customer->wa_phone,
+                'address' => $project->customer->address,
+                'city' => $project->customer->city,
+                'province' => $project->customer->province,
+                'country' => $project->customer->country,
+                'postal_code' => $project->customer->postal_code,
+                'website' => $project->customer->website,
+                'maps_url' => $project->customer->maps_url,
+                'status' => $project->customer->status,
+                'type' => $project->customer->type,
+                'customer_firm_id' => $project->customer->customer_firm_id,
+                'loyal_customer_program_id' => $project->customer->loyal_customer_program_id,
+                'customer_sector_id' => $project->customer->customer_sector_id,
+                'contactPerson' => $project->customer->contactPerson->map(function ($contact) {
+                    return [
+                        'id' => $contact->id,
+                        'name' => $contact->name,
+                        'customer_id' => $contact->customer_id,
+                        'cp_pid' => $contact->cp_pid,
+                        'email' => $contact->email,
+                        'nik' => $contact->nik,
+                        'phone' => $contact->phone,
+                        'wa_phone' => $contact->wa_phone,
+                        'address' => $contact->address,
+                        'city' => $contact->city,
+                        'province' => $contact->province,
+                        'country' => $contact->country,
+                        'postal_code' => $contact->postal_code,
+                        'is_pic_company' => $contact->is_pic_company,
+                        'loyal_customer_program_id' => $contact->loyal_customer_program_id,
+                        'customer_category' => $contact->customerCategory
+                    ];
+                }),
+            ];
+
+            return [
+                'id' => $project->id,
+                'project_pid' => $project->project_pid,
+                'name' => $project->name,
+                'issue_date' => $project->issue_date,
+                'customer' => $customer,
+                'project_category' => $project->project_category,
+                'remarks' => $project->remarks,
+                'address' => $project->address,
+                'city' => $project->city,
+                'province' => $project->province,
+                'country' => $project->country,
+                'postal_code' => $project->postal_code,
+                'maps_url' => $project->maps_url,
+                'competitor' => $project->competitor,
+                'reason_failed' => $project->reason_failed,
+                'year' => $project->year,
+                'month' => $project->month,
+                'status' => $project->status,
+                'pic' => $pic,
+                'dce_pic' => $dce_pic,
+                'segmentation' => $project->segmentation,
+                'cluster' => $project->customer_firm,
+                'specification' => $project->specification,
+                'material' => $project->material,
+                'quotation' => $project->latest_quotation_revision
+            ];
+        });
+
+        $response = [
+            'data' => $data,
+            'pagination' => [
+                'current_page' => $project->currentPage(),
+                'per_page' => $project->perPage(),
+                'total' => $project->total(),
+                'last_page' => $project->lastPage(),
+            ],
+            'meta' => [
+                'message' => 'Project data retrieved.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+}
