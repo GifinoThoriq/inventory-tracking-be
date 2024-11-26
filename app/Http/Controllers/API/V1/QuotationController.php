@@ -110,6 +110,7 @@ class QuotationController extends Controller
             $inventories = json_decode($request->inventories, true);
             if ($inventories != null && !empty($inventories)) {
                 foreach ($inventories as $item) {
+                    // $check_inventory = Inventory::where('id', $item['inventory_id'])->first();
                     $invent_item = InventoryItemMapping::where(['inventory_id' => $item['inventory_id'], 'is_default' => 1])->first();
                     $product_cost = floatval($invent_item->selling_price);
                     $qty = floatval($item['qty']);
@@ -192,7 +193,7 @@ class QuotationController extends Controller
                     foreach ($quotation_items_data as $item) {
                         QuotationItems::create([
                             'quotation_id' => $create_quotation->id,
-                            'inventory_item_id' => $item['inventory_item_id'],
+                            'inventory_id' => $item['inventory_id'],
                             'qty' => $item['qty'],
                             'dn_1' => $item['dn_1'],
                             'dn_2' => $item['dn_2'],
