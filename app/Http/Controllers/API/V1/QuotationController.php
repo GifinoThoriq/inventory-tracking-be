@@ -264,8 +264,7 @@ class QuotationController extends Controller
             'dce_pic.employee',
             'specification',
             'material.material',
-            'latest_quotation_revision.quotation_items',
-            'latest_quotation_revision.quotation_stack'
+            'latest_quotation_revision'
         ])
             ->orderBy('project_pid', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
@@ -330,6 +329,75 @@ class QuotationController extends Controller
                 }),
             ];
 
+            $latestQuotation = $project->latest_quotation_revision;
+
+            $quotation = $latestQuotation ? [
+                'id' => $latestQuotation->id,
+                'quotation_no' => $latestQuotation->quotation_no,
+                'project_id' => $latestQuotation->project_id,
+                'prepared_by' => $latestQuotation->prepared_by ? [
+                    'id' => $latestQuotation->prepared_by->id,
+                    'name' => $latestQuotation->prepared_by->name
+                ] : null,
+                'quotation_type' => $latestQuotation->quotation_type,
+                'revision' => $latestQuotation->revision,
+                'issued_date' => $latestQuotation->issued_date,
+                'project_document_path' => $latestQuotation->project_document_path,
+                'total_price' => $latestQuotation->total_price,
+                'quotation_items' => $latestQuotation->quotation_items->map(function ($item) {
+                    $inventory = $item->inventory;
+
+                    if ($inventory) {
+                        $default_item = $inventory->inventory_items->firstWhere('is_default', 1);
+                        $default_selling_price = $default_item ? $default_item->selling_price : null;
+                        $default_product_cost_2 = $default_item ? $default_item->product_cost_2 : null;
+                        $default_gross_margin = $default_item ? $default_item->gross_margin : null;
+
+                        $inventoryData = [
+                            'id' => $inventory->id,
+                            'code' => $inventory->code,
+                            'alias' => $inventory->alias,
+                            'description' => $inventory->description,
+                            'unit' => $inventory->unit,
+                            'unit_report' => $inventory->unit_report ?? null,
+                            'supplier_product' => $inventory->supplierProduct,
+                            'sub_category' => $inventory->sub_category,
+                            'manufacturer' => $inventory->manufacture,
+                            'price_list' => $inventory->price_list,
+                            'tax' => $inventory->tax,
+                            'inventory_source' => $inventory->inventory_source,
+                            'hs_code' => $inventory->hs_code,
+                            'attachment' => $inventory->attachment,
+                            'status' => $inventory->status,
+                            'total_qty' => $inventory->total_qty,
+                            'default_selling_price' => $default_selling_price,
+                            'default_product_cost_2' => $default_product_cost_2,
+                            'default_gross_margin' => $default_gross_margin,
+                        ];
+                    } else {
+                        $inventoryData = null;
+                    }
+
+                    return [
+                        'id' => $item->id,
+                        'quotation_id' => $item->quotation_id,
+                        'inventory' => $inventoryData,
+                        'dn_1' => $item->dn_1,
+                        'dn_2' => $item->dn_2,
+                        'qty' => $item->qty,
+                        'total_price_per_product' => $item->total_price_per_product,
+                    ];
+                }),
+                'quotation_stack' => $latestQuotation->quotation_stack->map(function ($stack) {
+                    return [
+                        'id' => $stack->id,
+                        'quotation_id' => $stack->quotation_id,
+                        'name' => $stack->name,
+                        'stack_file_path' => $stack->stack_file_path,
+                    ];
+                }),
+            ] : null;
+
             return [
                 'id' => $project->id,
                 'project_pid' => $project->project_pid,
@@ -355,7 +423,7 @@ class QuotationController extends Controller
                 'cluster' => $project->customer_firm,
                 'specification' => $project->specification,
                 'material' => $project->material,
-                'quotation' => $project->latest_quotation_revision
+                'quotation' => $quotation
             ];
         });
 

@@ -30,4 +30,9 @@ class QuotationItems extends Model
     {
         return $this->belongsTo(Quotation::class, 'quotation_id', 'id');
     }
+
+    public function inventory()
+    {
+        return $this->belongsTo(Inventory::class, 'inventory_id', 'id');
+    }
 }
