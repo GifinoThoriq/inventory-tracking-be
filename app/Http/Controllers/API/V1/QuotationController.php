@@ -16,6 +16,7 @@ use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -266,6 +267,7 @@ class QuotationController extends Controller
             'material.material',
             'latest_quotation_revision'
         ])
+            ->whereHas('latest_quotation_revision')
             ->orderBy('project_pid', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
 
@@ -284,6 +286,7 @@ class QuotationController extends Controller
                     'pic_id' => $dce_pic->pic_id,
                     'is_pic_internal' => $dce_pic->is_pic_internal,
                     'name' => $dce_pic->employee->name,
+                    'phone' => $dce_pic->employee->phone
                 ];
             });
 
@@ -342,7 +345,13 @@ class QuotationController extends Controller
                 'quotation_type' => $latestQuotation->quotation_type,
                 'revision' => $latestQuotation->revision,
                 'issued_date' => $latestQuotation->issued_date,
-                'project_document_path' => $latestQuotation->project_document_path,
+                'project_document' => [
+                    'id' => null,
+                    'attachment_path' => $latestQuotation->project_document_path,
+                    'type' => null,
+                    'file_name' => basename($latestQuotation->project_document_path, PATHINFO_BASENAME),
+                    'file_url' => Storage::disk('s3')->url($latestQuotation->project_document_path),
+                ],
                 'total_price' => $latestQuotation->total_price,
                 'quotation_items' => $latestQuotation->quotation_items->map(function ($item) {
                     $inventory = $item->inventory;
@@ -393,7 +402,13 @@ class QuotationController extends Controller
                         'id' => $stack->id,
                         'quotation_id' => $stack->quotation_id,
                         'name' => $stack->name,
-                        'stack_file_path' => $stack->stack_file_path,
+                        'stack_file' => [
+                            'id' => null,
+                            'attachment_path' => $stack->stack_file_path,
+                            'type' => null,
+                            'file_name' => basename($stack->stack_file_path, PATHINFO_BASENAME),
+                            'file_url' => Storage::disk('s3')->url($stack->stack_file_path)
+                        ],
                     ];
                 }),
             ] : null;
