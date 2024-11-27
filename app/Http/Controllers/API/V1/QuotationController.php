@@ -721,8 +721,9 @@ class QuotationController extends Controller
                 }
 
                 $existing_quotation_items = QuotationItems::where('quotation_id', $request->id)->get()->keyBy('inventory_id');
-                $new_inventory_ids = array_column($request->inventories, 'inventory_id');
-                foreach ($request->inventories as $item) {
+                $new_inventories = json_decode($request->inventories, true);
+                $new_inventory_ids = array_column($new_inventories, 'inventory_id');
+                foreach ($new_inventories as $item) {
                     $invent_item = InventoryItemMapping::where(['inventory_id' => $item['inventory_id'], 'is_default' => 1])->first();
                     $product_cost = floatval($invent_item->selling_price);
                     $qty = floatval($item['qty']);
