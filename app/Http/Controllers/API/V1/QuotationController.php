@@ -783,7 +783,7 @@ class QuotationController extends Controller
 
                 if (isset($request->quotation_stack_deleted_ids)) {
                     foreach ($request->quotation_stack_deleted_ids as $s) {
-                        $quotation_stack = QuotationStack::where('id', $s->id)->first();
+                        $quotation_stack = QuotationStack::where('id', $s)->first();
                         $remove_stack_file = Storage::disk('s3')->delete($quotation_stack->stack_file_path);
                         $quotation_stack->delete();
                     }
