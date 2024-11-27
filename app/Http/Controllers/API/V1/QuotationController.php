@@ -723,6 +723,7 @@ class QuotationController extends Controller
                 $existing_quotation_items = QuotationItems::where('quotation_id', $request->id)->get()->keyBy('inventory_id');
                 $new_inventories = json_decode($request->inventories, true);
                 $new_inventory_ids = array_column($new_inventories, 'inventory_id');
+
                 foreach ($new_inventories as $item) {
                     $invent_item = InventoryItemMapping::where(['inventory_id' => $item['inventory_id'], 'is_default' => 1])->first();
                     $product_cost = floatval($invent_item->selling_price);
@@ -789,7 +790,7 @@ class QuotationController extends Controller
                 }
 
                 if (isset($request->quotation_stack)) {
-                    foreach ($quotation_stack as $qs) {
+                    foreach ($request->quotation_stack as $qs) {
                         //Store stack attachment if id null
                         if ($qs['id'] != null) {
                             $qs_stack = QuotationStack::where('id', $qs['id'])->first();
