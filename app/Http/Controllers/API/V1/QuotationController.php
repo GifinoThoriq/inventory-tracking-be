@@ -781,9 +781,10 @@ class QuotationController extends Controller
                 $update_quotation->total_price = strval($total_inventory_price);
                 $update_quotation->save();
 
-                if (isset($request->quotation_stack_deleted_ids)) {
-                    foreach ($request->quotation_stack_deleted_ids as $s) {
-                        $quotation_stack = QuotationStack::where('id', $s)->first();
+                $quotation_stack_to_delete_ids = json_decode($request->quotation_stack_deleted_ids, true);
+                if (isset($quotation_stack_to_delete_ids)) {
+                    foreach ($quotation_stack_to_delete_ids as $stack_id) {
+                        $quotation_stack = QuotationStack::where('id', $stack_id)->first();
                         $remove_stack_file = Storage::disk('s3')->delete($quotation_stack->stack_file_path);
                         $quotation_stack->delete();
                     }
