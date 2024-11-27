@@ -470,174 +470,172 @@ class QuotationController extends Controller
             'quotation'
         ])
             ->where('id', $id)
-            ->orderBy('project_pid', 'desc');
+            ->first();
 
-        $data = $project->map(function ($project) {
-            // Map the PIC information
-            $pic = $project->pic->map(function ($pic) {
+        // Map the PIC information
+        $pic = $project->pic->map(function ($pic) {
+            return [
+                'pic_id' => $pic->pic_id,
+                'is_pic_internal' => $pic->is_pic_internal,
+                'name' => $pic->employee->name,
+            ];
+        });
+
+        $dce_pic = $project->dce_pic->map(function ($dce_pic) {
+            return [
+                'pic_id' => $dce_pic->pic_id,
+                'is_pic_internal' => $dce_pic->is_pic_internal,
+                'name' => $dce_pic->employee->name,
+                'phone' => $dce_pic->employee->phone
+            ];
+        });
+
+        $customer = [
+            'id' => $project->customer->id,
+            'name' => $project->customer->name,
+            'customer_pid' => $project->customer->customer_pid,
+            'email' => $project->customer->email,
+            'nib' => $project->customer->nib,
+            'phone' => $project->customer->phone,
+            'wa_phone' => $project->customer->wa_phone,
+            'address' => $project->customer->address,
+            'city' => $project->customer->city,
+            'province' => $project->customer->province,
+            'country' => $project->customer->country,
+            'postal_code' => $project->customer->postal_code,
+            'website' => $project->customer->website,
+            'maps_url' => $project->customer->maps_url,
+            'status' => $project->customer->status,
+            'type' => $project->customer->type,
+            'customer_firm_id' => $project->customer->customer_firm_id,
+            'loyal_customer_program_id' => $project->customer->loyal_customer_program_id,
+            'customer_sector_id' => $project->customer->customer_sector_id,
+            'contactPerson' => $project->customer->contactPerson->map(function ($contact) {
                 return [
-                    'pic_id' => $pic->pic_id,
-                    'is_pic_internal' => $pic->is_pic_internal,
-                    'name' => $pic->employee->name,
+                    'id' => $contact->id,
+                    'name' => $contact->name,
+                    'customer_id' => $contact->customer_id,
+                    'cp_pid' => $contact->cp_pid,
+                    'email' => $contact->email,
+                    'nik' => $contact->nik,
+                    'phone' => $contact->phone,
+                    'wa_phone' => $contact->wa_phone,
+                    'address' => $contact->address,
+                    'city' => $contact->city,
+                    'province' => $contact->province,
+                    'country' => $contact->country,
+                    'postal_code' => $contact->postal_code,
+                    'is_pic_company' => $contact->is_pic_company,
+                    'loyal_customer_program_id' => $contact->loyal_customer_program_id,
+                    'customer_category' => $contact->customerCategory
                 ];
-            });
+            }),
+        ];
 
-            $dce_pic = $project->dce_pic->map(function ($dce_pic) {
-                return [
-                    'pic_id' => $dce_pic->pic_id,
-                    'is_pic_internal' => $dce_pic->is_pic_internal,
-                    'name' => $dce_pic->employee->name,
-                    'phone' => $dce_pic->employee->phone
-                ];
-            });
+        // Map the quotations
+        $quotations = $project->quotation->map(function ($quotation) {
+            return [
+                'id' => $quotation->id,
+                'quotation_no' => $quotation->quotation_no,
+                'project_id' => $quotation->project_id,
+                'prepared_by' => $quotation->prepared_by_data ? [
+                    'id' => $quotation->prepared_by_data->id,
+                    'name' => $quotation->prepared_by_data->name
+                ] : null,
+                'quotation_type' => $quotation->quotation_type,
+                'revision' => $quotation->revision,
+                'issued_date' => $quotation->issued_date,
+                'total_price' => $quotation->total_price,
+                'project_document' => [
+                    'id' => null,
+                    'attachment_path' => $quotation->project_document_path,
+                    'type' => null,
+                    'file_name' => basename($quotation->project_document_path, PATHINFO_BASENAME),
+                    'file_url' => Storage::disk('s3')->url($quotation->project_document_path),
+                ],
+                'quotation_items' => $quotation->quotation_items->map(function ($item) {
+                    $inventory = $item->inventory;
+                    $default_item = $inventory->inventory_items->firstWhere('is_default', 1);
+                    $default_selling_price = $default_item ? $default_item->selling_price : null;
+                    $default_product_cost_2 = $default_item ? $default_item->product_cost_2 : null;
+                    $default_gross_margin = $default_item ? $default_item->gross_margin : null;
 
-            $customer = [
-                'id' => $project->customer->id,
-                'name' => $project->customer->name,
-                'customer_pid' => $project->customer->customer_pid,
-                'email' => $project->customer->email,
-                'nib' => $project->customer->nib,
-                'phone' => $project->customer->phone,
-                'wa_phone' => $project->customer->wa_phone,
-                'address' => $project->customer->address,
-                'city' => $project->customer->city,
-                'province' => $project->customer->province,
-                'country' => $project->customer->country,
-                'postal_code' => $project->customer->postal_code,
-                'website' => $project->customer->website,
-                'maps_url' => $project->customer->maps_url,
-                'status' => $project->customer->status,
-                'type' => $project->customer->type,
-                'customer_firm_id' => $project->customer->customer_firm_id,
-                'loyal_customer_program_id' => $project->customer->loyal_customer_program_id,
-                'customer_sector_id' => $project->customer->customer_sector_id,
-                'contactPerson' => $project->customer->contactPerson->map(function ($contact) {
+                    $inventoryData = $inventory ? [
+                        'id' => $inventory->id,
+                        'code' => $inventory->code,
+                        'alias' => $inventory->alias,
+                        'description' => $inventory->description,
+                        'unit' => $inventory->unit,
+                        'unit_report' => $inventory->unit_report ?? null,
+                        'supplier_product' => $inventory->supplierProduct,
+                        'sub_category' => $inventory->sub_category,
+                        'manufacturer' => $inventory->manufacture,
+                        'price_list' => $inventory->price_list,
+                        'tax' => $inventory->tax,
+                        'inventory_source' => $inventory->inventory_source,
+                        'hs_code' => $inventory->hs_code,
+                        'attachment' => $inventory->attachment,
+                        'status' => $inventory->status,
+                        'total_qty' => $inventory->total_qty,
+                        'default_selling_price' => $default_selling_price,
+                        'default_product_cost_2' => $default_product_cost_2,
+                        'default_gross_margin' => $default_gross_margin,
+                    ] : null;
+
                     return [
-                        'id' => $contact->id,
-                        'name' => $contact->name,
-                        'customer_id' => $contact->customer_id,
-                        'cp_pid' => $contact->cp_pid,
-                        'email' => $contact->email,
-                        'nik' => $contact->nik,
-                        'phone' => $contact->phone,
-                        'wa_phone' => $contact->wa_phone,
-                        'address' => $contact->address,
-                        'city' => $contact->city,
-                        'province' => $contact->province,
-                        'country' => $contact->country,
-                        'postal_code' => $contact->postal_code,
-                        'is_pic_company' => $contact->is_pic_company,
-                        'loyal_customer_program_id' => $contact->loyal_customer_program_id,
-                        'customer_category' => $contact->customerCategory
+                        'id' => $item->id,
+                        'quotation_id' => $item->quotation_id,
+                        'inventory' => $inventoryData,
+                        'dn_1' => $item->dn_1,
+                        'dn_2' => $item->dn_2,
+                        'qty' => $item->qty,
+                        'total_price_per_product' => $item->total_price_per_product,
+                    ];
+                }),
+                'quotation_stack' => $quotation->quotation_stack->map(function ($stack) {
+                    return [
+                        'id' => $stack->id,
+                        'quotation_id' => $stack->quotation_id,
+                        'name' => $stack->name,
+                        'stack_file' => [
+                            'id' => null,
+                            'attachment_path' => $stack->stack_file_path,
+                            'type' => null,
+                            'file_name' => basename($stack->stack_file_path, PATHINFO_BASENAME),
+                            'file_url' => Storage::disk('s3')->url($stack->stack_file_path)
+                        ],
                     ];
                 }),
             ];
-
-            // Map the quotations
-            $quotations = $project->quotation->map(function ($quotation) {
-                return [
-                    'id' => $quotation->id,
-                    'quotation_no' => $quotation->quotation_no,
-                    'project_id' => $quotation->project_id,
-                    'prepared_by' => $quotation->prepared_by_data ? [
-                        'id' => $quotation->prepared_by_data->id,
-                        'name' => $quotation->prepared_by_data->name
-                    ] : null,
-                    'quotation_type' => $quotation->quotation_type,
-                    'revision' => $quotation->revision,
-                    'issued_date' => $quotation->issued_date,
-                    'total_price' => $quotation->total_price,
-                    'project_document' => [
-                        'id' => null,
-                        'attachment_path' => $quotation->project_document_path,
-                        'type' => null,
-                        'file_name' => basename($quotation->project_document_path, PATHINFO_BASENAME),
-                        'file_url' => Storage::disk('s3')->url($quotation->project_document_path),
-                    ],
-                    'quotation_items' => $quotation->quotation_items->map(function ($item) {
-                        $inventory = $item->inventory;
-                        $default_item = $inventory->inventory_items->firstWhere('is_default', 1);
-                        $default_selling_price = $default_item ? $default_item->selling_price : null;
-                        $default_product_cost_2 = $default_item ? $default_item->product_cost_2 : null;
-                        $default_gross_margin = $default_item ? $default_item->gross_margin : null;
-
-                        $inventoryData = $inventory ? [
-                            'id' => $inventory->id,
-                            'code' => $inventory->code,
-                            'alias' => $inventory->alias,
-                            'description' => $inventory->description,
-                            'unit' => $inventory->unit,
-                            'unit_report' => $inventory->unit_report ?? null,
-                            'supplier_product' => $inventory->supplierProduct,
-                            'sub_category' => $inventory->sub_category,
-                            'manufacturer' => $inventory->manufacture,
-                            'price_list' => $inventory->price_list,
-                            'tax' => $inventory->tax,
-                            'inventory_source' => $inventory->inventory_source,
-                            'hs_code' => $inventory->hs_code,
-                            'attachment' => $inventory->attachment,
-                            'status' => $inventory->status,
-                            'total_qty' => $inventory->total_qty,
-                            'default_selling_price' => $default_selling_price,
-                            'default_product_cost_2' => $default_product_cost_2,
-                            'default_gross_margin' => $default_gross_margin,
-                        ] : null;
-
-                        return [
-                            'id' => $item->id,
-                            'quotation_id' => $item->quotation_id,
-                            'inventory' => $inventoryData,
-                            'dn_1' => $item->dn_1,
-                            'dn_2' => $item->dn_2,
-                            'qty' => $item->qty,
-                            'total_price_per_product' => $item->total_price_per_product,
-                        ];
-                    }),
-                    'quotation_stack' => $quotation->quotation_stack->map(function ($stack) {
-                        return [
-                            'id' => $stack->id,
-                            'quotation_id' => $stack->quotation_id,
-                            'name' => $stack->name,
-                            'stack_file' => [
-                                'id' => null,
-                                'attachment_path' => $stack->stack_file_path,
-                                'type' => null,
-                                'file_name' => basename($stack->stack_file_path, PATHINFO_BASENAME),
-                                'file_url' => Storage::disk('s3')->url($stack->stack_file_path)
-                            ],
-                        ];
-                    }),
-                ];
-            });
-
-            return [
-                'id' => $project->id,
-                'project_pid' => $project->project_pid,
-                'name' => $project->name,
-                'issue_date' => $project->issue_date,
-                'customer' => $customer,
-                'project_category' => $project->project_category,
-                'remarks' => $project->remarks,
-                'address' => $project->address,
-                'city' => $project->city,
-                'province' => $project->province,
-                'country' => $project->country,
-                'postal_code' => $project->postal_code,
-                'maps_url' => $project->maps_url,
-                'competitor' => $project->competitor,
-                'reason_failed' => $project->reason_failed,
-                'year' => $project->year,
-                'month' => $project->month,
-                'status' => $project->status,
-                'pic' => $pic,
-                'dce_pic' => $dce_pic,
-                'segmentation' => $project->segmentation,
-                'cluster' => $project->customer_firm,
-                'specification' => $project->specification,
-                'material' => $project->material,
-                'quotation' => $quotations
-            ];
         });
+
+        $data = [
+            'id' => $project->id,
+            'project_pid' => $project->project_pid,
+            'name' => $project->name,
+            'issue_date' => $project->issue_date,
+            'customer' => $customer,
+            'project_category' => $project->project_category,
+            'remarks' => $project->remarks,
+            'address' => $project->address,
+            'city' => $project->city,
+            'province' => $project->province,
+            'country' => $project->country,
+            'postal_code' => $project->postal_code,
+            'maps_url' => $project->maps_url,
+            'competitor' => $project->competitor,
+            'reason_failed' => $project->reason_failed,
+            'year' => $project->year,
+            'month' => $project->month,
+            'status' => $project->status,
+            'pic' => $pic,
+            'dce_pic' => $dce_pic,
+            'segmentation' => $project->segmentation,
+            'cluster' => $project->customer_firm,
+            'specification' => $project->specification,
+            'material' => $project->material,
+            'quotation' => $quotations
+        ];
 
         $response = [
             'data' => $data,
