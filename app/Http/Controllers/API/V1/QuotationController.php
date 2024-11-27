@@ -797,7 +797,7 @@ class QuotationController extends Controller
                             $qs_stack->name = $qs['name'];
 
                             //Check attachment
-                            if ($qs['stack_document'] != null) {
+                            if ($qs['stack_document'] != null || $qs['stack_document'] != '') {
                                 $remove_stack_file = Storage::disk('s3')->delete($qs_stack->stack_file_path);
                                 $attachment = $qs['stack_document'];
                                 if ($attachment->isValid()) {
