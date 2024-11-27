@@ -673,8 +673,9 @@ class QuotationController extends Controller
             'project_document' => 'nullable',
             'quotation_stack_deleted_ids' => 'nullable',
             'quotation_stack' => 'nullable',
+            'quotation_stack.*.id' => 'nullable',
             'quotation_stack.*.name' => 'required_with:quotation_stack|string',
-            'quotation_stack.*.stack_document' => 'required_with:quotation_stack'
+            'quotation_stack.*.stack_document' => 'nullable'
         ]);
 
         if ($validator->fails()) {
@@ -788,28 +789,52 @@ class QuotationController extends Controller
 
                 if (isset($request->quotation_stack)) {
                     foreach ($quotation_stack as $qs) {
-                        //Store stack attachment
-                        if (isset($qs['stack_document'])) {
-                            $attachment = $qs['stack_document'];
-                            if ($attachment->isValid()) {
-                                $fileName = $attachment->getClientOriginalName();
-                                $stack_document_path = $attachment->storeAs(
-                                    "quotation/{$project->project_pid}/{$quotation->quotation_no}/stack-document/{$quotation->revision}",
-                                    $fileName,
-                                    's3'
-                                );
-                            } else {
-                                Log::error('Invalid project document attachment:', ['file' => $attachment]);
-                            }
-                        }
+                        //Store stack attachment if id null
+                        if ($qs['id'] != null) {
+                            $qs_stack = QuotationStack::where('id', $qs['id'])->first();
+                            $qs_stack->name = $qs['name'];
 
-                        $create_stack = QuotationStack::create([
-                            'quotation_id' => $request->id,
-                            'name' => $qs['name'],
-                            'stack_file_path' => $stack_document_path
-                        ]);
+                            //Check attachment
+                            if ($qs['stack_document'] != null) {
+                                $remove_stack_file = Storage::disk('s3')->delete($qs_stack->stack_file_path);
+                                $attachment = $qs['stack_document'];
+                                if ($attachment->isValid()) {
+                                    $fileName = $attachment->getClientOriginalName();
+                                    $stack_document_path = $attachment->storeAs(
+                                        "quotation/{$project->project_pid}/{$quotation->quotation_no}/stack-document/{$quotation->revision}",
+                                        $fileName,
+                                        's3'
+                                    );
+                                } else {
+                                    Log::error('Invalid project document attachment:', ['file' => $attachment]);
+                                }
+                            }
+                            $qs_stack->stack_file_path = $stack_document_path;
+                            $qs_stack->save();
+
+                        } else {
+                            if (isset($qs['stack_document'])) {
+                                $attachment = $qs['stack_document'];
+                                if ($attachment->isValid()) {
+                                    $fileName = $attachment->getClientOriginalName();
+                                    $stack_document_path = $attachment->storeAs(
+                                        "quotation/{$project->project_pid}/{$quotation->quotation_no}/stack-document/{$quotation->revision}",
+                                        $fileName,
+                                        's3'
+                                    );
+                                } else {
+                                    Log::error('Invalid project document attachment:', ['file' => $attachment]);
+                                }
+                            }
+                            $create_stack = QuotationStack::create([
+                                'quotation_id' => $request->id,
+                                'name' => $qs['name'],
+                                'stack_file_path' => $stack_document_path
+                            ]);
+                        }
                     }
                 }
+
             } else {
                 $inventories = json_decode($request->inventories, true);
                 if ($inventories != null && !empty($inventories)) {
