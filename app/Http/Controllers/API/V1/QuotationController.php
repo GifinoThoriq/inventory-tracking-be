@@ -793,6 +793,7 @@ class QuotationController extends Controller
                     foreach ($request->quotation_stack as $qs) {
                         //Store stack attachment if id null
                         if ($qs['id'] != null) {
+                            $new_stack_file = false;
                             $qs_stack = QuotationStack::where('id', $qs['id'])->first();
                             $qs_stack->name = $qs['name'];
 
@@ -807,13 +808,15 @@ class QuotationController extends Controller
                                         $fileName,
                                         's3'
                                     );
+                                    $new_stack_file = true;
                                 } else {
                                     Log::error('Invalid project document attachment:', ['file' => $attachment]);
                                 }
                             }
-                            $qs_stack->stack_file_path = $stack_document_path;
+                            if ($new_stack_file) {
+                                $qs_stack->stack_file_path = $stack_document_path;
+                            }
                             $qs_stack->save();
-
                         } else {
                             if (isset($qs['stack_document'])) {
                                 $attachment = $qs['stack_document'];
@@ -836,7 +839,6 @@ class QuotationController extends Controller
                         }
                     }
                 }
-
             } else {
                 $inventories = json_decode($request->inventories, true);
                 if ($inventories != null && !empty($inventories)) {
