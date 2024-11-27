@@ -107,7 +107,6 @@ class QuotationController extends Controller
             $quotation_items_data = [];
             $total_inventory_price = 0;
 
-            //Calculate PO Items
             $inventories = json_decode($request->inventories, true);
             if ($inventories != null && !empty($inventories)) {
                 foreach ($inventories as $item) {
@@ -456,5 +455,310 @@ class QuotationController extends Controller
             ]
         ];
         return response()->json($response, Response::HTTP_OK);
+    }
+
+    public function updateQuotation(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'id' => 'required|exists:quotation,id',
+            'edit_type' => 'required|in:revision,edit',
+            'project_id' => 'required|exists:project,id',
+            'quotation_type' => 'required|in:automatic,manual',
+            'issued_date' => 'required|date_format:Y-m-d',
+            'inventories' => 'required',
+            'inventories.*.inventory_id' => [
+                'required_with:inventories',
+                'string',
+                'exists:inventory,id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $inventories = array_column($request->inventories, 'inventory_id');
+                    if (count(array_filter($inventories)) !== count(array_unique(array_filter($inventories)))) {
+                        $fail('The ' . $attribute . ' has selected duplicate Inventory.');
+                    }
+                }
+            ],
+            'inventories.*.qty' => 'required_with:inventories|string',
+            'inventories.*.dn_1' => 'required_with:inventories|string',
+            'inventories.*.dn_2' => 'required_with:inventories|string',
+            'project_document' => 'nullable',
+            'quotation_stack_deleted_ids' => 'nullable',
+            'quotation_stack' => 'nullable',
+            'quotation_stack.*.name' => 'required_with:quotation_stack|string',
+            'quotation_stack.*.stack_document' => 'required_with:quotation_stack'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        DB::beginTransaction();
+
+        try {
+            $project = Project::where('id', $request->project_id)->first();
+            $quotation = Quotation::where('id', $request->id)->first();
+            $employee = Employee::where('user_id', $this->user->id)->first();
+            $quotation_items_data = [];
+            $total_inventory_price = 0;
+
+            if ($request->edit_type == 'edit') {
+                $new_project_doc = false;
+                if ($request->hasFile('project_document')) {
+                    $remove_current_file = Storage::disk('s3')->delete($quotation->project_document_path);
+                    if ($remove_current_file) {
+                        $attachment = $request->file('project_document');
+                        if ($attachment->isValid()) {
+                            $fileName = $attachment->getClientOriginalName();
+                            $path = $attachment->storeAs(
+                                "quotation/{$project->project_pid}/{$quotation->quotation_no}/project-document/{$quotation->revision}",
+                                $fileName,
+                                's3'
+                            );
+                            $new_project_doc = true;
+                        } else {
+                            Log::error('Invalid supplier attachment:', ['file' => $attachment]);
+                        }
+                    } else {
+                        Log::error('Failed to delete attachment in update inventory');
+                    }
+                }
+
+                $existing_quotation_items = QuotationItems::where('quotation_id', $request->id)->get()->keyBy('inventory_id');
+                $new_inventory_ids = array_column($request->inventories, 'inventory_id');
+                foreach ($request->inventories as $item) {
+                    $invent_item = InventoryItemMapping::where(['inventory_id' => $item['inventory_id'], 'is_default' => 1])->first();
+                    $product_cost = floatval($invent_item->selling_price);
+                    $qty = floatval($item['qty']);
+                    $total_product_cost = $product_cost * $qty;
+
+                    $total_inventory_price += floatval($total_product_cost);
+
+                    if ($existing_quotation_items->isNotEmpty()) {
+                        if ($existing_quotation_items->has($item['inventory_id'])) {
+                            $quotItem = $existing_quotation_items->get($item['inventory_id']);
+                            $quotItem->qty = $item['qty'];
+                            $quotItem->dn_1 = $item['dn_1'];
+                            $quotItem->dn_2 = $item['dn_2'];
+                            $quotItem->total_price_per_product = strval($total_product_cost);
+                            $quotItem->save();
+                        } else {
+                            QuotationItems::create([
+                                'quotation_id' => $request->id,
+                                'inventory_id' => $item['inventory_id'],
+                                'qty' => $item['qty'],
+                                'dn_1' => $item['dn_1'],
+                                'dn_2' => $item['dn_2'],
+                                'total_price_per_product' => strval($total_product_cost)
+                            ]);
+                        }
+                    } else {
+                        QuotationItems::create([
+                            'quotation_id' => $request->id,
+                            'inventory_id' => $item['inventory_id'],
+                            'qty' => $item['qty'],
+                            'dn_1' => $item['dn_1'],
+                            'dn_2' => $item['dn_2'],
+                            'total_price_per_product' => strval($total_product_cost)
+                        ]);
+                    }
+                }
+
+                // Handle deletion of removed PO Items
+                foreach ($existing_quotation_items as $existingItem) {
+                    if (!in_array($existingItem->inventory_id, $new_inventory_ids)) {
+                        $existingItem->delete();
+                    }
+                }
+
+                $update_quotation = Quotation::where('id', $request->id)->first();
+                $update_quotation->project_id = $request->project_id;
+                $update_quotation->quotation_type = $request->quotation_type;
+                $update_quotation->prepared_by = $employee->id;
+                $update_quotation->issued_date = $request->issued_date;
+                if ($new_project_doc == true) {
+                    $update_quotation->project_document_path = $path;
+                }
+
+                $update_quotation->total_price = strval($total_inventory_price);
+                $update_quotation->save();
+
+                if (isset($request->quotation_stack_deleted_ids)) {
+                    foreach ($request->quotation_stack_deleted_ids as $s) {
+                        $quotation_stack = QuotationStack::where('id', $s->id)->first();
+                        $remove_stack_file = Storage::disk('s3')->delete($quotation_stack->stack_file_path);
+                        $quotation_stack->delete();
+                    }
+                }
+
+                if (isset($request->quotation_stack)) {
+                    foreach ($quotation_stack as $qs) {
+                        //Store stack attachment
+                        if (isset($qs['stack_document'])) {
+                            $attachment = $qs['stack_document'];
+                            if ($attachment->isValid()) {
+                                $fileName = $attachment->getClientOriginalName();
+                                $stack_document_path = $attachment->storeAs(
+                                    "quotation/{$project->project_pid}/{$quotation->quotation_no}/stack-document/{$quotation->revision}",
+                                    $fileName,
+                                    's3'
+                                );
+                            } else {
+                                Log::error('Invalid project document attachment:', ['file' => $attachment]);
+                            }
+                        }
+
+                        $create_stack = QuotationStack::create([
+                            'quotation_id' => $request->id,
+                            'name' => $qs['name'],
+                            'stack_file_path' => $stack_document_path
+                        ]);
+                    }
+                }
+            } else {
+                $inventories = json_decode($request->inventories, true);
+                if ($inventories != null && !empty($inventories)) {
+                    foreach ($inventories as $item) {
+                        // $check_inventory = Inventory::where('id', $item['inventory_id'])->first();
+                        $invent_item = InventoryItemMapping::where(['inventory_id' => $item['inventory_id'], 'is_default' => 1])->first();
+                        $product_cost = floatval($invent_item->selling_price);
+                        $qty = floatval($item['qty']);
+                        $total_product_cost = $product_cost * $qty;
+
+                        $total_inventory_price += floatval($total_product_cost);
+
+                        //Create Quotation Items
+                        $quotation_items_data[] = [
+                            'inventory_id' => $item['inventory_id'],
+                            'qty' => $item['qty'],
+                            'dn_1' => $item['dn_1'],
+                            'dn_2' => $item['dn_2'],
+                            'total_price_per_product' => strval($total_product_cost)
+                        ];
+                    }
+                }
+
+                // Check if a PO exists for the given project_id
+                $check_po = POInventory::where('project_id', $request->project_id)->exists();
+
+                if ($check_po) {
+                    $last_quotation = Quotation::where('project_id', $request->project_id)
+                        ->where('revision', 'like', 'R%') // filter revisions that start with R followed by a number
+                        ->orderBy('revision', 'desc')
+                        ->first();
+
+                    if ($last_quotation && preg_match('/R(\d+)/', $last_quotation->revision, $matches)) {
+                        $revision_number = (int) $matches[1] + 1;
+                        $revision = 'R' . $revision_number;
+                    } else {
+                        $revision = 'R0';
+                    }
+                } else {
+                    $last_quotation = Quotation::where('project_id', $request->project_id)
+                        ->where('revision', 'like', 'R%')
+                        ->orderBy('revision', 'desc')
+                        ->first();
+
+                    if ($last_quotation && preg_match('/R([A-Z])/', $last_quotation->revision, $matches)) {
+                        $last_letter = $matches[1];
+                        $new_letter = chr(ord($last_letter) + 1);
+                        $revision = 'R' . $new_letter;
+                    } else {
+                        $revision = 'RA';
+                    }
+                }
+
+                //Store attachment to S3
+                if ($request->hasFile('project_document')) {
+                    $attachment = $request->file('project_document');
+                    if ($attachment->isValid()) {
+                        $fileName = $attachment->getClientOriginalName();
+                        $project_document_path = $attachment->storeAs(
+                            "quotation/{$project->project_pid}/{$quotation->quotation_no}/project-document/{$revision}",
+                            $fileName,
+                            's3'
+                        );
+                    } else {
+                        Log::error('Invalid project document attachment:', ['file' => $attachment]);
+                    }
+                }
+
+                $create_quotation = Quotation::create([
+                    'quotation_no' => $quotation->quotation_no,
+                    'project_id' => $request->project_id,
+                    'prepared_by' => $employee->id,
+                    'revision' => $revision,
+                    'quotation_type' => $request->quotation_type,
+                    'issued_date' => $request->issued_date,
+                    'project_document_path' => $project_document_path,
+                    'total_price' => strval($total_inventory_price)
+                ]);
+
+                if (isset($quotation_items_data) && !empty($quotation_items_data)) {
+                    foreach ($quotation_items_data as $item) {
+                        QuotationItems::create([
+                            'quotation_id' => $create_quotation->id,
+                            'inventory_id' => $item['inventory_id'],
+                            'qty' => $item['qty'],
+                            'dn_1' => $item['dn_1'],
+                            'dn_2' => $item['dn_2'],
+                            'total_price_per_product' => $item['total_price_per_product']
+                        ]);
+                    }
+                }
+
+                $quotation_stack = $request->quotation_stack;
+                if (isset($quotation_stack)) {
+                    foreach ($quotation_stack as $qs) {
+                        //Store stack attachment
+                        if (isset($qs['stack_document'])) {
+                            $attachment = $qs['stack_document'];
+                            if ($attachment->isValid()) {
+                                $fileName = $attachment->getClientOriginalName();
+                                $stack_document_path = $attachment->storeAs(
+                                    "quotation/{$project->project_pid}/{$create_quotation->quotation_no}/stack-document/{$revision}",
+                                    $fileName,
+                                    's3'
+                                );
+                            } else {
+                                Log::error('Invalid project document attachment:', ['file' => $attachment]);
+                            }
+                        }
+
+                        $create_stack = QuotationStack::create([
+                            'quotation_id' => $create_quotation->id,
+                            'name' => $qs['name'],
+                            'stack_file_path' => $stack_document_path
+                        ]);
+                    }
+                }
+            }
+
+            DB::commit();
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully revised quotation.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error("Failed to revised new quotation : " . $e->getMessage());
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to revised quotation.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
     }
 }
