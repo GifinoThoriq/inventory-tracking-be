@@ -154,6 +154,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     //Quotation API
     Route::post('create-quotation', [QuotationController::class, 'createQuotation']);
     Route::get('all-quotation', [QuotationController::class, 'getAllQuotation']);
+    Route::get('quotation/{id}', [QuotationController::class, 'getQuotationByProject']);
     Route::post('update-quotation', [QuotationController::class, 'updateQuotation']);
 
     //Project Settings API
