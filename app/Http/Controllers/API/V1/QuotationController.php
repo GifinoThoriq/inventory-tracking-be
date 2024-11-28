@@ -133,17 +133,36 @@ class QuotationController extends Controller
             $check_po = POInventory::where('project_id', $request->project_id)->exists();
 
             if ($check_po) {
+                // Get the last quotation with revision starting with 'R'
                 $last_quotation = Quotation::where('project_id', $request->project_id)
-                    ->where('revision', 'like', 'R%') // filter revisions that start with R followed by a number
+                    ->where('revision', 'like', 'R%') // filter revisions that start with R
                     ->orderBy('revision', 'desc')
                     ->first();
 
-                if ($last_quotation && preg_match('/R(\d+)/', $last_quotation->revision, $matches)) {
-                    $revision_number = (int) $matches[1] + 1;
-                    $revision = 'R' . $revision_number;
+                Log::info('Last Quotation Revision:', ['revision' => $last_quotation->revision ?? 'None']);
+
+                if ($last_quotation) {
+
+                    Log::info('Checking revision format', ['revision' => $last_quotation->revision]);
+
+                    if (preg_match('/R([A-Z])/', $last_quotation->revision, $matches)) {
+                        $letter = $matches[1];
+                        $next_letter = ++$letter;
+                        $revision = 'R' . $next_letter;
+                    } elseif (preg_match('/R(\d+)/', $last_quotation->revision, $matches)) {
+                        $revision_number = (int) $matches[1] + 1;
+                        $revision = 'R' . $revision_number;
+                    } else {
+                        $revision = 'R0';
+                    }
+
+                    Log::info('Incremented Revision:', ['revision' => $revision]);
                 } else {
+                    Log::info('No quotation found for the project.');
                     $revision = 'R0';
                 }
+
+                Log::info('Final Generated Revision:', ['revision' => $revision]);
             } else {
                 $last_quotation = Quotation::where('project_id', $request->project_id)
                     ->where('revision', 'like', 'R%')
@@ -884,17 +903,37 @@ class QuotationController extends Controller
                 $check_po = POInventory::where('project_id', $request->project_id)->exists();
 
                 if ($check_po) {
+                    // Get the last quotation with revision starting with 'R'
                     $last_quotation = Quotation::where('project_id', $request->project_id)
-                        ->where('revision', 'like', 'R%') // filter revisions that start with R followed by a number
+                        ->where('revision', 'like', 'R%') // filter revisions that start with R
                         ->orderBy('revision', 'desc')
                         ->first();
 
-                    if ($last_quotation && preg_match('/R(\d+)/', $last_quotation->revision, $matches)) {
-                        $revision_number = (int) $matches[1] + 1;
-                        $revision = 'R' . $revision_number;
+                    Log::info('Last Quotation Revision:', ['revision' => $last_quotation->revision ?? 'None']);
+
+                    if ($last_quotation) {
+
+                        Log::info('Checking revision format', ['revision' => $last_quotation->revision]);
+
+                        if (preg_match('/R([A-Z])/', $last_quotation->revision, $matches)) {
+                            $letter = $matches[1];
+                            $next_letter = ++$letter;
+                            $revision = 'R' . $next_letter;
+                        } elseif (preg_match('/R(\d+)/', $last_quotation->revision, $matches)) {
+                            $revision_number = (int) $matches[1] + 1;
+                            $revision = 'R' . $revision_number;
+                        } else {
+                            $revision = 'R0';
+                        }
+
+                        Log::info('Incremented Revision:', ['revision' => $revision]);
                     } else {
+                        Log::info('No quotation found for the project.');
                         $revision = 'R0';
                     }
+
+                    Log::info('Final Generated Revision:', ['revision' => $revision]);
+
                 } else {
                     $last_quotation = Quotation::where('project_id', $request->project_id)
                         ->where('revision', 'like', 'R%')
@@ -929,7 +968,6 @@ class QuotationController extends Controller
                         $newFilePath = "quotation/{$project->project_pid}/{$quotation->quotation_no}/project-document/{$revision}/" . basename($oldFilePath);
                         // Copy the file to the new path
                         Storage::disk('s3')->copy($oldFilePath, $newFilePath);
-
                     } else {
                         Log::error('Old file not found on S3:', ['path' => $oldFilePath]);
                     }
@@ -984,7 +1022,6 @@ class QuotationController extends Controller
                                     $stack_document_path = "quotation/{$project->project_pid}/{$quotation->quotation_no}/stack-document/{$revision}/" . basename($old_stack_file_path);
                                     // Copy the file to the new path
                                     Storage::disk('s3')->copy($old_stack_file_path, $stack_document_path);
-
                                 } else {
                                     Log::error('Old file not found on S3:', ['path' => $old_stack_file_path]);
                                 }
@@ -995,7 +1032,6 @@ class QuotationController extends Controller
                                 'name' => $qs['name'],
                                 'stack_file_path' => $stack_document_path
                             ]);
-
                         } else {
                             if (isset($qs['stack_document'])) {
                                 $attachment = $qs['stack_document'];
