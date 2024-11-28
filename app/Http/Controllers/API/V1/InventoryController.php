@@ -1529,40 +1529,53 @@ class InventoryController extends Controller
             }
 
             //Create PO
-            $data = [
-                'description' => $request->description,
-                'total_inventory_price' => strval($total_inventory_price),
-                'total_additional_price' => strval($total_additional_price),
-                'total_price' => strval($total_price_after_tax),
-                'tax' => $taxes,
-                'date' => $request->date,
-                'status' => 'Open',
-                'telephone_billing' => $request->telephone_billing,
-                'telephone_shipping' => $request->telephone_shipping,
-                'billing_id' => $request->billing_id,
-                'shipping_id' => $request->shipping_id,
-                'type' => $request->type,
-                'address_shipping' => $request->address_shipping,
-                'city_shipping' => $request->city_shipping,
-                'province_shipping' => $request->province_shipping,
-                'country_shipping' => $request->country_shipping,
-                'postal_code_shipping' => $request->postal_code_shipping,
-                'address_billing' => $request->address_billing,
-                'city_billing' => $request->city_billing,
-                'province_billing' => $request->province_billing,
-                'country_billing' => $request->country_billing,
-                'postal_code_billing' => $request->postal_code_billing,
-                'manufacture' => $request->manufacture,
-                'payment_term' => $request->payment_term,
-                'shipping_term' => $request->shipping_term,
-                'payment_due_date' => $request->payment_due_date,
-                'remarks' => $request->remarks,
-                'project_id' => $request->project_id,
-                'discount_type' => $request->discount_type,
-                'discount' => $request->discount
-            ];
-
-            $purchaseOrder = POInventory::create($data);
+            $purchaseOrder = new POInventory;
+            $purchaseOrder->description = $request->description;
+            $purchaseOrder->total_inventory_price = strval($total_inventory_price);
+            $purchaseOrder->total_additional_price = strval($total_additional_price);
+            $purchaseOrder->total_price = strval($total_price_after_tax);
+            $purchaseOrder->tax = $taxes;
+            $purchaseOrder->date = $request->date;
+            $purchaseOrder->status = 'Open';
+            $purchaseOrder->telephone_billing = $request->telephone_billing;
+            $purchaseOrder->telephone_shipping = $request->telephone_shipping;
+            $purchaseOrder->billing_id = $request->billing_id;
+            $purchaseOrder->shipping_id = $request->shipping_id;
+            $purchaseOrder->type = $request->type;
+            if ($request->type == 'project') {
+                $purchaseOrder->address_shipping = $request->address_shipping;
+                $purchaseOrder->city_shipping = $request->city_shipping;
+                $purchaseOrder->province_shipping = $request->province_shipping;
+                $purchaseOrder->country_shipping = $request->country_shipping;
+                $purchaseOrder->postal_code_shipping = $request->postal_code_shipping;
+                $purchaseOrder->address_billing = $request->address_billing;
+                $purchaseOrder->city_billing = $request->city_billing;
+                $purchaseOrder->province_billing = $request->province_billing;
+                $purchaseOrder->country_billing = $request->country_billing;
+                $purchaseOrder->postal_code_billing = $request->postal_code_billing;
+            } else {
+                $billing = BillingAddress::where('id', $request->billing_id)->first();
+                $warehouse = Warehouse::where('id', $request->shipping_id)->first();
+                $purchaseOrder->address_shipping = $warehouse->address;
+                $purchaseOrder->city_shipping = $warehouse->city;
+                $purchaseOrder->province_shipping = $warehouse->province;
+                $purchaseOrder->country_shipping = $warehouse->country;
+                $purchaseOrder->postal_code_shipping = $warehouse->postal_code;
+                $purchaseOrder->address_billing = $billing->address;
+                $purchaseOrder->city_billing = $billing->city;
+                $purchaseOrder->province_billing = $billing->province;
+                $purchaseOrder->country_billing = $billing->country;
+                $purchaseOrder->postal_code_billing = $billing->postal_code;
+            }
+            $purchaseOrder->manufacture = $request->manufacture;
+            $purchaseOrder->payment_term = $request->payment_term;
+            $purchaseOrder->shipping_term = $request->shipping_term;
+            $purchaseOrder->payment_due_date = $request->payment_due_date;
+            $purchaseOrder->remarks = $request->remarks;
+            $purchaseOrder->project_id = $request->project_id;
+            $purchaseOrder->discount_type = $request->discount_type;
+            $purchaseOrder->discount = $request->discount;
+            $purchaseOrder->save();
 
             if ($purchaseOrder) {
 
@@ -1662,6 +1675,16 @@ class InventoryController extends Controller
             'telephone_shipping' => 'required|regex:/^\d+$/',
             'billing_id' => 'nullable',
             'shipping_id' => 'nullable',
+            'address_shipping' => 'nullable',
+            'city_shipping' => 'nullable',
+            'province_shipping' => 'nullable',
+            'country_shipping' => 'nullable',
+            'postal_code_shipping' => 'nullable',
+            'address_billing' => 'nullable',
+            'city_billing' => 'nullable',
+            'province_billing' => 'nullable',
+            'country_billing' => 'nullable',
+            'postal_code_billing' => 'nullable',
             'payment_term' => 'required|in:down_payment,termin,cash_on_delivery',
             'payment_due_date' => 'nullable|string',
             'manufacture' => 'required|exists:manufacturer,id',
@@ -1910,6 +1933,31 @@ class InventoryController extends Controller
                 $purchaseOrder->billing_id = $request->billing_id;
                 $purchaseOrder->shipping_id = $request->shipping_id;
                 $purchaseOrder->type = $request->type;
+                if ($request->type == 'project') {
+                    $purchaseOrder->address_shipping = $request->address_shipping;
+                    $purchaseOrder->city_shipping = $request->city_shipping;
+                    $purchaseOrder->province_shipping = $request->province_shipping;
+                    $purchaseOrder->country_shipping = $request->country_shipping;
+                    $purchaseOrder->postal_code_shipping = $request->postal_code_shipping;
+                    $purchaseOrder->address_billing = $request->address_billing;
+                    $purchaseOrder->city_billing = $request->city_billing;
+                    $purchaseOrder->province_billing = $request->province_billing;
+                    $purchaseOrder->country_billing = $request->country_billing;
+                    $purchaseOrder->postal_code_billing = $request->postal_code_billing;
+                } else {
+                    $billing = BillingAddress::where('id', $request->billing_id)->first();
+                    $warehouse = Warehouse::where('id', $request->shipping_id)->first();
+                    $purchaseOrder->address_shipping = $warehouse->address;
+                    $purchaseOrder->city_shipping = $warehouse->city;
+                    $purchaseOrder->province_shipping = $warehouse->province;
+                    $purchaseOrder->country_shipping = $warehouse->country;
+                    $purchaseOrder->postal_code_shipping = $warehouse->postal_code;
+                    $purchaseOrder->address_billing = $billing->address;
+                    $purchaseOrder->city_billing = $billing->city;
+                    $purchaseOrder->province_billing = $billing->province;
+                    $purchaseOrder->country_billing = $billing->country;
+                    $purchaseOrder->postal_code_billing = $billing->postal_code;
+                }
                 $purchaseOrder->project_id = $request->project_id;
                 $purchaseOrder->payment_term = $request->payment_term;
                 $purchaseOrder->payment_due_date = $request->payment_due_date;
@@ -2571,6 +2619,24 @@ class InventoryController extends Controller
                 ];
             });
 
+            $shippingDetails = [
+                'id' => $purchase_order->type === 'stock' ? $purchase_order->shipping_id : null,
+                'address' => $purchase_order->type === 'stock' ? $purchase_order->shipping->address ?? null : $purchase_order->address_shipping ?? null,
+                'city' => $purchase_order->type === 'stock' ? $purchase_order->shipping->city ?? null : $purchase_order->city_shipping ?? null,
+                'province' => $purchase_order->type === 'stock' ? $purchase_order->shipping->province ?? null : $purchase_order->province_shipping ?? null,
+                'country' => $purchase_order->type === 'stock' ? $purchase_order->shipping->country ?? null : $purchase_order->country_shipping ?? null,
+                'postal_code' => $purchase_order->type === 'stock' ? $purchase_order->shipping->postal_code ?? null : $purchase_order->postal_code_shipping ?? null,
+            ];
+
+            $billingDetails = [
+                'id' => $purchase_order->type === 'stock' ? $purchase_order->billing_id : null,
+                'address' => $purchase_order->type === 'stock' ? $purchase_order->billing->address ?? null : $purchase_order->address_billing ?? null,
+                'city' => $purchase_order->type === 'stock' ? $purchase_order->billing->city ?? null : $purchase_order->city_billing ?? null,
+                'province' => $purchase_order->type === 'stock' ? $purchase_order->billing->province ?? null : $purchase_order->province_billing ?? null,
+                'country' => $purchase_order->type === 'stock' ? $purchase_order->billing->country ?? null : $purchase_order->country_billing ?? null,
+                'postal_code' => $purchase_order->type === 'stock' ? $purchase_order->billing->postal_code ?? null : $purchase_order->postal_code_billing ?? null,
+            ];
+
             return [
                 'id' => $purchase_order->id,
                 'po_number' => $purchase_order->po_number,
@@ -2590,18 +2656,8 @@ class InventoryController extends Controller
                 'type' => $purchase_order->type,
                 'billing_pic' => $billing_pic,
                 'shipping_pic' => $shipping_pic,
-                'shipping' => $purchase_order->shipping,
-                'billing' => $purchase_order->billing,
-                'address_shipping' => $purchase_order->address_shipping ?? null,
-                'city_shipping' => $purchase_order->city_shipping ?? null,
-                'province_shipping' => $purchase_order->province_shipping ?? null,
-                'country_shipping' => $purchase_order->country_shipping ?? null,
-                'postal_code_shipping' => $purchase_order->postal_code_shipping ?? null,
-                'address_billing' => $purchase_order->address_billing ?? null,
-                'city_billing' => $purchase_order->city_billing ?? null,
-                'province_billing' => $purchase_order->province_billing ?? null,
-                'country_billing' => $purchase_order->country_billing ?? null,
-                'postal_code_billing' => $purchase_order->postal_code_billing ?? null,
+                'shipping' => $shippingDetails,
+                'billing' => $billingDetails,
                 'payment_term' => $purchase_order->payment_term,
                 'payment_due_date' => $purchase_order->payment_due_date,
                 'manufacture' => $purchase_order->manufacture_relation,

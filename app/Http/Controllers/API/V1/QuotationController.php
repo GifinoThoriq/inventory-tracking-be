@@ -929,7 +929,7 @@ class QuotationController extends Controller
                         $newFilePath = "quotation/{$project->project_pid}/{$quotation->quotation_no}/project-document/{$revision}/" . basename($oldFilePath);
                         // Copy the file to the new path
                         Storage::disk('s3')->copy($oldFilePath, $newFilePath);
-                        Log::info('File copied to new path:', ['old_path' => $oldFilePath, 'new_path' => $newFilePath]);
+
                     } else {
                         Log::error('Old file not found on S3:', ['path' => $oldFilePath]);
                     }
@@ -984,7 +984,7 @@ class QuotationController extends Controller
                                     $stack_document_path = "quotation/{$project->project_pid}/{$quotation->quotation_no}/stack-document/{$revision}/" . basename($old_stack_file_path);
                                     // Copy the file to the new path
                                     Storage::disk('s3')->copy($old_stack_file_path, $stack_document_path);
-                                    Log::info('File copied to new path:', ['old_path' => $old_stack_file_path, 'new_path' => $stack_document_path]);
+
                                 } else {
                                     Log::error('Old file not found on S3:', ['path' => $old_stack_file_path]);
                                 }
