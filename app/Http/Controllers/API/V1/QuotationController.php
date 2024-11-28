@@ -835,7 +835,6 @@ class QuotationController extends Controller
                             }
 
                             $qs_stack->save();
-
                         } else {
                             if (isset($qs['stack_document'])) {
                                 $attachment = $qs['stack_document'];
@@ -924,6 +923,16 @@ class QuotationController extends Controller
                     } else {
                         Log::error('Invalid project document attachment:', ['file' => $attachment]);
                     }
+                } else {
+                    $oldFilePath = $quotation->project_document_path;
+                    if (Storage::disk('s3')->exists($oldFilePath)) {
+                        $newFilePath = "quotation/{$project->project_pid}/{$quotation->quotation_no}/project-document/{$revision}/" . basename($oldFilePath);
+                        // Copy the file to the new path
+                        Storage::disk('s3')->copy($oldFilePath, $newFilePath);
+                        Log::info('File copied to new path:', ['old_path' => $oldFilePath, 'new_path' => $newFilePath]);
+                    } else {
+                        Log::error('Old file not found on S3:', ['path' => $oldFilePath]);
+                    }
                 }
 
                 $create_quotation = Quotation::create([
@@ -933,7 +942,7 @@ class QuotationController extends Controller
                     'revision' => $revision,
                     'quotation_type' => $request->quotation_type,
                     'issued_date' => $request->issued_date,
-                    'project_document_path' => $project_document_path,
+                    'project_document_path' => $newFilePath,
                     'total_price' => strval($total_inventory_price)
                 ]);
 
@@ -953,26 +962,66 @@ class QuotationController extends Controller
                 $quotation_stack = $request->quotation_stack;
                 if (isset($quotation_stack)) {
                     foreach ($quotation_stack as $qs) {
-                        //Store stack attachment
-                        if (isset($qs['stack_document'])) {
-                            $attachment = $qs['stack_document'];
-                            if ($attachment->isValid()) {
-                                $fileName = $attachment->getClientOriginalName();
-                                $stack_document_path = $attachment->storeAs(
-                                    "quotation/{$project->project_pid}/{$create_quotation->quotation_no}/stack-document/{$revision}",
-                                    $fileName,
-                                    's3'
-                                );
-                            } else {
-                                Log::error('Invalid project document attachment:', ['file' => $attachment]);
-                            }
-                        }
+                        $qs_stack = QuotationStack::where('id', $qs['id'])->first();
 
-                        $create_stack = QuotationStack::create([
-                            'quotation_id' => $create_quotation->id,
-                            'name' => $qs['name'],
-                            'stack_file_path' => $stack_document_path
-                        ]);
+                        if ($qs_stack) {
+                            //Store stack attachment
+                            if ($qs['stack_document'] != '' || $qs['stack_document'] != null) {
+                                $attachment = $qs['stack_document'];
+                                if ($attachment->isValid()) {
+                                    $fileName = $attachment->getClientOriginalName();
+                                    $stack_document_path = $attachment->storeAs(
+                                        "quotation/{$project->project_pid}/{$create_quotation->quotation_no}/stack-document/{$revision}",
+                                        $fileName,
+                                        's3'
+                                    );
+                                } else {
+                                    Log::error('Invalid project document attachment:', ['file' => $attachment]);
+                                }
+
+                                QuotationStack::create([
+                                    'quotation_id' => $create_quotation->id,
+                                    'name' => $qs['name'],
+                                    'stack_file_path' => $stack_document_path
+                                ]);
+                            } else {
+                                $old_stack_file_path = $qs_stack->stack_file_path;
+                                if (Storage::disk('s3')->exists($old_stack_file_path)) {
+                                    $new_stack_path = "quotation/{$project->project_pid}/{$quotation->quotation_no}/stack-document/{$revision}/" . basename($old_stack_file_path);
+                                    // Copy the file to the new path
+                                    Storage::disk('s3')->copy($old_stack_file_path, $new_stack_path);
+                                    Log::info('File copied to new path:', ['old_path' => $old_stack_file_path, 'new_path' => $new_stack_path]);
+                                } else {
+                                    Log::error('Old file not found on S3:', ['path' => $old_stack_file_path]);
+                                }
+
+                                QuotationStack::create([
+                                    'quotation_id' => $create_quotation->id,
+                                    'name' => $qs['name'],
+                                    'stack_file_path' => $new_stack_path
+                                ]);
+                            }
+
+                        } else {
+                            if (isset($qs['stack_document'])) {
+                                $attachment = $qs['stack_document'];
+                                if ($attachment->isValid()) {
+                                    $fileName = $attachment->getClientOriginalName();
+                                    $stack_document_path = $attachment->storeAs(
+                                        "quotation/{$project->project_pid}/{$quotation->quotation_no}/stack-document/{$revision}",
+                                        $fileName,
+                                        's3'
+                                    );
+                                } else {
+                                    Log::error('Invalid project document attachment:', ['file' => $attachment]);
+                                }
+                            }
+                            QuotationStack::create([
+                                'quotation_id' => $request->id,
+                                'name' => $qs['name'],
+                                'stack_file_path' => $stack_document_path
+                            ]);
+                        }
                     }
                 }
             }
