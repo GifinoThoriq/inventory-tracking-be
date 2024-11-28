@@ -2221,6 +2221,24 @@ class InventoryController extends Controller
                 ];
             });
 
+            $shippingDetails = [
+                'id' => $purchase_order->type === 'stock' ? $purchase_order->shipping_id : null,
+                'address' => $purchase_order->type === 'stock' ? $purchase_order->shipping->address ?? null : $purchase_order->address_shipping ?? null,
+                'city' => $purchase_order->type === 'stock' ? $purchase_order->shipping->city ?? null : $purchase_order->city_shipping ?? null,
+                'province' => $purchase_order->type === 'stock' ? $purchase_order->shipping->province ?? null : $purchase_order->province_shipping ?? null,
+                'country' => $purchase_order->type === 'stock' ? $purchase_order->shipping->country ?? null : $purchase_order->country_shipping ?? null,
+                'postal_code' => $purchase_order->type === 'stock' ? $purchase_order->shipping->postal_code ?? null : $purchase_order->postal_code_shipping ?? null,
+            ];
+
+            $billingDetails = [
+                'id' => $purchase_order->type === 'stock' ? $purchase_order->billing_id : null,
+                'address' => $purchase_order->type === 'stock' ? $purchase_order->billing->address ?? null : $purchase_order->address_billing ?? null,
+                'city' => $purchase_order->type === 'stock' ? $purchase_order->billing->city ?? null : $purchase_order->city_billing ?? null,
+                'province' => $purchase_order->type === 'stock' ? $purchase_order->billing->province ?? null : $purchase_order->province_billing ?? null,
+                'country' => $purchase_order->type === 'stock' ? $purchase_order->billing->country ?? null : $purchase_order->country_billing ?? null,
+                'postal_code' => $purchase_order->type === 'stock' ? $purchase_order->billing->postal_code ?? null : $purchase_order->postal_code_billing ?? null,
+            ];
+
             return [
                 'id' => $purchase_order->id,
                 'po_number' => $purchase_order->po_number,
@@ -2240,8 +2258,8 @@ class InventoryController extends Controller
                 'type' => $purchase_order->type,
                 'billing_pic' => $billing_pic,
                 'shipping_pic' => $shipping_pic,
-                'shipping' => $purchase_order->shipping,
-                'billing' => $purchase_order->billing,
+                'shipping' => $shippingDetails,
+                'billing' => $billingDetails,
                 'payment_term' => $purchase_order->payment_term,
                 'payment_due_date' => $purchase_order->payment_due_date,
                 'manufacture' => $purchase_order->manufacture_relation,
@@ -2398,6 +2416,24 @@ class InventoryController extends Controller
                 ];
             });
 
+            $shippingDetails = [
+                'id' => $purchase_order->type === 'stock' ? $purchase_order->shipping_id : null,
+                'address' => $purchase_order->type === 'stock' ? $purchase_order->shipping->address ?? null : $purchase_order->address_shipping ?? null,
+                'city' => $purchase_order->type === 'stock' ? $purchase_order->shipping->city ?? null : $purchase_order->city_shipping ?? null,
+                'province' => $purchase_order->type === 'stock' ? $purchase_order->shipping->province ?? null : $purchase_order->province_shipping ?? null,
+                'country' => $purchase_order->type === 'stock' ? $purchase_order->shipping->country ?? null : $purchase_order->country_shipping ?? null,
+                'postal_code' => $purchase_order->type === 'stock' ? $purchase_order->shipping->postal_code ?? null : $purchase_order->postal_code_shipping ?? null,
+            ];
+
+            $billingDetails = [
+                'id' => $purchase_order->type === 'stock' ? $purchase_order->billing_id : null,
+                'address' => $purchase_order->type === 'stock' ? $purchase_order->billing->address ?? null : $purchase_order->address_billing ?? null,
+                'city' => $purchase_order->type === 'stock' ? $purchase_order->billing->city ?? null : $purchase_order->city_billing ?? null,
+                'province' => $purchase_order->type === 'stock' ? $purchase_order->billing->province ?? null : $purchase_order->province_billing ?? null,
+                'country' => $purchase_order->type === 'stock' ? $purchase_order->billing->country ?? null : $purchase_order->country_billing ?? null,
+                'postal_code' => $purchase_order->type === 'stock' ? $purchase_order->billing->postal_code ?? null : $purchase_order->postal_code_billing ?? null,
+            ];
+
             return [
                 'id' => $purchase_order->id,
                 'po_number' => $purchase_order->po_number,
@@ -2417,8 +2453,8 @@ class InventoryController extends Controller
                 'type' => $purchase_order->type,
                 'billing_pic' => $billing_pic,
                 'shipping_pic' => $shipping_pic,
-                'shipping' => $purchase_order->shipping,
-                'billing' => $purchase_order->billing,
+                'shipping' => $shippingDetails,
+                'billing' => $billingDetails,
                 'payment_term' => $purchase_order->payment_term,
                 'payment_due_date' => $purchase_order->payment_due_date,
                 'manufacture' => $purchase_order->manufacture_relation,
@@ -2429,7 +2465,6 @@ class InventoryController extends Controller
                 'discount' => $purchase_order->discount
             ];
         });
-
 
         $response = [
             'data' => $data,
