@@ -33,7 +33,12 @@ class POInventory extends Model
         'manufacture',
         'project_id',
         'discount_type',
-        'discount'
+        'discount',
+        'address',
+        'city',
+        'province',
+        'country',
+        'postal_code'
     ];
 
     protected $hidden = [

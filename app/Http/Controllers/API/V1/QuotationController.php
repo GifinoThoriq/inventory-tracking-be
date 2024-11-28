@@ -978,29 +978,23 @@ class QuotationController extends Controller
                                 } else {
                                     Log::error('Invalid project document attachment:', ['file' => $attachment]);
                                 }
-
-                                QuotationStack::create([
-                                    'quotation_id' => $create_quotation->id,
-                                    'name' => $qs['name'],
-                                    'stack_file_path' => $stack_document_path
-                                ]);
                             } else {
                                 $old_stack_file_path = $qs_stack->stack_file_path;
                                 if (Storage::disk('s3')->exists($old_stack_file_path)) {
-                                    $new_stack_path = "quotation/{$project->project_pid}/{$quotation->quotation_no}/stack-document/{$revision}/" . basename($old_stack_file_path);
+                                    $stack_document_path = "quotation/{$project->project_pid}/{$quotation->quotation_no}/stack-document/{$revision}/" . basename($old_stack_file_path);
                                     // Copy the file to the new path
-                                    Storage::disk('s3')->copy($old_stack_file_path, $new_stack_path);
-                                    Log::info('File copied to new path:', ['old_path' => $old_stack_file_path, 'new_path' => $new_stack_path]);
+                                    Storage::disk('s3')->copy($old_stack_file_path, $stack_document_path);
+                                    Log::info('File copied to new path:', ['old_path' => $old_stack_file_path, 'new_path' => $stack_document_path]);
                                 } else {
                                     Log::error('Old file not found on S3:', ['path' => $old_stack_file_path]);
                                 }
-
-                                QuotationStack::create([
-                                    'quotation_id' => $create_quotation->id,
-                                    'name' => $qs['name'],
-                                    'stack_file_path' => $new_stack_path
-                                ]);
                             }
+
+                            QuotationStack::create([
+                                'quotation_id' => $create_quotation->id,
+                                'name' => $qs['name'],
+                                'stack_file_path' => $stack_document_path
+                            ]);
 
                         } else {
                             if (isset($qs['stack_document'])) {
