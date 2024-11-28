@@ -133,26 +133,23 @@ class QuotationController extends Controller
             $check_po = POInventory::where('project_id', $request->project_id)->exists();
 
             if ($check_po) {
-                // Get the last quotation with revision starting with 'R'
                 $last_quotation = Quotation::where('project_id', $request->project_id)
-                    ->where('revision', 'like', 'R%') // filter revisions that start with R
+                    ->where('revision', 'like', 'R%')
+                    ->where('revision', 'REGEXP', 'R[0-9]+') // Ensure only numeric revisions are considered
                     ->orderBy('revision', 'desc')
                     ->first();
 
                 Log::info('Last Quotation Revision:', ['revision' => $last_quotation->revision ?? 'None']);
 
                 if ($last_quotation) {
-
                     Log::info('Checking revision format', ['revision' => $last_quotation->revision]);
 
-                    if (preg_match('/R([A-Z])/', $last_quotation->revision, $matches)) {
-                        $letter = $matches[1];
-                        $next_letter = ++$letter;
-                        $revision = 'R' . $next_letter;
-                    } elseif (preg_match('/R(\d+)/', $last_quotation->revision, $matches)) {
+                    if (preg_match('/R(\d+)/', $last_quotation->revision, $matches)) {
+                        // Increment the numeric part of the revision
                         $revision_number = (int) $matches[1] + 1;
                         $revision = 'R' . $revision_number;
                     } else {
+                        // Default to R0 if no valid revision is found
                         $revision = 'R0';
                     }
 
@@ -163,6 +160,7 @@ class QuotationController extends Controller
                 }
 
                 Log::info('Final Generated Revision:', ['revision' => $revision]);
+
             } else {
                 $last_quotation = Quotation::where('project_id', $request->project_id)
                     ->where('revision', 'like', 'R%')
@@ -903,26 +901,23 @@ class QuotationController extends Controller
                 $check_po = POInventory::where('project_id', $request->project_id)->exists();
 
                 if ($check_po) {
-                    // Get the last quotation with revision starting with 'R'
                     $last_quotation = Quotation::where('project_id', $request->project_id)
-                        ->where('revision', 'like', 'R%') // filter revisions that start with R
+                        ->where('revision', 'like', 'R%')
+                        ->where('revision', 'REGEXP', 'R[0-9]+') // Ensure only numeric revisions are considered
                         ->orderBy('revision', 'desc')
                         ->first();
 
                     Log::info('Last Quotation Revision:', ['revision' => $last_quotation->revision ?? 'None']);
 
                     if ($last_quotation) {
-
                         Log::info('Checking revision format', ['revision' => $last_quotation->revision]);
 
-                        if (preg_match('/R([A-Z])/', $last_quotation->revision, $matches)) {
-                            $letter = $matches[1];
-                            $next_letter = ++$letter;
-                            $revision = 'R' . $next_letter;
-                        } elseif (preg_match('/R(\d+)/', $last_quotation->revision, $matches)) {
+                        if (preg_match('/R(\d+)/', $last_quotation->revision, $matches)) {
+                            // Increment the numeric part of the revision
                             $revision_number = (int) $matches[1] + 1;
                             $revision = 'R' . $revision_number;
                         } else {
+                            // Default to R0 if no valid revision is found
                             $revision = 'R0';
                         }
 
@@ -933,7 +928,6 @@ class QuotationController extends Controller
                     }
 
                     Log::info('Final Generated Revision:', ['revision' => $revision]);
-
                 } else {
                     $last_quotation = Quotation::where('project_id', $request->project_id)
                         ->where('revision', 'like', 'R%')
