@@ -84,15 +84,25 @@ class ProjectController extends Controller
             'project_customer.*.customer_id' => [
                 'required_with:project_customer',
                 'string',
-                'exists:customers,id',
-                function ($attribute, $value, $fail) use ($request) {
-                    $customers = array_column($request->project_customer, 'customer_id');
-                    if (count(array_filter($customers)) !== count(array_unique(array_filter($customers)))) {
-                        $fail('The ' . $attribute . ' has selected duplicate customer.');
+                'exists:customers,id'
+            ],
+            'project_customer.*.type' => 'required_with:project_customer|in:owner,architect,contractor,mep_consultant',
+            'project_customer' => function ($attribute, $value, $fail) use ($request) {
+                $combinations = [];
+                foreach ($request->project_customer as $index => $customer) {
+                    $customer_id = $customer['customer_id'] ?? null;
+                    $type = $customer['type'] ?? null;
+
+                    if ($customer_id && $type) {
+                        $combination = "{$customer_id}:{$type}";
+                        if (in_array($combination, $combinations)) {
+                            $fail("The customer ID '{$customer_id}' cannot have duplicate entries for type '{$type}'.");
+                            break;
+                        }
+                        $combinations[] = $combination;
                     }
                 }
-            ],
-            'project_customer.*.type' => 'required_with:project_customer|in:owner,architect,contractor,mep_consultant'
+            }
         ]);
 
         if ($validator->fails()) {
@@ -748,15 +758,25 @@ class ProjectController extends Controller
             'project_customer_new.*.customer_id' => [
                 'required_with:project_customer_new',
                 'string',
-                'exists:customers,id',
-                function ($attribute, $value, $fail) use ($request) {
-                    $customers = array_column($request->project_customer_new, 'customer_id');
-                    if (count(array_filter($customers)) !== count(array_unique(array_filter($customers)))) {
-                        $fail('The ' . $attribute . ' has selected duplicate customer.');
-                    }
-                }
+                'exists:customers,id'
             ],
             'project_customer_new.*.type' => 'required_with:project_customer_new|in:owner,architect,contractor,mep_consultant',
+            'project_customer_new' => function ($attribute, $value, $fail) use ($request) {
+                $combinations = [];
+                foreach ($request->project_customer_new as $index => $customer) {
+                    $customer_id = $customer['customer_id'] ?? null;
+                    $type = $customer['type'] ?? null;
+
+                    if ($customer_id && $type) {
+                        $combination = "{$customer_id}:{$type}";
+                        if (in_array($combination, $combinations)) {
+                            $fail("The customer ID '{$customer_id}' cannot have duplicate entries for type '{$type}'.");
+                            break;
+                        }
+                        $combinations[] = $combination;
+                    }
+                }
+            },
             'specification_new' => [
                 'required',
                 'array',
@@ -825,27 +845,41 @@ class ProjectController extends Controller
                 $project->save();
 
                 // Get existing Project Customers
-                $existingCustomers = ProjectCustomer::where('project_id', $request->id)->get()->keyBy('customer_id');
-                foreach ($request->project_customer_new as $pc) {
-                    if ($existingCustomers->has($pc['customer_id'])) {
-                        $existingCust = $existingCustomers->get($pc['customer_id']);
-                        $existingCust->update([
-                            'type' => $pc['type']
-                        ]);
-                    } else {
-                        ProjectCustomer::create([
-                            'customer_id' => $pc['customer_id'],
-                            'project_id' => $request->id,
-                            'type' => $pc['type']
-                        ]);
-                    }
-                }
-                $custNewIds = array_column($request->project_customer_new, 'customer_id');
-                $custsToDelete = $existingCustomers->filter(function ($cust) use ($custNewIds) {
-                    return !in_array($cust->customer_id, $custNewIds);
-                })->pluck('id');
+                $existingCustomers = ProjectCustomer::where('project_id', $request->id)
+                    ->get()
+                    ->mapWithKeys(function ($item) {
+                        return ["{$item->customer_id}:{$item->type}" => $item];
+                    });
 
-                ProjectCustomer::whereIn('id', $custsToDelete)->delete();
+                // Prepare new combinations of "customer_id:type"
+                $newCustomerTypes = collect($request->project_customer_new)->map(function ($pc) {
+                    return "{$pc['customer_id']}:{$pc['type']}";
+                });
+
+                // Identify combinations to add
+                $newCombinations = $newCustomerTypes->diff($existingCustomers->keys());
+
+                // Identify combinations to delete
+                $deleteCombinations = $existingCustomers->keys()->diff($newCustomerTypes);
+
+                // Add new customers
+                foreach ($newCombinations as $newCombination) {
+                    [$customer_id, $type] = explode(':', $newCombination);
+                    ProjectCustomer::create([
+                        'customer_id' => $customer_id,
+                        'project_id' => $request->id,
+                        'type' => $type,
+                    ]);
+                }
+
+                // Delete customers not in the new list
+                foreach ($deleteCombinations as $deleteCombination) {
+                    [$customer_id, $type] = explode(':', $deleteCombination);
+                    ProjectCustomer::where('project_id', $request->id)
+                        ->where('customer_id', $customer_id)
+                        ->where('type', $type)
+                        ->delete();
+                }
 
                 // Get existing PICs for the project
                 $existingPics = ProjectPIC::where('project_id', $request->id)->get()->keyBy('pic_id');
