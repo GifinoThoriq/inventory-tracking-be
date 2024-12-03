@@ -43,7 +43,9 @@ class Project extends Model
         parent::boot();
 
         static::creating(function ($project) {
-            $project->project_pid = $project->generateProjectrPid();
+            if (empty($project->project_pid)) {
+                $project->project_pid = $project->generateProjectPid();
+            }
         });
     }
 
