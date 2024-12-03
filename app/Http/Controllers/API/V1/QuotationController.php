@@ -4,10 +4,10 @@ namespace App\Http\Controllers\API\V1;
 
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
-use App\Models\Inventory;
 use App\Models\InventoryItemMapping;
 use App\Models\POInventory;
 use App\Models\Project;
+use App\Models\ProjectCustomer;
 use App\Models\Quotation;
 use App\Models\QuotationItems;
 use App\Models\QuotationStack;
@@ -52,6 +52,18 @@ class QuotationController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'project_id' => 'required|exists:project,id',
+            'customer_id' => [
+                'required',
+                function ($attribute, $value, $fail) use ($request) {
+                    $isValid = ProjectCustomer::where('project_id', $request->project_id)
+                        ->where('customer_id', $value)
+                        ->exists();
+
+                    if (!$isValid) {
+                        $fail("The selected $attribute is invalid for the provided project.");
+                    }
+                },
+            ],
             'quotation_type' => 'required|in:automatic,manual',
             'issued_date' => 'required|date_format:Y-m-d',
             'inventories' => 'required',
@@ -89,20 +101,19 @@ class QuotationController extends Controller
         DB::beginTransaction();
 
         try {
-
-            $datePrefix = now()->format('dmy');
-            $latestQuotation = Quotation::where('quotation_no', 'like', 'QUO' . $datePrefix . '%')
+            $datePrefix = now()->format('y');
+            $latestQuotation = Quotation::where('quotation_no', 'like', 'SFM' . $datePrefix . '-Q%')
                 ->orderBy('quotation_no', 'desc')
                 ->first();
 
             if ($latestQuotation) {
-                $lastNumber = (int) substr($latestQuotation->quotation_no, -4); // Extract the last 4 digits
-                $newNumber = str_pad($lastNumber + 1, 4, '0', STR_PAD_LEFT); // Increment and pad with zeros
+                $lastNumber = (int) substr($latestQuotation->quotation_no, -4);
+                $newNumber = str_pad($lastNumber + 1, 4, '0', STR_PAD_LEFT);
             } else {
-                $newNumber = '0001'; // Start with 0001 if no matching record exists
+                $newNumber = '0001';
             }
 
-            $quotationNo = 'QUO' . $datePrefix . $newNumber;
+            $quotationNo = 'SFM' . $datePrefix . '-Q' . $newNumber;
 
             $quotation_items_data = [];
             $total_inventory_price = 0;
@@ -129,22 +140,20 @@ class QuotationController extends Controller
                 }
             }
 
-            // Check if a PO exists for the given project_id
-            $check_po = POInventory::where('project_id', $request->project_id)->exists();
+            $check_project = Project::find($request->project_id);
 
-            if ($check_po) {
-                $last_quotation = Quotation::where('project_id', $request->project_id)
-                    ->where('revision', 'like', 'R%')
-                    ->where('revision', 'REGEXP', 'R[0-9]+') // Ensure only numeric revisions are considered
-                    ->orderBy('revision', 'desc')
-                    ->first();
+            if ($check_project) {
+                if ($check_project->project_category === 'cat_awarded') {
+                    $last_quotation = Quotation::where('project_id', $check_project->id)
+                        ->where('quotation_no', $quotationNo)
+                        ->where('revision', 'like', 'R%')
+                        ->where('revision', 'REGEXP', 'R[0-9]+')
+                        ->orderBy('revision', 'desc')
+                        ->first();
 
-                Log::info('Last Quotation Revision:', ['revision' => $last_quotation->revision ?? 'None']);
+                    Log::info('Last Numeric Revision for cat_awarded:', ['revision' => $last_quotation->revision ?? 'None']);
 
-                if ($last_quotation) {
-                    Log::info('Checking revision format', ['revision' => $last_quotation->revision]);
-
-                    if (preg_match('/R(\d+)/', $last_quotation->revision, $matches)) {
+                    if ($last_quotation && preg_match('/R(\d+)/', $last_quotation->revision, $matches)) {
                         // Increment the numeric part of the revision
                         $revision_number = (int) $matches[1] + 1;
                         $revision = 'R' . $revision_number;
@@ -152,28 +161,29 @@ class QuotationController extends Controller
                         // Default to R0 if no valid revision is found
                         $revision = 'R0';
                     }
-
-                    Log::info('Incremented Revision:', ['revision' => $revision]);
                 } else {
-                    Log::info('No quotation found for the project.');
-                    $revision = 'R0';
+                    $last_quotation = Quotation::where('project_id', $check_project->id)
+                        ->where('quotation_no', $quotationNo)
+                        ->where('revision', 'like', 'R%')
+                        ->where('revision', 'REGEXP', 'R[A-Z]+')
+                        ->orderBy('revision', 'desc')
+                        ->first();
+
+                    Log::info('Last Letter Revision for non-cat_awarded:', ['revision' => $last_quotation->revision ?? 'None']);
+
+                    if ($last_quotation && preg_match('/R([A-Z])/', $last_quotation->revision, $matches)) {
+                        $last_letter = $matches[1];
+                        $new_letter = chr(ord($last_letter) + 1);
+                        $revision = 'R' . $new_letter;
+                    } else {
+                        $revision = 'RA';
+                    }
                 }
 
                 Log::info('Final Generated Revision:', ['revision' => $revision]);
-
             } else {
-                $last_quotation = Quotation::where('project_id', $request->project_id)
-                    ->where('revision', 'like', 'R%')
-                    ->orderBy('revision', 'desc')
-                    ->first();
-
-                if ($last_quotation && preg_match('/R([A-Z])/', $last_quotation->revision, $matches)) {
-                    $last_letter = $matches[1];
-                    $new_letter = chr(ord($last_letter) + 1);
-                    $revision = 'R' . $new_letter;
-                } else {
-                    $revision = 'RA';
-                }
+                Log::error('Project not found with ID:', ['project_id' => $request->project_id]);
+                $revision = null;
             }
 
             $project = Project::where('id', $request->project_id)->first();
@@ -197,6 +207,7 @@ class QuotationController extends Controller
             $create_quotation = Quotation::create([
                 'quotation_no' => $quotationNo,
                 'project_id' => $request->project_id,
+                'customer_id' => $request->customer_id,
                 'prepared_by' => $employee->id,
                 'revision' => $revision,
                 'quotation_type' => $request->quotation_type,
@@ -275,7 +286,7 @@ class QuotationController extends Controller
         $page = $request->query('page', 1);
         $project = Project::with([
             'pic.employee',
-            'customer',
+            'project_customer',
             'segmentation',
             'customer_firm',
             'dce_pic.employee',
@@ -306,54 +317,53 @@ class QuotationController extends Controller
                 ];
             });
 
-            $customer = [
-                'id' => $project->customer->id,
-                'name' => $project->customer->name,
-                'customer_pid' => $project->customer->customer_pid,
-                'email' => $project->customer->email,
-                'nib' => $project->customer->nib,
-                'phone' => $project->customer->phone,
-                'wa_phone' => $project->customer->wa_phone,
-                'address' => $project->customer->address,
-                'city' => $project->customer->city,
-                'province' => $project->customer->province,
-                'country' => $project->customer->country,
-                'postal_code' => $project->customer->postal_code,
-                'website' => $project->customer->website,
-                'maps_url' => $project->customer->maps_url,
-                'status' => $project->customer->status,
-                'type' => $project->customer->type,
-                'customer_firm_id' => $project->customer->customer_firm_id,
-                'loyal_customer_program_id' => $project->customer->loyal_customer_program_id,
-                'customer_sector_id' => $project->customer->customer_sector_id,
-                'contactPerson' => $project->customer->contactPerson->map(function ($contact) {
-                    return [
-                        'id' => $contact->id,
-                        'name' => $contact->name,
-                        'customer_id' => $contact->customer_id,
-                        'cp_pid' => $contact->cp_pid,
-                        'email' => $contact->email,
-                        'nik' => $contact->nik,
-                        'phone' => $contact->phone,
-                        'wa_phone' => $contact->wa_phone,
-                        'address' => $contact->address,
-                        'city' => $contact->city,
-                        'province' => $contact->province,
-                        'country' => $contact->country,
-                        'postal_code' => $contact->postal_code,
-                        'is_pic_company' => $contact->is_pic_company,
-                        'loyal_customer_program_id' => $contact->loyal_customer_program_id,
-                        'customer_category' => $contact->customerCategory
-                    ];
-                }),
-            ];
-
             $latestQuotation = $project->latest_quotation_revision;
 
             $quotation = $latestQuotation ? [
                 'id' => $latestQuotation->id,
                 'quotation_no' => $latestQuotation->quotation_no,
                 'project_id' => $latestQuotation->project_id,
+                'customer' => $latestQuotation->customer_data ? [
+                    'id' => $latestQuotation->customer_data->id,
+                    'name' => $latestQuotation->customer_data->name,
+                    'customer_pid' => $latestQuotation->customer_data->customer_pid,
+                    'email' => $latestQuotation->customer_data->email,
+                    'nib' => $latestQuotation->customer_data->nib,
+                    'phone' => $latestQuotation->customer_data->phone,
+                    'wa_phone' => $latestQuotation->customer_data->wa_phone,
+                    'address' => $latestQuotation->customer_data->address,
+                    'city' => $latestQuotation->customer_data->city,
+                    'province' => $latestQuotation->customer_data->province,
+                    'country' => $latestQuotation->customer_data->country,
+                    'postal_code' => $latestQuotation->customer_data->postal_code,
+                    'website' => $latestQuotation->customer_data->website,
+                    'maps_url' => $latestQuotation->customer_data->maps_url,
+                    'status' => $latestQuotation->customer_data->status,
+                    'type' => $latestQuotation->customer_data->type,
+                    'customer_firm_id' => $latestQuotation->customer_data->customer_firm_id,
+                    'loyal_customer_program_id' => $latestQuotation->customer_data->loyal_customer_program_id,
+                    'customer_sector_id' => $latestQuotation->customer_data->customer_sector_id,
+                    'contactPerson' => $latestQuotation->customer_data->contactPerson->map(function ($contact) {
+                        return [
+                            'id' => $contact->id,
+                            'name' => $contact->name,
+                            'customer_id' => $contact->customer_id,
+                            'cp_pid' => $contact->cp_pid,
+                            'email' => $contact->email,
+                            'nik' => $contact->nik,
+                            'phone' => $contact->phone,
+                            'wa_phone' => $contact->wa_phone,
+                            'address' => $contact->address,
+                            'city' => $contact->city,
+                            'province' => $contact->province,
+                            'country' => $contact->country,
+                            'postal_code' => $contact->postal_code,
+                            'is_pic_company' => $contact->is_pic_company,
+                            'loyal_customer_program_id' => $contact->loyal_customer_program_id,
+                            'customer_category' => $contact->customerCategory
+                        ];
+                    }),
+                ] : null,
                 'prepared_by' => $latestQuotation->prepared_by_data ? [
                     'id' => $latestQuotation->prepared_by_data->id,
                     'name' => $latestQuotation->prepared_by_data->name
@@ -434,7 +444,6 @@ class QuotationController extends Controller
                 'project_pid' => $project->project_pid,
                 'name' => $project->name,
                 'issue_date' => $project->issue_date,
-                'customer' => $customer,
                 'project_category' => $project->project_category,
                 'remarks' => $project->remarks,
                 'address' => $project->address,
@@ -478,7 +487,7 @@ class QuotationController extends Controller
     {
         $project = Project::with([
             'pic.employee',
-            'customer',
+            'project_customer',
             'segmentation',
             'customer_firm',
             'dce_pic.employee',
@@ -507,54 +516,53 @@ class QuotationController extends Controller
             ];
         });
 
-        $customer = [
-            'id' => $project->customer->id,
-            'name' => $project->customer->name,
-            'customer_pid' => $project->customer->customer_pid,
-            'email' => $project->customer->email,
-            'nib' => $project->customer->nib,
-            'phone' => $project->customer->phone,
-            'wa_phone' => $project->customer->wa_phone,
-            'address' => $project->customer->address,
-            'city' => $project->customer->city,
-            'province' => $project->customer->province,
-            'country' => $project->customer->country,
-            'postal_code' => $project->customer->postal_code,
-            'website' => $project->customer->website,
-            'maps_url' => $project->customer->maps_url,
-            'status' => $project->customer->status,
-            'type' => $project->customer->type,
-            'customer_firm_id' => $project->customer->customer_firm_id,
-            'loyal_customer_program_id' => $project->customer->loyal_customer_program_id,
-            'customer_sector_id' => $project->customer->customer_sector_id,
-            'contactPerson' => $project->customer->contactPerson->map(function ($contact) {
-                return [
-                    'id' => $contact->id,
-                    'name' => $contact->name,
-                    'customer_id' => $contact->customer_id,
-                    'cp_pid' => $contact->cp_pid,
-                    'email' => $contact->email,
-                    'nik' => $contact->nik,
-                    'phone' => $contact->phone,
-                    'wa_phone' => $contact->wa_phone,
-                    'address' => $contact->address,
-                    'city' => $contact->city,
-                    'province' => $contact->province,
-                    'country' => $contact->country,
-                    'postal_code' => $contact->postal_code,
-                    'is_pic_company' => $contact->is_pic_company,
-                    'loyal_customer_program_id' => $contact->loyal_customer_program_id,
-                    'customer_category' => $contact->customerCategory
-                ];
-            }),
-        ];
-
         // Map the quotations
         $quotations = $project->quotation->map(function ($quotation) {
             return [
                 'id' => $quotation->id,
                 'quotation_no' => $quotation->quotation_no,
                 'project_id' => $quotation->project_id,
+                'customer' => $quotation->customer_data ? [
+                    'id' => $quotation->customer_data->id,
+                    'name' => $quotation->customer_data->name,
+                    'customer_pid' => $quotation->customer_data->customer_pid,
+                    'email' => $quotation->customer_data->email,
+                    'nib' => $quotation->customer_data->nib,
+                    'phone' => $quotation->customer_data->phone,
+                    'wa_phone' => $quotation->customer_data->wa_phone,
+                    'address' => $quotation->customer_data->address,
+                    'city' => $quotation->customer_data->city,
+                    'province' => $quotation->customer_data->province,
+                    'country' => $quotation->customer_data->country,
+                    'postal_code' => $quotation->customer_data->postal_code,
+                    'website' => $quotation->customer_data->website,
+                    'maps_url' => $quotation->customer_data->maps_url,
+                    'status' => $quotation->customer_data->status,
+                    'type' => $quotation->customer_data->type,
+                    'customer_firm_id' => $quotation->customer_data->customer_firm_id,
+                    'loyal_customer_program_id' => $quotation->customer_data->loyal_customer_program_id,
+                    'customer_sector_id' => $quotation->customer_data->customer_sector_id,
+                    'contactPerson' => $quotation->customer_data->contactPerson->map(function ($contact) {
+                        return [
+                            'id' => $contact->id,
+                            'name' => $contact->name,
+                            'customer_id' => $contact->customer_id,
+                            'cp_pid' => $contact->cp_pid,
+                            'email' => $contact->email,
+                            'nik' => $contact->nik,
+                            'phone' => $contact->phone,
+                            'wa_phone' => $contact->wa_phone,
+                            'address' => $contact->address,
+                            'city' => $contact->city,
+                            'province' => $contact->province,
+                            'country' => $contact->country,
+                            'postal_code' => $contact->postal_code,
+                            'is_pic_company' => $contact->is_pic_company,
+                            'loyal_customer_program_id' => $contact->loyal_customer_program_id,
+                            'customer_category' => $contact->customerCategory
+                        ];
+                    }),
+                ] : null,
                 'prepared_by' => $quotation->prepared_by_data ? [
                     'id' => $quotation->prepared_by_data->id,
                     'name' => $quotation->prepared_by_data->name
@@ -631,7 +639,6 @@ class QuotationController extends Controller
             'project_pid' => $project->project_pid,
             'name' => $project->name,
             'issue_date' => $project->issue_date,
-            'customer' => $customer,
             'project_category' => $project->project_category,
             'remarks' => $project->remarks,
             'address' => $project->address,
@@ -670,6 +677,18 @@ class QuotationController extends Controller
             'id' => 'required|exists:quotation,id',
             'edit_type' => 'required|in:revision,edit',
             'project_id' => 'required|exists:project,id',
+            'customer_id' => [
+                'required',
+                function ($attribute, $value, $fail) use ($request) {
+                    $isValid = ProjectCustomer::where('project_id', $request->project_id)
+                        ->where('customer_id', $value)
+                        ->exists();
+
+                    if (!$isValid) {
+                        $fail("The selected $attribute is invalid for the provided project.");
+                    }
+                },
+            ],
             'quotation_type' => 'required|in:automatic,manual',
             'issued_date' => 'required|date_format:Y-m-d',
             'inventories' => 'required',
@@ -788,6 +807,7 @@ class QuotationController extends Controller
 
                 $update_quotation = Quotation::where('id', $request->id)->first();
                 $update_quotation->project_id = $request->project_id;
+                $update_quotation->customer_id = $request->customer_id;
                 $update_quotation->quotation_type = $request->quotation_type;
                 $update_quotation->prepared_by = $employee->id;
                 $update_quotation->issued_date = $request->issued_date;
@@ -897,22 +917,20 @@ class QuotationController extends Controller
                     }
                 }
 
-                // Check if a PO exists for the given project_id
-                $check_po = POInventory::where('project_id', $request->project_id)->exists();
+                $check_project = Project::find($request->project_id);
 
-                if ($check_po) {
-                    $last_quotation = Quotation::where('project_id', $request->project_id)
-                        ->where('revision', 'like', 'R%')
-                        ->where('revision', 'REGEXP', 'R[0-9]+') // Ensure only numeric revisions are considered
-                        ->orderBy('revision', 'desc')
-                        ->first();
+                if ($check_project) {
+                    if ($check_project->project_category === 'cat_awarded') {
+                        $last_quotation = Quotation::where('project_id', $check_project->id)
+                            ->where('quotation_no', $quotation->quotation_no)
+                            ->where('revision', 'like', 'R%')
+                            ->where('revision', 'REGEXP', 'R[0-9]+')
+                            ->orderBy('revision', 'desc')
+                            ->first();
 
-                    Log::info('Last Quotation Revision:', ['revision' => $last_quotation->revision ?? 'None']);
+                        Log::info('Last Numeric Revision for cat_awarded:', ['revision' => $last_quotation->revision ?? 'None']);
 
-                    if ($last_quotation) {
-                        Log::info('Checking revision format', ['revision' => $last_quotation->revision]);
-
-                        if (preg_match('/R(\d+)/', $last_quotation->revision, $matches)) {
+                        if ($last_quotation && preg_match('/R(\d+)/', $last_quotation->revision, $matches)) {
                             // Increment the numeric part of the revision
                             $revision_number = (int) $matches[1] + 1;
                             $revision = 'R' . $revision_number;
@@ -920,27 +938,29 @@ class QuotationController extends Controller
                             // Default to R0 if no valid revision is found
                             $revision = 'R0';
                         }
-
-                        Log::info('Incremented Revision:', ['revision' => $revision]);
                     } else {
-                        Log::info('No quotation found for the project.');
-                        $revision = 'R0';
+                        $last_quotation = Quotation::where('project_id', $check_project->id)
+                            ->where('quotation_no', $quotation->quotation_no)
+                            ->where('revision', 'like', 'R%')
+                            ->where('revision', 'REGEXP', 'R[A-Z]+')
+                            ->orderBy('revision', 'desc')
+                            ->first();
+
+                        Log::info('Last Letter Revision for non-cat_awarded:', ['revision' => $last_quotation->revision ?? 'None']);
+
+                        if ($last_quotation && preg_match('/R([A-Z])/', $last_quotation->revision, $matches)) {
+                            $last_letter = $matches[1];
+                            $new_letter = chr(ord($last_letter) + 1);
+                            $revision = 'R' . $new_letter;
+                        } else {
+                            $revision = 'RA';
+                        }
                     }
 
                     Log::info('Final Generated Revision:', ['revision' => $revision]);
                 } else {
-                    $last_quotation = Quotation::where('project_id', $request->project_id)
-                        ->where('revision', 'like', 'R%')
-                        ->orderBy('revision', 'desc')
-                        ->first();
-
-                    if ($last_quotation && preg_match('/R([A-Z])/', $last_quotation->revision, $matches)) {
-                        $last_letter = $matches[1];
-                        $new_letter = chr(ord($last_letter) + 1);
-                        $revision = 'R' . $new_letter;
-                    } else {
-                        $revision = 'RA';
-                    }
+                    Log::error('Project not found with ID:', ['project_id' => $request->project_id]);
+                    $revision = null;
                 }
 
                 //Store attachment to S3
@@ -970,6 +990,7 @@ class QuotationController extends Controller
                 $create_quotation = Quotation::create([
                     'quotation_no' => $quotation->quotation_no,
                     'project_id' => $request->project_id,
+                    'customer_id' => $request->customer_id,
                     'prepared_by' => $employee->id,
                     'revision' => $revision,
                     'quotation_type' => $request->quotation_type,

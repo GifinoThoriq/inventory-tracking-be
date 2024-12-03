@@ -16,7 +16,6 @@ class Project extends Model
         'project_pid',
         'name',
         'issue_date',
-        'customer_id',
         'project_category',
         'remarks',
         'address',
@@ -39,32 +38,31 @@ class Project extends Model
         "updated_at"
     ];
 
-    // protected static function boot()
-    // {
-    //     parent::boot();
+    protected static function boot()
+    {
+        parent::boot();
 
-    //     static::creating(function ($project) {
-    //         $project->project_pid = $project->generateProjectrPid();
-    //     });
-    // }
+        static::creating(function ($project) {
+            $project->project_pid = $project->generateProjectrPid();
+        });
+    }
 
-    // protected function generateProjectrPid()
-    // {
-    //     $datePrefix = now()->format('dmy'); // Get the current date in DDMMYY format
-    //     $latestProject = self::where('project_pid', 'like', 'PR' . $datePrefix . '%')
-    //         ->orderBy('project_pid', 'desc')
-    //         ->first();
+    protected function generateProjectPid()
+    {
+        $yearPrefix = now()->format('y');
 
-    //     if ($latestProject) {
-    //         // Extract the numeric part of the project_pid and increment it
-    //         $lastNumber = (int) substr($latestProject->project_pid, -4); // Change to -4 for up to 9999
-    //         $newNumber = str_pad($lastNumber + 1, 4, '0', STR_PAD_LEFT); // Use 4 digits
-    //     } else {
-    //         $newNumber = '0001'; // Start with 0001 if no record exists
-    //     }
+        $latestProject = self::where('project_pid', 'like', 'SFM' . $yearPrefix . '-%')
+            ->orderBy('project_pid', 'desc')
+            ->first();
 
-    //     return 'PR' . $datePrefix . $newNumber;
-    // }
+        if ($latestProject) {
+            $lastNumber = (int) substr($latestProject->project_pid, -4);
+            $newNumber = str_pad($lastNumber + 1, 4, '0', STR_PAD_LEFT);
+        } else {
+            $newNumber = '0001';
+        }
+        return 'SFM' . $yearPrefix . '-' . $newNumber;
+    }
 
     public function segmentation()
     {
@@ -76,9 +74,9 @@ class Project extends Model
         return $this->belongsTo(CustomerFirm::class, 'customer_firm_id', 'id');
     }
 
-    public function customer()
+    public function project_customer()
     {
-        return $this->belongsTo(Customer::class, 'customer_id', 'id');
+        return $this->hasMany(ProjectCustomer::class, 'project_id', 'id');
     }
 
     public function pic()
@@ -107,7 +105,7 @@ class Project extends Model
     }
 
     public function latest_quotation_revision()
-{
-    return $this->hasOne(Quotation::class, 'project_id', 'id')->latest('created_at');
-}
+    {
+        return $this->hasOne(Quotation::class, 'project_id', 'id')->latest('created_at');
+    }
 }

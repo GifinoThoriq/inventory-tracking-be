@@ -5,6 +5,7 @@ namespace App\Http\Controllers\API\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Material;
 use App\Models\Project;
+use App\Models\ProjectCustomer;
 use App\Models\ProjectDCEPIC;
 use App\Models\ProjectMaterial;
 use App\Models\ProjectPIC;
@@ -23,10 +24,8 @@ class ProjectController extends Controller
     public function createProject(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'project_pid' => 'required|string|unique:project,project_pid',
             'name' => 'required|string',
             'issue_date' => 'required|date_format:Y-m-d',
-            'customer_id' => 'required|exists:customers,id',
             'pic' => 'required',
             'pic.*.pic_id' => [
                 'required_with:pic',
@@ -80,7 +79,20 @@ class ProjectController extends Controller
             'year' => 'required|string',
             'month' => 'required|string',
             'status' => 'required|boolean',
-            'reason_failed' => 'nullable'
+            'reason_failed' => 'nullable',
+            'project_customer' => 'required',
+            'project_customer.*.customer_id' => [
+                'required_with:project_customer',
+                'string',
+                'exists:customers,id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $customers = array_column($request->project_customer, 'customer_id');
+                    if (count(array_filter($customers)) !== count(array_unique(array_filter($customers)))) {
+                        $fail('The ' . $attribute . ' has selected duplicate customer.');
+                    }
+                }
+            ],
+            'project_customer.*.type' => 'required_with:project_customer|in:owner,architect,contractor,mep_consultant'
         ]);
 
         if ($validator->fails()) {
@@ -100,9 +112,7 @@ class ProjectController extends Controller
             //Create Project
             $project = Project::create([
                 'name' => $request->name,
-                'project_pid' => $request->project_pid,
                 'issue_date' => $request->issue_date,
-                'customer_id' => $request->customer_id,
                 'project_category' => $request->project_category,
                 'remarks' => $request->remarks,
                 'address' => $request->address,
@@ -121,6 +131,14 @@ class ProjectController extends Controller
             ]);
 
             if ($project) {
+                foreach ($request->project_customer as $pc) {
+                    ProjectCustomer::create([
+                        'project_id' => $project->id,
+                        'customer_id' => $pc['customer_id'],
+                        'type' => $pc['type']
+                    ]);
+                }
+
                 //Create Project PIC
                 foreach ($request->pic as $p) {
                     ProjectPIC::create([
@@ -180,7 +198,7 @@ class ProjectController extends Controller
     {
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
-        $project = Project::with(['pic.employee', 'customer', 'segmentation', 'customer_firm', 'dce_pic.employee', 'specification', 'material.material'])
+        $project = Project::with(['pic.employee', 'project_customer', 'segmentation', 'customer_firm', 'dce_pic.employee', 'specification', 'material.material'])
             ->orderBy('project_pid', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
 
@@ -202,44 +220,195 @@ class ProjectController extends Controller
                 ];
             });
 
-            $customer = [
-                'id' => $project->customer->id,
-                'name' => $project->customer->name,
-                'customer_pid' => $project->customer->customer_pid,
-                'email' => $project->customer->email,
-                'nib' => $project->customer->nib,
-                'phone' => $project->customer->phone,
-                'wa_phone' => $project->customer->wa_phone,
-                'address' => $project->customer->address,
-                'city' => $project->customer->city,
-                'province' => $project->customer->province,
-                'country' => $project->customer->country,
-                'postal_code' => $project->customer->postal_code,
-                'website' => $project->customer->website,
-                'maps_url' => $project->customer->maps_url,
-                'status' => $project->customer->status,
-                'type' => $project->customer->type,
-                'customer_firm_id' => $project->customer->customer_firm_id,
-                'loyal_customer_program_id' => $project->customer->loyal_customer_program_id,
-                'customer_sector_id' => $project->customer->customer_sector_id,
-                'contactPerson' => $project->customer->contactPerson->map(function ($contact) {
+            $projectCustomerGrouped = $project->project_customer->groupBy('type');
+
+            $projectCustomer = [
+                'owner' => $projectCustomerGrouped->get('owner', collect())->map(function ($projectCustomer) {
                     return [
-                        'id' => $contact->id,
-                        'name' => $contact->name,
-                        'customer_id' => $contact->customer_id,
-                        'cp_pid' => $contact->cp_pid,
-                        'email' => $contact->email,
-                        'nik' => $contact->nik,
-                        'phone' => $contact->phone,
-                        'wa_phone' => $contact->wa_phone,
-                        'address' => $contact->address,
-                        'city' => $contact->city,
-                        'province' => $contact->province,
-                        'country' => $contact->country,
-                        'postal_code' => $contact->postal_code,
-                        'is_pic_company' => $contact->is_pic_company,
-                        'loyal_customer_program_id' => $contact->loyal_customer_program_id,
-                        'customer_category' => $contact->customerCategory
+                        'id' => $projectCustomer->id,
+                        'project_id' => $projectCustomer->project_id,
+                        'customer' => [
+                            'id' => $projectCustomer->customer->id,
+                            'name' => $projectCustomer->customer->name,
+                            'customer_pid' => $projectCustomer->customer->customer_pid,
+                            'email' => $projectCustomer->customer->email,
+                            'nib' => $projectCustomer->customer->nib,
+                            'phone' => $projectCustomer->customer->phone,
+                            'wa_phone' => $projectCustomer->customer->wa_phone,
+                            'address' => $projectCustomer->customer->address,
+                            'city' => $projectCustomer->customer->city,
+                            'province' => $projectCustomer->customer->province,
+                            'country' => $projectCustomer->customer->country,
+                            'postal_code' => $projectCustomer->customer->postal_code,
+                            'website' => $projectCustomer->customer->website,
+                            'maps_url' => $projectCustomer->customer->maps_url,
+                            'status' => $projectCustomer->customer->status,
+                            'type' => $projectCustomer->customer->type,
+                            'customer_firm_id' => $projectCustomer->customer->customer_firm_id,
+                            'loyal_customer_program_id' => $projectCustomer->customer->loyal_customer_program_id,
+                            'customer_sector_id' => $projectCustomer->customer->customer_sector_id,
+                            'contactPerson' => $projectCustomer->customer->contactPerson->map(function ($contact) {
+                                return [
+                                    'id' => $contact->id,
+                                    'name' => $contact->name,
+                                    'customer_id' => $contact->customer_id,
+                                    'cp_pid' => $contact->cp_pid,
+                                    'email' => $contact->email,
+                                    'nik' => $contact->nik,
+                                    'phone' => $contact->phone,
+                                    'wa_phone' => $contact->wa_phone,
+                                    'address' => $contact->address,
+                                    'city' => $contact->city,
+                                    'province' => $contact->province,
+                                    'country' => $contact->country,
+                                    'postal_code' => $contact->postal_code,
+                                    'is_pic_company' => $contact->is_pic_company,
+                                    'loyal_customer_program_id' => $contact->loyal_customer_program_id,
+                                    'customer_category' => $contact->customerCategory,
+                                ];
+                            }),
+                        ],
+                    ];
+                }),
+                'architect' => $projectCustomerGrouped->get('architect', collect())->map(function ($projectCustomer) {
+                    return [
+                        'id' => $projectCustomer->id,
+                        'project_id' => $projectCustomer->project_id,
+                        'customer' => [
+                            'id' => $projectCustomer->customer->id,
+                            'name' => $projectCustomer->customer->name,
+                            'customer_pid' => $projectCustomer->customer->customer_pid,
+                            'email' => $projectCustomer->customer->email,
+                            'nib' => $projectCustomer->customer->nib,
+                            'phone' => $projectCustomer->customer->phone,
+                            'wa_phone' => $projectCustomer->customer->wa_phone,
+                            'address' => $projectCustomer->customer->address,
+                            'city' => $projectCustomer->customer->city,
+                            'province' => $projectCustomer->customer->province,
+                            'country' => $projectCustomer->customer->country,
+                            'postal_code' => $projectCustomer->customer->postal_code,
+                            'website' => $projectCustomer->customer->website,
+                            'maps_url' => $projectCustomer->customer->maps_url,
+                            'status' => $projectCustomer->customer->status,
+                            'type' => $projectCustomer->customer->type,
+                            'customer_firm_id' => $projectCustomer->customer->customer_firm_id,
+                            'loyal_customer_program_id' => $projectCustomer->customer->loyal_customer_program_id,
+                            'customer_sector_id' => $projectCustomer->customer->customer_sector_id,
+                            'contactPerson' => $projectCustomer->customer->contactPerson->map(function ($contact) {
+                                return [
+                                    'id' => $contact->id,
+                                    'name' => $contact->name,
+                                    'customer_id' => $contact->customer_id,
+                                    'cp_pid' => $contact->cp_pid,
+                                    'email' => $contact->email,
+                                    'nik' => $contact->nik,
+                                    'phone' => $contact->phone,
+                                    'wa_phone' => $contact->wa_phone,
+                                    'address' => $contact->address,
+                                    'city' => $contact->city,
+                                    'province' => $contact->province,
+                                    'country' => $contact->country,
+                                    'postal_code' => $contact->postal_code,
+                                    'is_pic_company' => $contact->is_pic_company,
+                                    'loyal_customer_program_id' => $contact->loyal_customer_program_id,
+                                    'customer_category' => $contact->customerCategory,
+                                ];
+                            }),
+                        ],
+                    ];
+                }),
+                'contractor' => $projectCustomerGrouped->get('contractor', collect())->map(function ($projectCustomer) {
+                    return [
+                        'id' => $projectCustomer->id,
+                        'project_id' => $projectCustomer->project_id,
+                        'customer' => [
+                            'id' => $projectCustomer->customer->id,
+                            'name' => $projectCustomer->customer->name,
+                            'customer_pid' => $projectCustomer->customer->customer_pid,
+                            'email' => $projectCustomer->customer->email,
+                            'nib' => $projectCustomer->customer->nib,
+                            'phone' => $projectCustomer->customer->phone,
+                            'wa_phone' => $projectCustomer->customer->wa_phone,
+                            'address' => $projectCustomer->customer->address,
+                            'city' => $projectCustomer->customer->city,
+                            'province' => $projectCustomer->customer->province,
+                            'country' => $projectCustomer->customer->country,
+                            'postal_code' => $projectCustomer->customer->postal_code,
+                            'website' => $projectCustomer->customer->website,
+                            'maps_url' => $projectCustomer->customer->maps_url,
+                            'status' => $projectCustomer->customer->status,
+                            'type' => $projectCustomer->customer->type,
+                            'customer_firm_id' => $projectCustomer->customer->customer_firm_id,
+                            'loyal_customer_program_id' => $projectCustomer->customer->loyal_customer_program_id,
+                            'customer_sector_id' => $projectCustomer->customer->customer_sector_id,
+                            'contactPerson' => $projectCustomer->customer->contactPerson->map(function ($contact) {
+                                return [
+                                    'id' => $contact->id,
+                                    'name' => $contact->name,
+                                    'customer_id' => $contact->customer_id,
+                                    'cp_pid' => $contact->cp_pid,
+                                    'email' => $contact->email,
+                                    'nik' => $contact->nik,
+                                    'phone' => $contact->phone,
+                                    'wa_phone' => $contact->wa_phone,
+                                    'address' => $contact->address,
+                                    'city' => $contact->city,
+                                    'province' => $contact->province,
+                                    'country' => $contact->country,
+                                    'postal_code' => $contact->postal_code,
+                                    'is_pic_company' => $contact->is_pic_company,
+                                    'loyal_customer_program_id' => $contact->loyal_customer_program_id,
+                                    'customer_category' => $contact->customerCategory,
+                                ];
+                            }),
+                        ],
+                    ];
+                }),
+                'mep_consultant' => $projectCustomerGrouped->get('mep_consultant', collect())->map(function ($projectCustomer) {
+                    return [
+                        'id' => $projectCustomer->id,
+                        'project_id' => $projectCustomer->project_id,
+                        'customer' => [
+                            'id' => $projectCustomer->customer->id,
+                            'name' => $projectCustomer->customer->name,
+                            'customer_pid' => $projectCustomer->customer->customer_pid,
+                            'email' => $projectCustomer->customer->email,
+                            'nib' => $projectCustomer->customer->nib,
+                            'phone' => $projectCustomer->customer->phone,
+                            'wa_phone' => $projectCustomer->customer->wa_phone,
+                            'address' => $projectCustomer->customer->address,
+                            'city' => $projectCustomer->customer->city,
+                            'province' => $projectCustomer->customer->province,
+                            'country' => $projectCustomer->customer->country,
+                            'postal_code' => $projectCustomer->customer->postal_code,
+                            'website' => $projectCustomer->customer->website,
+                            'maps_url' => $projectCustomer->customer->maps_url,
+                            'status' => $projectCustomer->customer->status,
+                            'type' => $projectCustomer->customer->type,
+                            'customer_firm_id' => $projectCustomer->customer->customer_firm_id,
+                            'loyal_customer_program_id' => $projectCustomer->customer->loyal_customer_program_id,
+                            'customer_sector_id' => $projectCustomer->customer->customer_sector_id,
+                            'contactPerson' => $projectCustomer->customer->contactPerson->map(function ($contact) {
+                                return [
+                                    'id' => $contact->id,
+                                    'name' => $contact->name,
+                                    'customer_id' => $contact->customer_id,
+                                    'cp_pid' => $contact->cp_pid,
+                                    'email' => $contact->email,
+                                    'nik' => $contact->nik,
+                                    'phone' => $contact->phone,
+                                    'wa_phone' => $contact->wa_phone,
+                                    'address' => $contact->address,
+                                    'city' => $contact->city,
+                                    'province' => $contact->province,
+                                    'country' => $contact->country,
+                                    'postal_code' => $contact->postal_code,
+                                    'is_pic_company' => $contact->is_pic_company,
+                                    'loyal_customer_program_id' => $contact->loyal_customer_program_id,
+                                    'customer_category' => $contact->customerCategory,
+                                ];
+                            }),
+                        ],
                     ];
                 }),
             ];
@@ -249,7 +418,7 @@ class ProjectController extends Controller
                 'project_pid' => $project->project_pid,
                 'name' => $project->name,
                 'issue_date' => $project->issue_date,
-                'customer' => $customer,
+                'project_customer' => $projectCustomer,
                 'project_category' => $project->project_category,
                 'remarks' => $project->remarks,
                 'address' => $project->address,
@@ -290,7 +459,7 @@ class ProjectController extends Controller
 
     public function getAllProject(Request $request)
     {
-        $project = Project::with(['pic.employee', 'customer', 'segmentation', 'customer_firm', 'dce_pic.employee', 'specification', 'material.material'])
+        $project = Project::with(['pic.employee', 'project_customer', 'segmentation', 'customer_firm', 'dce_pic.employee', 'specification', 'material.material'])
             ->orderBy('project_pid', 'desc')
             ->get();
 
@@ -309,48 +478,198 @@ class ProjectController extends Controller
                     'pic_id' => $dce_pic->pic_id,
                     'is_pic_internal' => $dce_pic->is_pic_internal,
                     'name' => $dce_pic->employee->name,
-                    'phone' => $dce_pic->employee->phone
                 ];
             });
 
-            $customer = [
-                'id' => $project->customer->id,
-                'name' => $project->customer->name,
-                'customer_pid' => $project->customer->customer_pid,
-                'email' => $project->customer->email,
-                'nib' => $project->customer->nib,
-                'phone' => $project->customer->phone,
-                'wa_phone' => $project->customer->wa_phone,
-                'address' => $project->customer->address,
-                'city' => $project->customer->city,
-                'province' => $project->customer->province,
-                'country' => $project->customer->country,
-                'postal_code' => $project->customer->postal_code,
-                'website' => $project->customer->website,
-                'maps_url' => $project->customer->maps_url,
-                'status' => $project->customer->status,
-                'type' => $project->customer->type,
-                'customer_firm_id' => $project->customer->customer_firm_id,
-                'loyal_customer_program_id' => $project->customer->loyal_customer_program_id,
-                'customer_sector_id' => $project->customer->customer_sector_id,
-                'contactPerson' => $project->customer->contactPerson->map(function ($contact) {
+            $projectCustomerGrouped = $project->project_customer->groupBy('type');
+
+            $projectCustomer = [
+                'owner' => $projectCustomerGrouped->get('owner', collect())->map(function ($projectCustomer) {
                     return [
-                        'id' => $contact->id,
-                        'name' => $contact->name,
-                        'customer_id' => $contact->customer_id,
-                        'cp_pid' => $contact->cp_pid,
-                        'email' => $contact->email,
-                        'nik' => $contact->nik,
-                        'phone' => $contact->phone,
-                        'wa_phone' => $contact->wa_phone,
-                        'address' => $contact->address,
-                        'city' => $contact->city,
-                        'province' => $contact->province,
-                        'country' => $contact->country,
-                        'postal_code' => $contact->postal_code,
-                        'is_pic_company' => $contact->is_pic_company,
-                        'loyal_customer_program_id' => $contact->loyal_customer_program_id,
-                        'customer_category' => $contact->customerCategory
+                        'id' => $projectCustomer->id,
+                        'project_id' => $projectCustomer->project_id,
+                        'customer' => [
+                            'id' => $projectCustomer->customer->id,
+                            'name' => $projectCustomer->customer->name,
+                            'customer_pid' => $projectCustomer->customer->customer_pid,
+                            'email' => $projectCustomer->customer->email,
+                            'nib' => $projectCustomer->customer->nib,
+                            'phone' => $projectCustomer->customer->phone,
+                            'wa_phone' => $projectCustomer->customer->wa_phone,
+                            'address' => $projectCustomer->customer->address,
+                            'city' => $projectCustomer->customer->city,
+                            'province' => $projectCustomer->customer->province,
+                            'country' => $projectCustomer->customer->country,
+                            'postal_code' => $projectCustomer->customer->postal_code,
+                            'website' => $projectCustomer->customer->website,
+                            'maps_url' => $projectCustomer->customer->maps_url,
+                            'status' => $projectCustomer->customer->status,
+                            'type' => $projectCustomer->customer->type,
+                            'customer_firm_id' => $projectCustomer->customer->customer_firm_id,
+                            'loyal_customer_program_id' => $projectCustomer->customer->loyal_customer_program_id,
+                            'customer_sector_id' => $projectCustomer->customer->customer_sector_id,
+                            'contactPerson' => $projectCustomer->customer->contactPerson->map(function ($contact) {
+                                return [
+                                    'id' => $contact->id,
+                                    'name' => $contact->name,
+                                    'customer_id' => $contact->customer_id,
+                                    'cp_pid' => $contact->cp_pid,
+                                    'email' => $contact->email,
+                                    'nik' => $contact->nik,
+                                    'phone' => $contact->phone,
+                                    'wa_phone' => $contact->wa_phone,
+                                    'address' => $contact->address,
+                                    'city' => $contact->city,
+                                    'province' => $contact->province,
+                                    'country' => $contact->country,
+                                    'postal_code' => $contact->postal_code,
+                                    'is_pic_company' => $contact->is_pic_company,
+                                    'loyal_customer_program_id' => $contact->loyal_customer_program_id,
+                                    'customer_category' => $contact->customerCategory,
+                                ];
+                            }),
+                        ],
+                    ];
+                }),
+                'architect' => $projectCustomerGrouped->get('architect', collect())->map(function ($projectCustomer) {
+                    return [
+                        'id' => $projectCustomer->id,
+                        'project_id' => $projectCustomer->project_id,
+                        'customer' => [
+                            'id' => $projectCustomer->customer->id,
+                            'name' => $projectCustomer->customer->name,
+                            'customer_pid' => $projectCustomer->customer->customer_pid,
+                            'email' => $projectCustomer->customer->email,
+                            'nib' => $projectCustomer->customer->nib,
+                            'phone' => $projectCustomer->customer->phone,
+                            'wa_phone' => $projectCustomer->customer->wa_phone,
+                            'address' => $projectCustomer->customer->address,
+                            'city' => $projectCustomer->customer->city,
+                            'province' => $projectCustomer->customer->province,
+                            'country' => $projectCustomer->customer->country,
+                            'postal_code' => $projectCustomer->customer->postal_code,
+                            'website' => $projectCustomer->customer->website,
+                            'maps_url' => $projectCustomer->customer->maps_url,
+                            'status' => $projectCustomer->customer->status,
+                            'type' => $projectCustomer->customer->type,
+                            'customer_firm_id' => $projectCustomer->customer->customer_firm_id,
+                            'loyal_customer_program_id' => $projectCustomer->customer->loyal_customer_program_id,
+                            'customer_sector_id' => $projectCustomer->customer->customer_sector_id,
+                            'contactPerson' => $projectCustomer->customer->contactPerson->map(function ($contact) {
+                                return [
+                                    'id' => $contact->id,
+                                    'name' => $contact->name,
+                                    'customer_id' => $contact->customer_id,
+                                    'cp_pid' => $contact->cp_pid,
+                                    'email' => $contact->email,
+                                    'nik' => $contact->nik,
+                                    'phone' => $contact->phone,
+                                    'wa_phone' => $contact->wa_phone,
+                                    'address' => $contact->address,
+                                    'city' => $contact->city,
+                                    'province' => $contact->province,
+                                    'country' => $contact->country,
+                                    'postal_code' => $contact->postal_code,
+                                    'is_pic_company' => $contact->is_pic_company,
+                                    'loyal_customer_program_id' => $contact->loyal_customer_program_id,
+                                    'customer_category' => $contact->customerCategory,
+                                ];
+                            }),
+                        ],
+                    ];
+                }),
+                'contractor' => $projectCustomerGrouped->get('contractor', collect())->map(function ($projectCustomer) {
+                    return [
+                        'id' => $projectCustomer->id,
+                        'project_id' => $projectCustomer->project_id,
+                        'customer' => [
+                            'id' => $projectCustomer->customer->id,
+                            'name' => $projectCustomer->customer->name,
+                            'customer_pid' => $projectCustomer->customer->customer_pid,
+                            'email' => $projectCustomer->customer->email,
+                            'nib' => $projectCustomer->customer->nib,
+                            'phone' => $projectCustomer->customer->phone,
+                            'wa_phone' => $projectCustomer->customer->wa_phone,
+                            'address' => $projectCustomer->customer->address,
+                            'city' => $projectCustomer->customer->city,
+                            'province' => $projectCustomer->customer->province,
+                            'country' => $projectCustomer->customer->country,
+                            'postal_code' => $projectCustomer->customer->postal_code,
+                            'website' => $projectCustomer->customer->website,
+                            'maps_url' => $projectCustomer->customer->maps_url,
+                            'status' => $projectCustomer->customer->status,
+                            'type' => $projectCustomer->customer->type,
+                            'customer_firm_id' => $projectCustomer->customer->customer_firm_id,
+                            'loyal_customer_program_id' => $projectCustomer->customer->loyal_customer_program_id,
+                            'customer_sector_id' => $projectCustomer->customer->customer_sector_id,
+                            'contactPerson' => $projectCustomer->customer->contactPerson->map(function ($contact) {
+                                return [
+                                    'id' => $contact->id,
+                                    'name' => $contact->name,
+                                    'customer_id' => $contact->customer_id,
+                                    'cp_pid' => $contact->cp_pid,
+                                    'email' => $contact->email,
+                                    'nik' => $contact->nik,
+                                    'phone' => $contact->phone,
+                                    'wa_phone' => $contact->wa_phone,
+                                    'address' => $contact->address,
+                                    'city' => $contact->city,
+                                    'province' => $contact->province,
+                                    'country' => $contact->country,
+                                    'postal_code' => $contact->postal_code,
+                                    'is_pic_company' => $contact->is_pic_company,
+                                    'loyal_customer_program_id' => $contact->loyal_customer_program_id,
+                                    'customer_category' => $contact->customerCategory,
+                                ];
+                            }),
+                        ],
+                    ];
+                }),
+                'mep_consultant' => $projectCustomerGrouped->get('mep_consultant', collect())->map(function ($projectCustomer) {
+                    return [
+                        'id' => $projectCustomer->id,
+                        'project_id' => $projectCustomer->project_id,
+                        'customer' => [
+                            'id' => $projectCustomer->customer->id,
+                            'name' => $projectCustomer->customer->name,
+                            'customer_pid' => $projectCustomer->customer->customer_pid,
+                            'email' => $projectCustomer->customer->email,
+                            'nib' => $projectCustomer->customer->nib,
+                            'phone' => $projectCustomer->customer->phone,
+                            'wa_phone' => $projectCustomer->customer->wa_phone,
+                            'address' => $projectCustomer->customer->address,
+                            'city' => $projectCustomer->customer->city,
+                            'province' => $projectCustomer->customer->province,
+                            'country' => $projectCustomer->customer->country,
+                            'postal_code' => $projectCustomer->customer->postal_code,
+                            'website' => $projectCustomer->customer->website,
+                            'maps_url' => $projectCustomer->customer->maps_url,
+                            'status' => $projectCustomer->customer->status,
+                            'type' => $projectCustomer->customer->type,
+                            'customer_firm_id' => $projectCustomer->customer->customer_firm_id,
+                            'loyal_customer_program_id' => $projectCustomer->customer->loyal_customer_program_id,
+                            'customer_sector_id' => $projectCustomer->customer->customer_sector_id,
+                            'contactPerson' => $projectCustomer->customer->contactPerson->map(function ($contact) {
+                                return [
+                                    'id' => $contact->id,
+                                    'name' => $contact->name,
+                                    'customer_id' => $contact->customer_id,
+                                    'cp_pid' => $contact->cp_pid,
+                                    'email' => $contact->email,
+                                    'nik' => $contact->nik,
+                                    'phone' => $contact->phone,
+                                    'wa_phone' => $contact->wa_phone,
+                                    'address' => $contact->address,
+                                    'city' => $contact->city,
+                                    'province' => $contact->province,
+                                    'country' => $contact->country,
+                                    'postal_code' => $contact->postal_code,
+                                    'is_pic_company' => $contact->is_pic_company,
+                                    'loyal_customer_program_id' => $contact->loyal_customer_program_id,
+                                    'customer_category' => $contact->customerCategory,
+                                ];
+                            }),
+                        ],
                     ];
                 }),
             ];
@@ -360,7 +679,7 @@ class ProjectController extends Controller
                 'project_pid' => $project->project_pid,
                 'name' => $project->name,
                 'issue_date' => $project->issue_date,
-                'customer' => $customer,
+                'project_customer' => $projectCustomer,
                 'project_category' => $project->project_category,
                 'remarks' => $project->remarks,
                 'address' => $project->address,
@@ -397,14 +716,8 @@ class ProjectController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'id' => 'required|string',
-            'project_pid' => [
-                'required',
-                'string',
-                Rule::unique('project', 'project_pid')->ignore($request->id),
-            ],
             'name' => 'required|string',
             'issue_date' => 'required|date_format:Y-m-d',
-            'customer_id' => 'required|exists:customers,id',
             'pic_new' => 'required',
             'pic_new.*.pic_id' => [
                 'required_with:pic_new',
@@ -431,6 +744,19 @@ class ProjectController extends Controller
                 }
             ],
             'dce_pic_new.*.is_pic_internal' => 'required_with:dce_pic_new|boolean',
+            'project_customer_new' => 'required',
+            'project_customer_new.*.customer_id' => [
+                'required_with:project_customer_new',
+                'string',
+                'exists:customers,id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $customers = array_column($request->project_customer_new, 'customer_id');
+                    if (count(array_filter($customers)) !== count(array_unique(array_filter($customers)))) {
+                        $fail('The ' . $attribute . ' has selected duplicate customer.');
+                    }
+                }
+            ],
+            'project_customer_new.*.type' => 'required_with:project_customer_new|in:owner,architect,contractor,mep_consultant',
             'specification_new' => [
                 'required',
                 'array',
@@ -480,9 +806,7 @@ class ProjectController extends Controller
 
             if ($project) {
                 $project->name = $request->name;
-                $project->project_pid = $request->project_pid;
                 $project->issue_date = $request->issue_date;
-                $project->customer_id = $request->customer_id;
                 $project->project_category = $request->project_category;
                 $project->remarks = $request->remarks;
                 $project->address = $request->address;
@@ -499,6 +823,29 @@ class ProjectController extends Controller
                 $project->status = $request->status;
                 $project->reason_failed = $request->reason_failed;
                 $project->save();
+
+                // Get existing Project Customers
+                $existingCustomers = ProjectCustomer::where('project_id', $request->id)->get()->keyBy('customer_id');
+                foreach ($request->project_customer_new as $pc) {
+                    if ($existingCustomers->has($pc['customer_id'])) {
+                        $existingCust = $existingCustomers->get($pc['customer_id']);
+                        $existingCust->update([
+                            'type' => $pc['type']
+                        ]);
+                    } else {
+                        ProjectCustomer::create([
+                            'customer_id' => $pc['customer_id'],
+                            'project_id' => $request->id,
+                            'type' => $pc['type']
+                        ]);
+                    }
+                }
+                $custNewIds = array_column($request->project_customer_new, 'customer_id');
+                $custsToDelete = $existingCustomers->filter(function ($cust) use ($custNewIds) {
+                    return !in_array($cust->customer_id, $custNewIds);
+                })->pluck('id');
+
+                ProjectCustomer::whereIn('id', $custsToDelete)->delete();
 
                 // Get existing PICs for the project
                 $existingPics = ProjectPIC::where('project_id', $request->id)->get()->keyBy('pic_id');

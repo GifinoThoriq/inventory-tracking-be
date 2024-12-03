@@ -15,6 +15,7 @@ class Quotation extends Model
     protected $fillable = [
         'quotation_no',
         'project_id',
+        'customer_id',
         'quotation_type',
         'prepared_by',
         'revision',
@@ -31,6 +32,11 @@ class Quotation extends Model
     public function project()
     {
         return $this->belongsTo(Project::class, 'project_id', 'id');
+    }
+
+    public function customer_data()
+    {
+        return $this->belongsTo(Customer::class, 'customer_id', 'id');
     }
 
     public function quotation_items()

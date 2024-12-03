@@ -16,7 +16,6 @@ return new class extends Migration
             $table->string('project_pid')->unique();
             $table->string('name');
             $table->date('issue_date');
-            $table->string('customer_id');
             $table->enum('project_category', ['cat_awarded', 'cat_a_plus', 'cat_a', 'cat_b', 'cat_c', 'cat_d', 'cat_f'])->default('cat_awarded');
             $table->enum('remarks', ['siphonic_system', 'fastflow'])->default('siphonic_system');
             $table->longText('address');
