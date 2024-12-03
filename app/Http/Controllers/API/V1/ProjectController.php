@@ -227,6 +227,7 @@ class ProjectController extends Controller
                     'pic_id' => $dce_pic->pic_id,
                     'is_pic_internal' => $dce_pic->is_pic_internal,
                     'name' => $dce_pic->employee->name,
+                    'phone' => $dce_pic->employee->phone
                 ];
             });
 
@@ -488,6 +489,7 @@ class ProjectController extends Controller
                     'pic_id' => $dce_pic->pic_id,
                     'is_pic_internal' => $dce_pic->is_pic_internal,
                     'name' => $dce_pic->employee->name,
+                    'phone' => $dce_pic->employee->phone
                 ];
             });
 
