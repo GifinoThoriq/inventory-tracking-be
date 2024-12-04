@@ -40,9 +40,45 @@ class CustomerCategorySeeder extends Seeder
 
         $customerSector = [
             [
-                'name' => 'Architect Company',
-                'description' => 'Architect company customer.',
-            ]
+                'name' => 'Owner',
+                'description' => 'Owner perusahaan.',
+                'level' => '1'
+            ],
+            [
+                'name' => 'Konsultan Perencana',
+                'description' => 'Konsultan perusahaan.',
+                'level' => '2'
+            ],
+            [
+                'name' => 'Arsitek',
+                'description' => 'Arsitek perusahaan.',
+                'level' => '3'
+            ],
+            [
+                'name' => 'Konsultan MEP',
+                'description' => 'Konsultan MEP perusahaan.',
+                'level' => '4'
+            ],
+            [
+                'name' => 'Konsultan Sipil',
+                'description' => 'Konsultan Sipil perusahaan.',
+                'level' => '5'
+            ],
+            [
+                'name' => 'Konsultan QS',
+                'description' => 'Konsultan QS perusahaan.',
+                'level' => '6'
+            ],
+            [
+                'name' => 'Konsultan MK',
+                'description' => 'Konsultan MK perusahaan.',
+                'level' => '7'
+            ],
+            [
+                'name' => 'Kontraktor',
+                'description' => 'Kontraktor QS perusahaan.',
+                'level' => '8'
+            ],
         ];
 
         $supplierProducts = [
