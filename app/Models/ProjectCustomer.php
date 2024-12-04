@@ -15,7 +15,7 @@ class ProjectCustomer extends Model
     protected $fillable = [
         'project_id',
         'customer_id',
-        'type'
+        'customer_sector_id'
     ];
 
     protected $hidden = [
@@ -31,6 +31,11 @@ class ProjectCustomer extends Model
     public function customer()
     {
         return $this->belongsTo(Customer::class, 'customer_id', 'id');
+    }
+
+    public function customer_sector()
+    {
+        return $this->belongsTo(CustomerSector::class, 'customer_sector_id', 'id');
     }
 
     public function cp_customer()

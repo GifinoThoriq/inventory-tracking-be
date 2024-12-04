@@ -16,6 +16,7 @@ use App\Models\Employee;
 use App\Models\EmployeeContract;
 use App\Models\Inventory;
 use App\Models\LoyalCustomerProgram;
+use App\Models\ProjectCustomer;
 use App\Models\Supplier;
 use App\Models\SupplierContactPerson;
 use App\Models\SupplierContactPersonPIC;
@@ -2446,8 +2447,9 @@ class UsersController extends Controller
         }
 
         $checkCustomer = Customer::where('customer_sector_id', $request->id)->first();
+        $checkCustomerProject = ProjectCustomer::where('customer_sector_id', $request->id)->first();
 
-        if ($checkCustomer) {
+        if ($checkCustomer || $checkCustomerProject) {
             $response = [
                 'data' => '',
                 'meta' => [

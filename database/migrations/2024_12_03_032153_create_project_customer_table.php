@@ -15,7 +15,7 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->string('project_id');
             $table->string('customer_id');
-            $table->enum('type', ['owner', 'architect', 'contractor', 'mep_consultant'])->default('owner');
+            $table->string('customer_sector_id');
             $table->timestamps();
         });
     }
