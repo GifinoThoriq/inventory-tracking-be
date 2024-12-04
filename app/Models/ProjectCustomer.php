@@ -33,4 +33,9 @@ class ProjectCustomer extends Model
         return $this->belongsTo(Customer::class, 'customer_id', 'id');
     }
 
+    public function cp_customer()
+    {
+        return $this->hasMany(CPProjectCustomer::class, 'project_customer_id', 'id');
+    }
+
 }

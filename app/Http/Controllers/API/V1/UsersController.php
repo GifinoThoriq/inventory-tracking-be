@@ -2114,7 +2114,8 @@ class UsersController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|unique:customer_sector,name',
-            'description' => 'string|nullable'
+            'description' => 'string|nullable',
+            'level' => 'string|regex:/^\d+$/'
         ]);
 
         if ($validator->fails()) {
@@ -2130,7 +2131,8 @@ class UsersController extends Controller
 
         $result = CustomerSector::create([
             'name' => $request->name,
-            'description' => $request->description
+            'description' => $request->description,
+            'level' => $request->level
         ]);
 
         if ($result) {
@@ -2163,7 +2165,8 @@ class UsersController extends Controller
                 'string',
                 Rule::unique('customer_sector', 'name')->ignore($request->id),
             ],
-            'description' => 'string|nullable'
+            'description' => 'string|nullable',
+            'level' => 'string|regex:/^\d+$/'
         ]);
 
         if ($validator->fails()) {
@@ -2192,6 +2195,7 @@ class UsersController extends Controller
 
         $data->name = $request->name;
         $data->description = $request->description;
+        $data->level = $request->level;
         $data->save();
 
         $response = [
@@ -2206,7 +2210,7 @@ class UsersController extends Controller
 
     public function getCustomerSector()
     {
-        $data = CustomerSector::orderBy('name', 'asc')->get();
+        $data = CustomerSector::orderBy('level', 'asc')->get();
 
         $response = [
             'data' => $data,

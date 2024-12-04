@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\API\V1;
 
 use App\Http\Controllers\Controller;
+use App\Models\CPProjectCustomer;
 use App\Models\Material;
 use App\Models\Project;
 use App\Models\ProjectCustomer;
@@ -87,6 +88,15 @@ class ProjectController extends Controller
                 'exists:customers,id'
             ],
             'project_customer.*.type' => 'required_with:project_customer|in:owner,architect,contractor,mep_consultant',
+            'project_customer.*.cp_ids' => [
+                'required_with:project_customer',
+                'array',
+                function ($attribute, $value, $fail) {
+                    if (count(array_unique($value)) !== count($value)) {
+                        $fail('The ' . $attribute . ' array contains duplicate IDs.');
+                    }
+                },
+            ],
             'project_customer' => function ($attribute, $value, $fail) use ($request) {
                 $combinations = [];
                 foreach ($request->project_customer as $index => $customer) {
@@ -142,11 +152,18 @@ class ProjectController extends Controller
 
             if ($project) {
                 foreach ($request->project_customer as $pc) {
-                    ProjectCustomer::create([
+                    $project_customer = ProjectCustomer::create([
                         'project_id' => $project->id,
                         'customer_id' => $pc['customer_id'],
                         'type' => $pc['type']
                     ]);
+
+                    foreach ($pc['cp_ids'] as $cp_id) {
+                        CPProjectCustomer::create([
+                            'project_customer_id' => $project_customer->id,
+                            'cp_customer_id' => $cp_id
+                        ]);
+                    }
                 }
 
                 //Create Project PIC
@@ -278,6 +295,26 @@ class ProjectController extends Controller
                                     'customer_category' => $contact->customerCategory,
                                 ];
                             }),
+                            'selected_contact_persons' => $projectCustomer->cp_customer->map(function ($contactPerson) {
+                                return [
+                                    'id' => $contactPerson->id,
+                                    'name' => $contactPerson->name,
+                                    'customer_id' => $contactPerson->customer_id,
+                                    'cp_pid' => $contactPerson->cp_pid,
+                                    'email' => $contactPerson->email,
+                                    'nik' => $contactPerson->nik,
+                                    'phone' => $contactPerson->phone,
+                                    'wa_phone' => $contactPerson->wa_phone,
+                                    'address' => $contactPerson->address,
+                                    'city' => $contactPerson->city,
+                                    'province' => $contactPerson->province,
+                                    'country' => $contactPerson->country,
+                                    'postal_code' => $contactPerson->postal_code,
+                                    'is_pic_company' => $contactPerson->is_pic_company,
+                                    'loyal_customer_program_id' => $contactPerson->loyal_customer_program_id,
+                                    'customer_category' => $contactPerson->customerCategory,
+                                ];
+                            }),
                         ],
                     ];
                 }),
@@ -323,6 +360,26 @@ class ProjectController extends Controller
                                     'is_pic_company' => $contact->is_pic_company,
                                     'loyal_customer_program_id' => $contact->loyal_customer_program_id,
                                     'customer_category' => $contact->customerCategory,
+                                ];
+                            }),
+                            'selected_contact_persons' => $projectCustomer->cp_customer->map(function ($contactPerson) {
+                                return [
+                                    'id' => $contactPerson->id,
+                                    'name' => $contactPerson->name,
+                                    'customer_id' => $contactPerson->customer_id,
+                                    'cp_pid' => $contactPerson->cp_pid,
+                                    'email' => $contactPerson->email,
+                                    'nik' => $contactPerson->nik,
+                                    'phone' => $contactPerson->phone,
+                                    'wa_phone' => $contactPerson->wa_phone,
+                                    'address' => $contactPerson->address,
+                                    'city' => $contactPerson->city,
+                                    'province' => $contactPerson->province,
+                                    'country' => $contactPerson->country,
+                                    'postal_code' => $contactPerson->postal_code,
+                                    'is_pic_company' => $contactPerson->is_pic_company,
+                                    'loyal_customer_program_id' => $contactPerson->loyal_customer_program_id,
+                                    'customer_category' => $contactPerson->customerCategory,
                                 ];
                             }),
                         ],
@@ -372,6 +429,26 @@ class ProjectController extends Controller
                                     'customer_category' => $contact->customerCategory,
                                 ];
                             }),
+                            'selected_contact_persons' => $projectCustomer->cp_customer->map(function ($contactPerson) {
+                                return [
+                                    'id' => $contactPerson->id,
+                                    'name' => $contactPerson->name,
+                                    'customer_id' => $contactPerson->customer_id,
+                                    'cp_pid' => $contactPerson->cp_pid,
+                                    'email' => $contactPerson->email,
+                                    'nik' => $contactPerson->nik,
+                                    'phone' => $contactPerson->phone,
+                                    'wa_phone' => $contactPerson->wa_phone,
+                                    'address' => $contactPerson->address,
+                                    'city' => $contactPerson->city,
+                                    'province' => $contactPerson->province,
+                                    'country' => $contactPerson->country,
+                                    'postal_code' => $contactPerson->postal_code,
+                                    'is_pic_company' => $contactPerson->is_pic_company,
+                                    'loyal_customer_program_id' => $contactPerson->loyal_customer_program_id,
+                                    'customer_category' => $contactPerson->customerCategory,
+                                ];
+                            }),
                         ],
                     ];
                 }),
@@ -417,6 +494,26 @@ class ProjectController extends Controller
                                     'is_pic_company' => $contact->is_pic_company,
                                     'loyal_customer_program_id' => $contact->loyal_customer_program_id,
                                     'customer_category' => $contact->customerCategory,
+                                ];
+                            }),
+                            'selected_contact_persons' => $projectCustomer->cp_customer->map(function ($contactPerson) {
+                                return [
+                                    'id' => $contactPerson->id,
+                                    'name' => $contactPerson->name,
+                                    'customer_id' => $contactPerson->customer_id,
+                                    'cp_pid' => $contactPerson->cp_pid,
+                                    'email' => $contactPerson->email,
+                                    'nik' => $contactPerson->nik,
+                                    'phone' => $contactPerson->phone,
+                                    'wa_phone' => $contactPerson->wa_phone,
+                                    'address' => $contactPerson->address,
+                                    'city' => $contactPerson->city,
+                                    'province' => $contactPerson->province,
+                                    'country' => $contactPerson->country,
+                                    'postal_code' => $contactPerson->postal_code,
+                                    'is_pic_company' => $contactPerson->is_pic_company,
+                                    'loyal_customer_program_id' => $contactPerson->loyal_customer_program_id,
+                                    'customer_category' => $contactPerson->customerCategory,
                                 ];
                             }),
                         ],
@@ -540,6 +637,26 @@ class ProjectController extends Controller
                                     'customer_category' => $contact->customerCategory,
                                 ];
                             }),
+                            'selected_contact_persons' => $projectCustomer->cp_customer->map(function ($contactPerson) {
+                                return [
+                                    'id' => $contactPerson->id,
+                                    'name' => $contactPerson->name,
+                                    'customer_id' => $contactPerson->customer_id,
+                                    'cp_pid' => $contactPerson->cp_pid,
+                                    'email' => $contactPerson->email,
+                                    'nik' => $contactPerson->nik,
+                                    'phone' => $contactPerson->phone,
+                                    'wa_phone' => $contactPerson->wa_phone,
+                                    'address' => $contactPerson->address,
+                                    'city' => $contactPerson->city,
+                                    'province' => $contactPerson->province,
+                                    'country' => $contactPerson->country,
+                                    'postal_code' => $contactPerson->postal_code,
+                                    'is_pic_company' => $contactPerson->is_pic_company,
+                                    'loyal_customer_program_id' => $contactPerson->loyal_customer_program_id,
+                                    'customer_category' => $contactPerson->customerCategory,
+                                ];
+                            }),
                         ],
                     ];
                 }),
@@ -585,6 +702,26 @@ class ProjectController extends Controller
                                     'is_pic_company' => $contact->is_pic_company,
                                     'loyal_customer_program_id' => $contact->loyal_customer_program_id,
                                     'customer_category' => $contact->customerCategory,
+                                ];
+                            }),
+                            'selected_contact_persons' => $projectCustomer->cp_customer->map(function ($contactPerson) {
+                                return [
+                                    'id' => $contactPerson->id,
+                                    'name' => $contactPerson->name,
+                                    'customer_id' => $contactPerson->customer_id,
+                                    'cp_pid' => $contactPerson->cp_pid,
+                                    'email' => $contactPerson->email,
+                                    'nik' => $contactPerson->nik,
+                                    'phone' => $contactPerson->phone,
+                                    'wa_phone' => $contactPerson->wa_phone,
+                                    'address' => $contactPerson->address,
+                                    'city' => $contactPerson->city,
+                                    'province' => $contactPerson->province,
+                                    'country' => $contactPerson->country,
+                                    'postal_code' => $contactPerson->postal_code,
+                                    'is_pic_company' => $contactPerson->is_pic_company,
+                                    'loyal_customer_program_id' => $contactPerson->loyal_customer_program_id,
+                                    'customer_category' => $contactPerson->customerCategory,
                                 ];
                             }),
                         ],
@@ -634,6 +771,26 @@ class ProjectController extends Controller
                                     'customer_category' => $contact->customerCategory,
                                 ];
                             }),
+                            'selected_contact_persons' => $projectCustomer->cp_customer->map(function ($contactPerson) {
+                                return [
+                                    'id' => $contactPerson->id,
+                                    'name' => $contactPerson->name,
+                                    'customer_id' => $contactPerson->customer_id,
+                                    'cp_pid' => $contactPerson->cp_pid,
+                                    'email' => $contactPerson->email,
+                                    'nik' => $contactPerson->nik,
+                                    'phone' => $contactPerson->phone,
+                                    'wa_phone' => $contactPerson->wa_phone,
+                                    'address' => $contactPerson->address,
+                                    'city' => $contactPerson->city,
+                                    'province' => $contactPerson->province,
+                                    'country' => $contactPerson->country,
+                                    'postal_code' => $contactPerson->postal_code,
+                                    'is_pic_company' => $contactPerson->is_pic_company,
+                                    'loyal_customer_program_id' => $contactPerson->loyal_customer_program_id,
+                                    'customer_category' => $contactPerson->customerCategory,
+                                ];
+                            }),
                         ],
                     ];
                 }),
@@ -679,6 +836,26 @@ class ProjectController extends Controller
                                     'is_pic_company' => $contact->is_pic_company,
                                     'loyal_customer_program_id' => $contact->loyal_customer_program_id,
                                     'customer_category' => $contact->customerCategory,
+                                ];
+                            }),
+                            'selected_contact_persons' => $projectCustomer->cp_customer->map(function ($contactPerson) {
+                                return [
+                                    'id' => $contactPerson->id,
+                                    'name' => $contactPerson->name,
+                                    'customer_id' => $contactPerson->customer_id,
+                                    'cp_pid' => $contactPerson->cp_pid,
+                                    'email' => $contactPerson->email,
+                                    'nik' => $contactPerson->nik,
+                                    'phone' => $contactPerson->phone,
+                                    'wa_phone' => $contactPerson->wa_phone,
+                                    'address' => $contactPerson->address,
+                                    'city' => $contactPerson->city,
+                                    'province' => $contactPerson->province,
+                                    'country' => $contactPerson->country,
+                                    'postal_code' => $contactPerson->postal_code,
+                                    'is_pic_company' => $contactPerson->is_pic_company,
+                                    'loyal_customer_program_id' => $contactPerson->loyal_customer_program_id,
+                                    'customer_category' => $contactPerson->customerCategory,
                                 ];
                             }),
                         ],
@@ -763,6 +940,15 @@ class ProjectController extends Controller
                 'exists:customers,id'
             ],
             'project_customer_new.*.type' => 'required_with:project_customer_new|in:owner,architect,contractor,mep_consultant',
+            'project_customer_new.*.cp_ids' => [
+                'required_with:project_customer_new',
+                'array',
+                function ($attribute, $value, $fail) {
+                    if (count(array_unique($value)) !== count($value)) {
+                        $fail('The ' . $attribute . ' array contains duplicate IDs.');
+                    }
+                },
+            ],
             'project_customer_new' => function ($attribute, $value, $fail) use ($request) {
                 $combinations = [];
                 foreach ($request->project_customer_new as $index => $customer) {
@@ -846,42 +1032,88 @@ class ProjectController extends Controller
                 $project->reason_failed = $request->reason_failed;
                 $project->save();
 
-                // Get existing Project Customers
-                $existingCustomers = ProjectCustomer::where('project_id', $request->id)
-                    ->get()
-                    ->mapWithKeys(function ($item) {
-                        return ["{$item->customer_id}:{$item->type}" => $item];
+                DB::transaction(function () use ($request) {
+                    // Get existing Project Customers with related contact persons
+                    $existingCustomers = ProjectCustomer::where('project_id', $request->id)
+                        ->with('cp_customer')
+                        ->get()
+                        ->mapWithKeys(function ($item) {
+                            return [
+                                "{$item->customer_id}:{$item->type}" => [
+                                    'model' => $item,
+                                    'cp_ids' => $item->cp_customer->pluck('cp_customer_id')->toArray(),
+                                ]
+                            ];
+                        });
+
+                    // Prepare new combinations of "customer_id:type" with `cp_ids`
+                    $newCustomerTypes = collect($request->project_customer_new)->mapWithKeys(function ($pc) {
+                        return [
+                            "{$pc['customer_id']}:{$pc['type']}" => $pc['cp_ids'],
+                        ];
                     });
 
-                // Prepare new combinations of "customer_id:type"
-                $newCustomerTypes = collect($request->project_customer_new)->map(function ($pc) {
-                    return "{$pc['customer_id']}:{$pc['type']}";
+                    // Identify combinations to add
+                    $newCombinations = $newCustomerTypes->diffKeys($existingCustomers);
+
+                    // Identify combinations to update
+                    $updateCombinations = $newCustomerTypes->intersectByKeys($existingCustomers);
+
+                    // Identify combinations to delete
+                    $deleteCombinations = $existingCustomers->keys()->diff($newCustomerTypes->keys());
+
+                    // Add new customers
+                    foreach ($newCombinations as $newCombinationKey => $cpIds) {
+                        [$customer_id, $type] = explode(':', $newCombinationKey);
+                        $projectCustomer = ProjectCustomer::create([
+                            'customer_id' => $customer_id,
+                            'project_id' => $request->id,
+                            'type' => $type,
+                        ]);
+
+                        // Add cp_ids for the new customer
+                        foreach ($cpIds as $cp_id) {
+                            CPProjectCustomer::create([
+                                'project_customer_id' => $projectCustomer->id,
+                                'cp_customer_id' => $cp_id,
+                            ]);
+                        }
+                    }
+
+                    // Update existing customers
+                    foreach ($updateCombinations as $updateCombinationKey => $newCpIds) {
+                        [$customer_id, $type] = explode(':', $updateCombinationKey);
+                        $existingCustomer = $existingCustomers[$updateCombinationKey]['model'];
+                        $existingCpIds = $existingCustomers[$updateCombinationKey]['cp_ids'];
+
+                        // Sync `cp_ids` for the existing customer
+                        $cpIdsToAdd = array_diff($newCpIds, $existingCpIds);
+                        $cpIdsToDelete = array_diff($existingCpIds, $newCpIds);
+
+                        foreach ($cpIdsToAdd as $cp_id) {
+                            CPProjectCustomer::create([
+                                'project_customer_id' => $existingCustomer->id,
+                                'cp_customer_id' => $cp_id,
+                            ]);
+                        }
+
+                        CPProjectCustomer::where('project_customer_id', $existingCustomer->id)
+                            ->whereIn('cp_customer_id', $cpIdsToDelete)
+                            ->delete();
+                    }
+
+                    // Delete customers not in the new list
+                    foreach ($deleteCombinations as $deleteCombination) {
+                        [$customer_id, $type] = explode(':', $deleteCombination);
+                        $projectCustomer = $existingCustomers[$deleteCombination]['model'];
+
+                        // Delete related cp_ids
+                        CPProjectCustomer::where('project_customer_id', $projectCustomer->id)->delete();
+
+                        // Delete the customer
+                        $projectCustomer->delete();
+                    }
                 });
-
-                // Identify combinations to add
-                $newCombinations = $newCustomerTypes->diff($existingCustomers->keys());
-
-                // Identify combinations to delete
-                $deleteCombinations = $existingCustomers->keys()->diff($newCustomerTypes);
-
-                // Add new customers
-                foreach ($newCombinations as $newCombination) {
-                    [$customer_id, $type] = explode(':', $newCombination);
-                    ProjectCustomer::create([
-                        'customer_id' => $customer_id,
-                        'project_id' => $request->id,
-                        'type' => $type,
-                    ]);
-                }
-
-                // Delete customers not in the new list
-                foreach ($deleteCombinations as $deleteCombination) {
-                    [$customer_id, $type] = explode(':', $deleteCombination);
-                    ProjectCustomer::where('project_id', $request->id)
-                        ->where('customer_id', $customer_id)
-                        ->where('type', $type)
-                        ->delete();
-                }
 
                 // Get existing PICs for the project
                 $existingPics = ProjectPIC::where('project_id', $request->id)->get()->keyBy('pic_id');

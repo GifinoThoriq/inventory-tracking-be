@@ -13,7 +13,8 @@ class CustomerSector extends Model
 
     protected $fillable = [
         'name',
-        'description'
+        'description',
+        'level'
     ];
 
     protected $hidden = [
