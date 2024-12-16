@@ -653,10 +653,9 @@ class InventoryController extends Controller
                 }
 
                 $i_gross_margin = Calculation::calculateGrossMargin($i_selling_price, $i_price_per_unit);
-
             } else {
                 $inventory_item_price = InventoryItemMapping::where(['inventory_id' => $createInventory->id, 'is_default' => 1])->value('selling_price');
-                $i_percent = floatval($request->i_price)/100;
+                $i_percent = floatval($request->i_price) / 100;
                 $i_price_per_unit = $i_percent * floatval($inventory_item_price);
 
                 if ($request->i_price_factor == '0') {
@@ -828,6 +827,7 @@ class InventoryController extends Controller
         } else {
             $invent = Inventory::where('id', $request->id)->first();
             $delete_invent_mapping = InventoryItemMapping::where('inventory_id', $request->id)->delete();
+            $delete_invent_installation = InventoryInstallation::where('inventory_id', $request->id)->delete();
             $invent->delete();
             $response = [
                 'data' => '',
@@ -877,6 +877,10 @@ class InventoryController extends Controller
             'inventory_items_new.*.is_default' => 'required_with:inventory_items_new|boolean',
             'inventory_items_new.*.qty' => 'required_with:inventory_items_new|string',
             'inventory_items_delete_ids' => 'nullable',
+            'i_unit_inch_qty' => 'nullable|string',
+            'i_price' => 'required|string',
+            'i_price_type' => 'required|in:percent,price',
+            'i_price_factor' => 'required|string'
         ]);
 
         if ($validator->fails()) {
@@ -1021,6 +1025,45 @@ class InventoryController extends Controller
                 }
             }
 
+            //Installation Calculation
+            $i_price_per_unit = 0;
+            $i_selling_price = 0;
+            $i_gross_margin = 0;
+
+            if ($request->i_price_type == 'price') {
+                $i_price_per_unit = floatval($request->i_unit_inch_qty) * floatval($request->i_price);
+
+                if ($request->i_price_factor == '0') {
+                    $i_selling_price = $i_price_per_unit;
+                } else {
+                    $i_selling_price = $i_price_per_unit * floatval($request->i_price_factor);
+                }
+
+                $i_gross_margin = Calculation::calculateGrossMargin($i_selling_price, $i_price_per_unit);
+            } else {
+                $inventory_item_price = InventoryItemMapping::where(['inventory_id' => $request->id, 'is_default' => 1])->value('selling_price');
+                $i_percent = floatval($request->i_price) / 100;
+                $i_price_per_unit = $i_percent * floatval($inventory_item_price);
+
+                if ($request->i_price_factor == '0') {
+                    $i_selling_price = $i_price_per_unit;
+                } else {
+                    $i_selling_price = $i_price_per_unit * floatval($request->i_price_factor);
+                }
+
+                $i_gross_margin = Calculation::calculateGrossMargin($i_selling_price, $i_price_per_unit);
+            }
+
+            $inventory_installation = InventoryInstallation::where('inventory_id', $request->id)->first();
+            $inventory_installation->unit_inch_qty = $request->input('i_unit_inch_qty') ?? null;
+            $inventory_installation->price = $request->i_price;
+            $inventory_installation->price_type = $request->i_price_type;
+            $inventory_installation->price_factor = $request->i_price_factor;
+            $inventory_installation->price_per_unit = strval($i_price_per_unit);
+            $inventory_installation->selling_price = strval($i_selling_price);
+            $inventory_installation->gross_margin = strval($i_gross_margin);
+            $inventory_installation->save();
+
             DB::commit();
             $response = [
                 'data' => '',
@@ -1069,7 +1112,7 @@ class InventoryController extends Controller
         $sortBy = $request->input('sort_by');
         $supplierProduct = $request->input('supplier_product');
 
-        $query = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct', 'manufacture', 'sub_category']);
+        $query = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct', 'manufacture', 'sub_category', 'inventoryInstallation']);
 
         if ($status != null) {
             $query->where('status', $status);
@@ -1145,6 +1188,7 @@ class InventoryController extends Controller
                 'default_selling_price' => $default_selling_price,
                 'default_product_cost_2' => $default_product_cost_2,
                 'default_gross_margin' => $default_gross_margin,
+                'inventory_installation' => $inventory->inventoryInstallation,
                 'inventory_items' => $inventory_items
             ];
         });
@@ -1188,12 +1232,12 @@ class InventoryController extends Controller
         $searchTerm = $request->input('search');
 
         if ($request->filled('search')) {
-            $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct', 'manufacture', 'sub_category'])
+            $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct', 'manufacture', 'sub_category', 'inventoryInstallation'])
                 ->where('name', 'LIKE', "%{$searchTerm}%")
                 ->orderBy('code', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         } else {
-            $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct', 'manufacture', 'sub_category'])
+            $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct', 'manufacture', 'sub_category', 'inventoryInstallation'])
                 ->orderBy('code', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         }
@@ -1254,6 +1298,7 @@ class InventoryController extends Controller
                 'default_selling_price' => $default_selling_price,
                 'default_product_cost_2' => $default_product_cost_2,
                 'default_gross_margin' => $default_gross_margin,
+                'inventory_installation' => $inventory->inventoryInstallation,
                 'inventory_items' => $inventory_items
             ];
         });
