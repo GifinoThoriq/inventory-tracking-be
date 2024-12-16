@@ -13,6 +13,7 @@ use App\Models\AssemblyInventory;
 use App\Models\AssemblyItems;
 use App\Models\AssemblyPIC;
 use App\Models\BillingAddress;
+use App\Models\InventoryInstallation;
 use App\Models\InventoryItemMapping;
 use App\Models\InventoryPhotos;
 use App\Models\InventoryPIC;
@@ -531,7 +532,11 @@ class InventoryController extends Controller
             'inventory_items.*.discount_2' => 'required_with:inventory_items|string',
             'inventory_items.*.discount_type_2' => 'required_with:inventory_items|in:percent,price',
             'inventory_items.*.price_factor' => 'required_with:inventory_items|string',
-            'inventory_items.*.is_default' => 'required_with:inventory_items|boolean'
+            'inventory_items.*.is_default' => 'required_with:inventory_items|boolean',
+            'i_unit_inch_qty' => 'nullable|string',
+            'i_price' => 'required|string',
+            'i_price_type' => 'required|in:percent,price',
+            'i_price_factor' => 'required|string'
         ]);
 
         if ($validator->fails()) {
@@ -633,6 +638,47 @@ class InventoryController extends Controller
                 ]);
             }
 
+            //Installation Calculation
+            $i_price_per_unit = 0;
+            $i_selling_price = 0;
+            $i_gross_margin = 0;
+
+            if ($request->i_price_type == 'price') {
+                $i_price_per_unit = floatval($request->i_unit_inch_qty) * floatval($request->i_price);
+
+                if ($request->i_price_factor == '0') {
+                    $i_selling_price = $i_price_per_unit;
+                } else {
+                    $i_selling_price = $i_price_per_unit * floatval($request->i_price_factor);
+                }
+
+                $i_gross_margin = Calculation::calculateGrossMargin($i_selling_price, $i_price_per_unit);
+
+            } else {
+                $inventory_item_price = InventoryItemMapping::where(['inventory_id' => $createInventory->id, 'is_default' => 1])->value('selling_price');
+                $i_percent = floatval($request->i_price)/100;
+                $i_price_per_unit = $i_percent * floatval($inventory_item_price);
+
+                if ($request->i_price_factor == '0') {
+                    $i_selling_price = $i_price_per_unit;
+                } else {
+                    $i_selling_price = $i_price_per_unit * floatval($request->i_price_factor);
+                }
+
+                $i_gross_margin = Calculation::calculateGrossMargin($i_selling_price, $i_price_per_unit);
+            }
+
+            $installation = InventoryInstallation::create([
+                'inventory_id' => $createInventory->id,
+                'unit_inch_qty' => $request->input('i_unit_inch_qty') ?? null,
+                'price' => $request->i_price,
+                'price_type' => $request->i_price_type,
+                'price_per_unit' => strval($i_price_per_unit),
+                'price_factor' => $request->i_price_factor,
+                'selling_price' => strval($i_selling_price),
+                'gross_margin' => strval($i_gross_margin)
+            ]);
+
             DB::commit();
             $response = [
                 'data' => '',
@@ -661,7 +707,7 @@ class InventoryController extends Controller
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
 
-        $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct', 'manufacture', 'sub_category'])
+        $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct', 'manufacture', 'sub_category', 'inventoryInstallation'])
             ->orderBy('code', 'asc')
             ->paginate($perPage, ['*'], 'page', $page);
 
@@ -721,6 +767,7 @@ class InventoryController extends Controller
                 'default_selling_price' => $default_selling_price,
                 'default_product_cost_2' => $default_product_cost_2,
                 'default_gross_margin' => $default_gross_margin,
+                'inventory_installation' => $inventory->inventoryInstallation,
                 'inventory_items' => $inventory_items
             ];
         });

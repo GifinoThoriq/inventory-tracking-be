@@ -34,6 +34,11 @@ class Inventory extends Model
         "updated_at"
     ];
 
+    public function inventoryInstallation()
+    {
+        return $this->hasOne(InventoryInstallation::class, 'inventory_id', 'id');
+    }
+
     public function poInventory()
     {
         return $this->hasMany(POInventory::class, 'inventory_id', 'id');
