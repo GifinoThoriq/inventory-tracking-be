@@ -1359,7 +1359,7 @@ class InventoryController extends Controller
 
     public function getSimpleInventoryList()
     {
-        $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report'])
+        $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'inventoryInstallation'])
             ->orderBy('code', 'asc')
             ->get();
 
@@ -1402,7 +1402,8 @@ class InventoryController extends Controller
                 'product_category' => $inventory->supplierProduct,
                 'default_selling_price' => $default_selling_price,
                 'default_product_cost_2' => $default_product_cost_2,
-                'default_gross_margin' => $default_gross_margin
+                'default_gross_margin' => $default_gross_margin,
+                'inventory_installation' => $inventory->inventoryInstallation
             ];
         });
 
