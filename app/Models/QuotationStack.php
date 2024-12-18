@@ -14,8 +14,9 @@ class QuotationStack extends Model
 
     protected $fillable = [
         'quotation_id',
+        'stack_slug',
         'name',
-        'stack_file_path'
+        'is_active'
     ];
 
     protected $hidden = [

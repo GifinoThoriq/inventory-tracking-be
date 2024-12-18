@@ -16,12 +16,12 @@ class Quotation extends Model
         'quotation_no',
         'project_id',
         'customer_id',
-        'quotation_type',
         'prepared_by',
         'revision',
         'issued_date',
-        'project_document_path',
-        'total_price'
+        'total_price',
+        'is_published',
+        'is_create_quotation_total'
     ];
 
     protected $hidden = [
