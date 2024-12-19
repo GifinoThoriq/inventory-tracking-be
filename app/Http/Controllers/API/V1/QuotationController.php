@@ -129,51 +129,18 @@ class QuotationController extends Controller
             //Generated Quotation No
             $quotationNo = 'SFM' . $datePrefix . '-Q' . $newNumber;
 
-            // $check_project = Project::find($request->project_id);
+            $check_project = Project::find($request->project_id);
 
-            // if ($check_project) {
-            //     if ($check_project->project_category === 'cat_awarded') {
-            //         $last_quotation = Quotation::where('project_id', $check_project->id)
-            //             ->where('quotation_no', $quotationNo)
-            //             ->where('revision', 'like', 'R%')
-            //             ->where('revision', 'REGEXP', 'R[0-9]+')
-            //             ->orderBy('revision', 'desc')
-            //             ->first();
-
-            //         Log::info('Last Numeric Revision for cat_awarded:', ['revision' => $last_quotation->revision ?? 'None']);
-
-            //         if ($last_quotation && preg_match('/R(\d+)/', $last_quotation->revision, $matches)) {
-            //             // Increment the numeric part of the revision
-            //             $revision_number = (int) $matches[1] + 1;
-            //             $revision = 'R' . $revision_number;
-            //         } else {
-            //             // Default to R0 if no valid revision is found
-            //             $revision = 'R0';
-            //         }
-            //     } else {
-            //         $last_quotation = Quotation::where('project_id', $check_project->id)
-            //             ->where('quotation_no', $quotationNo)
-            //             ->where('revision', 'like', 'R%')
-            //             ->where('revision', 'REGEXP', 'R[A-Z]+')
-            //             ->orderBy('revision', 'desc')
-            //             ->first();
-
-            //         Log::info('Last Letter Revision for non-cat_awarded:', ['revision' => $last_quotation->revision ?? 'None']);
-
-            //         if ($last_quotation && preg_match('/R([A-Z])/', $last_quotation->revision, $matches)) {
-            //             $last_letter = $matches[1];
-            //             $new_letter = chr(ord($last_letter) + 1);
-            //             $revision = 'R' . $new_letter;
-            //         } else {
-            //             $revision = 'RA';
-            //         }
-            //     }
-
-            //     Log::info('Final Generated Revision:', ['revision' => $revision]);
-            // } else {
-            //     Log::error('Project not found with ID:', ['project_id' => $request->project_id]);
-            //     $revision = null;
-            // }
+            if ($check_project) {
+                if ($check_project->project_category === 'cat_awarded') {
+                    $revision = 'R0';
+                } else {
+                    $revision = 'RA';
+                }
+            } else {
+                Log::error('Project not found with ID:', ['project_id' => $request->project_id]);
+                $revision = null;
+            }
 
             $project = Project::where('id', $request->project_id)->first();
 
@@ -184,7 +151,7 @@ class QuotationController extends Controller
                 'project_id' => $request->project_id,
                 'customer_id' => $request->customer_id,
                 'prepared_by' => $employee->id,
-                'revision' => null,
+                'revision' => $revision,
                 'quotation_type' => $request->quotation_type,
                 'issued_date' => $request->issued_date,
                 'total_price' => '0',
