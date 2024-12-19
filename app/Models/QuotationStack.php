@@ -23,4 +23,9 @@ class QuotationStack extends Model
         "created_at",
         "updated_at"
     ];
+
+    public function quotation_stack_bom()
+    {
+        return $this->hasMany(QuotationStackBOM::class, 'quotation_stack_id', 'id');
+    }
 }
