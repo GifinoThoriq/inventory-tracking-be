@@ -53,4 +53,9 @@ class Quotation extends Model
     {
         return $this->belongsTo(Employee::class, 'prepared_by', 'id');
     }
+
+    public function quotation_cp_attention()
+    {
+        return $this->hasMany(QuotationCPAttention::class, 'quotation_id', 'id');
+    }
 }

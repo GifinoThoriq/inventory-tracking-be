@@ -394,7 +394,10 @@ class QuotationController extends Controller
                     'customer_firm_id' => $quotation->customer_data->customer_firm_id,
                     'loyal_customer_program_id' => $quotation->customer_data->loyal_customer_program_id,
                     'customer_sector_id' => $quotation->customer_data->customer_sector_id,
-                    'contactPerson' => $quotation->customer_data->contactPerson->map(function ($contact) {
+                    'contactPerson' => $quotation->customer_data->contactPerson->map(function ($contact) use ($quotation) {
+                        // Check if this contact is marked as 'attention' in the quotation_cp_attention relationship
+                        $isAttention = $quotation->quotation_cp_attention->contains('cp_id', $contact->id) ? 1 : 0;
+
                         return [
                             'id' => $contact->id,
                             'name' => $contact->name,
@@ -412,6 +415,7 @@ class QuotationController extends Controller
                             'is_pic_company' => $contact->is_pic_company,
                             'loyal_customer_program_id' => $contact->loyal_customer_program_id,
                             'customer_category' => $contact->customerCategory,
+                            'is_attention' => $isAttention,
                         ];
                     }),
                 ] : null,
@@ -655,7 +659,10 @@ class QuotationController extends Controller
                         'customer_firm_id' => $quotation->customer_data->customer_firm_id,
                         'loyal_customer_program_id' => $quotation->customer_data->loyal_customer_program_id,
                         'customer_sector_id' => $quotation->customer_data->customer_sector_id,
-                        'contactPerson' => $quotation->customer_data->contactPerson->map(function ($contact) {
+                        'contactPerson' => $quotation->customer_data->contactPerson->map(function ($contact) use ($quotation) {
+                            // Check if this contact is marked as 'attention' in the quotation_cp_attention relationship
+                            $isAttention = $quotation->quotation_cp_attention->contains('cp_id', $contact->id) ? 1 : 0;
+
                             return [
                                 'id' => $contact->id,
                                 'name' => $contact->name,
@@ -673,6 +680,7 @@ class QuotationController extends Controller
                                 'is_pic_company' => $contact->is_pic_company,
                                 'loyal_customer_program_id' => $contact->loyal_customer_program_id,
                                 'customer_category' => $contact->customerCategory,
+                                'is_attention' => $isAttention,
                             ];
                         }),
                     ] : null,
