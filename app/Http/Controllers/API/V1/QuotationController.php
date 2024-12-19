@@ -219,84 +219,85 @@ class QuotationController extends Controller
                         $revision = null;
                     }
 
-                    foreach ($request->quotation_stack as $qs) {
-                        $bom_quotation_document_path = null;
-                        $bom_contract_rev_path = null;
-                        $total_inventory_price = 0;
+                        foreach ($request->quotation_stack as $qs) {
+                            $bom_quotation_document_path = null;
+                            $bom_contract_rev_path = null;
+                            $total_inventory_price = 0;
 
-                        $quotation_stack = QuotationStack::create([
-                            'quotation_id' => $create_quotation->id,
-                            'stack_slug' => 'S' . $counter,
-                            'name' => $qs['quotation_stack_name'],
-                            'is_active' => $qs['quotation_stack_is_active']
-                        ]);
-
-                        if (isset($qs['quotation_stack_bom_quotation_file'])) {
-                            $attachment = $qs['quotation_stack_bom_quotation_file'];
-                            if ($attachment->isValid()) {
-                                $fileName = $attachment->getClientOriginalName();
-                                $bom_quotation_document_path = $attachment->storeAs(
-                                    "quotation/{$project->project_pid}/{$quotationNo}/{$quotation_stack->stack_slug}/bom-quotation/{$revision}",
-                                    $fileName,
-                                    's3'
-                                );
-                            } else {
-                                Log::error('Invalid project document attachment:', ['file' => $attachment]);
-                            }
-                        }
-
-                        if (isset($qs['quotation_stack_bom_contract_rev_file'])) {
-                            $attachment = $qs['quotation_stack_bom_contract_rev_file'];
-                            if ($attachment->isValid()) {
-                                $fileName = $attachment->getClientOriginalName();
-                                $bom_contract_rev_path = $attachment->storeAs(
-                                    "quotation/{$project->project_pid}/{$quotationNo}/{$quotation_stack->stack_slug}/stack-contract-rev/{$revision}",
-                                    $fileName,
-                                    's3'
-                                );
-                            } else {
-                                Log::error('Invalid project document attachment:', ['file' => $attachment]);
-                            }
-                        }
-
-                        $quotation_stack_bom = new QuotationStackBOM();
-                        $quotation_stack_bom->quotation_stack_id = $quotation_stack->id;
-                        if ($revision == 'R1') {
-                            $quotation_stack_bom->revision_contract = $revision;
-                            $quotation_stack_bom->stack_bom_contract = 'R0';
-                            $quotation_stack_bom->stack_revision_quotation = null;
-                        } else {
-                            $quotation_stack_bom->stack_revision_quotation = $revision;
-                            $quotation_stack_bom->stack_bom_contract = null;
-                            $quotation_stack_bom->revision_contract = null;
-                        }
-                        $quotation_stack_bom->bom_quotation_path = $bom_quotation_document_path;
-                        $quotation_stack_bom->bom_contract_rev_path = $bom_contract_rev_path;
-                        $quotation_stack_bom->total_price = null;
-                        $quotation_stack_bom->save();
-
-                        foreach ($request->quotation_stack_items as $item) {
-                            $invent_item = InventoryItemMapping::where(['inventory_id' => $item['inventory_id'], 'is_default' => 1])->first();
-                            $product_cost = floatval($invent_item->selling_price);
-                            $qty = floatval($item['qty']);
-                            $total_product_cost = $product_cost * $qty;
-                            $total_inventory_price += floatval($total_product_cost);
-
-                            $create_stack_item = QuotationStackItems::create([
-                                'quotation_stack_bom_id' => $quotation_stack_bom->id,
-                                'inventory_id' => $item['inventory_id'],
-                                'qty' => $item['qty'],
-                                'dn_1' => $item['dn_1'],
-                                'dn_2' => $item['dn_2'],
-                                'total_price_per_product' => strval($total_product_cost)
+                            $quotation_stack = QuotationStack::create([
+                                'quotation_id' => $create_quotation->id,
+                                'stack_slug' => 'S' . $counter,
+                                'name' => $qs['quotation_stack_name'],
+                                'is_active' => $qs['quotation_stack_is_active']
                             ]);
+
+                            if (isset($qs['quotation_stack_bom_quotation_file'])) {
+                                $attachment = $qs['quotation_stack_bom_quotation_file'];
+                                if ($attachment->isValid()) {
+                                    $fileName = $attachment->getClientOriginalName();
+                                    $bom_quotation_document_path = $attachment->storeAs(
+                                        "quotation/{$project->project_pid}/{$quotationNo}/{$quotation_stack->stack_slug}/bom-quotation/{$revision}",
+                                        $fileName,
+                                        's3'
+                                    );
+                                } else {
+                                    Log::error('Invalid project document attachment:', ['file' => $attachment]);
+                                }
+                            }
+
+                            if (isset($qs['quotation_stack_bom_contract_rev_file'])) {
+                                $attachment = $qs['quotation_stack_bom_contract_rev_file'];
+                                if ($attachment->isValid()) {
+                                    $fileName = $attachment->getClientOriginalName();
+                                    $bom_contract_rev_path = $attachment->storeAs(
+                                        "quotation/{$project->project_pid}/{$quotationNo}/{$quotation_stack->stack_slug}/stack-contract-rev/{$revision}",
+                                        $fileName,
+                                        's3'
+                                    );
+                                } else {
+                                    Log::error('Invalid project document attachment:', ['file' => $attachment]);
+                                }
+                            }
+
+                            $quotation_stack_bom = new QuotationStackBOM();
+                            $quotation_stack_bom->quotation_stack_id = $quotation_stack->id;
+                            if ($revision == 'R1') {
+                                $quotation_stack_bom->revision_contract = $revision;
+                                $quotation_stack_bom->stack_bom_contract = 'R0';
+                                $quotation_stack_bom->stack_revision_quotation = null;
+                            } else {
+                                $quotation_stack_bom->stack_revision_quotation = $revision;
+                                $quotation_stack_bom->stack_bom_contract = null;
+                                $quotation_stack_bom->revision_contract = null;
+                            }
+                            $quotation_stack_bom->bom_quotation_path = $bom_quotation_document_path;
+                            $quotation_stack_bom->bom_contract_rev_path = $bom_contract_rev_path;
+                            $quotation_stack_bom->total_price = null;
+                            $quotation_stack_bom->save();
+
+                            // $quotation_stack_items = json_decode($request->customer_cp_ids, true);
+                            foreach ($qs['quotation_stack_items'] as $item) {
+                                $invent_item = InventoryItemMapping::where(['inventory_id' => $item['inventory_id'], 'is_default' => 1])->first();
+                                $product_cost = floatval($invent_item->selling_price);
+                                $qty = floatval($item['qty']);
+                                $total_product_cost = $product_cost * $qty;
+                                $total_inventory_price += floatval($total_product_cost);
+
+                                $create_stack_item = QuotationStackItems::create([
+                                    'quotation_stack_bom_id' => $quotation_stack_bom->id,
+                                    'inventory_id' => $item['inventory_id'],
+                                    'qty' => $item['qty'],
+                                    'dn_1' => $item['dn_1'],
+                                    'dn_2' => $item['dn_2'],
+                                    'total_price_per_product' => strval($total_product_cost)
+                                ]);
+                            }
+
+                            $quotation_stack_bom->total_price = $total_inventory_price;
+                            $quotation_stack_bom->save();
+
+                            $counter++;
                         }
-
-                        $quotation_stack_bom->total_price = $total_inventory_price;
-                        $quotation_stack_bom->save();
-
-                        $counter++;
-                    }
                 }
 
                 // $quotation_items_data = [];
