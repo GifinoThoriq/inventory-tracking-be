@@ -194,7 +194,8 @@ class QuotationController extends Controller
 
             if ($create_quotation) {
                 //Create CP Attention
-                foreach ($request->customer_cp_ids as $cp_id) {
+                $customer_cp_ids = json_decode($request->customer_cp_ids, true);
+                foreach ($customer_cp_ids as $cp_id) {
                     QuotationCPAttention::create([
                         'quotation_id' => $create_quotation->id,
                         'cp_id' => $cp_id,
