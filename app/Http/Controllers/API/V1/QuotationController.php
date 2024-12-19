@@ -227,8 +227,8 @@ class QuotationController extends Controller
                         $quotation_stack = QuotationStack::create([
                             'quotation_id' => $create_quotation->id,
                             'stack_slug' => 'S' . $counter,
-                            'name' => $qs['name'],
-                            'is_active' => $qs['is_active']
+                            'name' => $qs['quotation_stack_name'],
+                            'is_active' => $qs['quotation_stack_is_active']
                         ]);
 
                         if (isset($qs['quotation_stack_bom_quotation_file'])) {
