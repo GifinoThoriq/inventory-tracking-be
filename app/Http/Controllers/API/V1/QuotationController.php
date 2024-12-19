@@ -68,7 +68,7 @@ class QuotationController extends Controller
                     }
                 },
             ],
-            'customer_cp_ids' => 'required|array',
+            'customer_cp_ids' => 'required',
             'quotation_type' => 'required|in:automatic,manual',
             'issued_date' => 'required|date_format:Y-m-d',
             'quotation_stack' => 'nullable',
@@ -76,7 +76,7 @@ class QuotationController extends Controller
             'quotation_stack.*.quotation_stack_is_active' => 'required_with:quotation_stack|boolean',
             'quotation_stack.*.quotation_stack_bom_quotation_file' => 'nullable',
             'quotation_stack.*.quotation_stack_bom_contract_rev_file' => 'nullable',
-            'quotation_stack.*.quotation_stack_items' => 'required_with:quotation_stack|array',
+            'quotation_stack.*.quotation_stack_items' => 'required_with:quotation_stack',
             'quotation_stack.*.quotation_stack_items.*.inventory_id' => [
                 'required_with:quotation_stack.*.quotation_stack_items',
                 'string',
