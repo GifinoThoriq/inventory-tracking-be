@@ -96,8 +96,8 @@ class QuotationController extends Controller
                 },
             ],
             'quotation_stack.*.quotation_stack_items.*.qty' => 'required_with:quotation_stack.*.quotation_stack_items|string',
-            'quotation_stack.*.quotation_stack_items.*.dn_1' => 'required_with:quotation_stack.*.quotation_stack_items|string',
-            'quotation_stack.*.quotation_stack_items.*.dn_2' => 'required_with:quotation_stack.*.quotation_stack_items|string',
+            'quotation_stack.*.quotation_stack_items.*.dn_1' => 'nullable|string',
+            'quotation_stack.*.quotation_stack_items.*.dn_2' => 'nullable|string',
         ]);
 
         if ($validator->fails()) {
