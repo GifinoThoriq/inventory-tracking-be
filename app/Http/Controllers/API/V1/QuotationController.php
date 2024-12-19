@@ -1312,4 +1312,211 @@ class QuotationController extends Controller
             return response()->json($response, Response::HTTP_FORBIDDEN);
         }
     }
+
+    public function updateStack(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'stack_id' => 'required|exists:quotation_stack,id',
+            'stack_revision_bom_id' => 'required|exists:quotation_stack_bom_id,id',
+            'quotation_id' => 'required|exists:quotation,id',
+            'edit_type' => 'required|in:edit,revision',
+            'quotation_stack_items' => 'required',
+            'quotation_stack_items.*.inventory_id' => [
+                'required_with:quotation_stack_items',
+                'string',
+                'exists:inventory,id',
+                function ($attribute, $value, $fail) use ($request) {
+                    $inventories = array_column($request->quotation_stack_items, 'inventory_id');
+                    if (count(array_filter($inventories)) !== count(array_unique(array_filter($inventories)))) {
+                        $fail('The ' . $attribute . ' has selected duplicate Inventory.');
+                    }
+                }
+            ],
+            'quotation_stack_items.*.qty' => 'required_with:quotation_stack_items|string',
+            'quotation_stack_items.*.dn_1' => 'nullable|string',
+            'quotation_stack_items.*.dn_2' => 'nullable|string',
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        DB::beginTransaction();
+
+        try {
+            $quotation_stack = QuotationStack::where('id', $request->stack_id)->first();
+            $quotation_stack_bom = QuotationStackBOM::where('id', $request->stack_revision_bom_id)->first();
+            $quotation = Quotation::where('id', $request->quotation_id)->first();
+            $total_inventory_price = 0;
+
+            if ($request->edit_type == 'edit') {
+                $existing_stack_items = QuotationStackItems::where('quotation_stack_bom_id', $request->stack_revision_bom_id)->get()->keyBy('inventory_id');
+                $new_stack_items = $request->quotation_stack_items;
+                $new_stack_items_ids = array_column($new_stack_items, 'inventory_id');
+
+                foreach ($new_stack_items as $item) {
+                    $invent_item = InventoryItemMapping::where(['inventory_id' => $item['inventory_id'], 'is_default' => 1])->first();
+                    $product_cost = floatval($invent_item->selling_price);
+                    $qty = floatval($item['qty']);
+                    $total_product_cost = $product_cost * $qty;
+
+                    $total_inventory_price += floatval($total_product_cost);
+
+                    if ($existing_stack_items->isNotEmpty()) {
+                        if ($existing_stack_items->has($item['inventory_id'])) {
+                            $stackItem = $existing_stack_items->get($item['inventory_id']);
+                            $stackItem->qty = $item['qty'];
+                            $stackItem->dn_1 = $item['dn_1'];
+                            $stackItem->dn_2 = $item['dn_2'];
+                            $stackItem->total_price_per_product = strval($total_product_cost);
+                            $stackItem->save();
+                        } else {
+                            QuotationItems::create([
+                                'quotation_stack_bom_id' => $request->stack_revision_bom_id,
+                                'inventory_id' => $item['inventory_id'],
+                                'qty' => $item['qty'],
+                                'dn_1' => $item['dn_1'],
+                                'dn_2' => $item['dn_2'],
+                                'total_price_per_product' => strval($total_product_cost)
+                            ]);
+                        }
+                    } else {
+                        QuotationItems::create([
+                            'quotation_stack_bom_id' => $request->stack_revision_bom_id,
+                            'inventory_id' => $item['inventory_id'],
+                            'qty' => $item['qty'],
+                            'dn_1' => $item['dn_1'],
+                            'dn_2' => $item['dn_2'],
+                            'total_price_per_product' => strval($total_product_cost)
+                        ]);
+                    }
+                }
+
+                foreach ($existing_stack_items as $existingItem) {
+                    if (!in_array($existingItem->inventory_id, $new_stack_items_ids)) {
+                        $existingItem->delete();
+                    }
+                }
+
+                $quotation_stack_bom->total_price = strval($total_inventory_price);
+                $quotation_stack_bom->save();
+            } else {
+                //Create Quotation Stack BOM
+                $check_project = Project::find($request->project_id);
+
+                if ($check_project) {
+                    $new_revision_contract = null;
+                    $new_stack_revision_quotation = null;
+                    $new_stack_bom_contract = null;
+
+                    if ($check_project->project_category === 'cat_awarded') {
+                        // Get the previous BOM
+                        $previous_bom = QuotationStackBOM::where('id', $request->stack_revision_bom_id)->first();
+
+                        if ($previous_bom) {
+                            if ($previous_bom->revision_contract) {
+                                preg_match('/R(\d+)/', $previous_bom->revision_contract, $matches);
+                                $current_revision = isset($matches[1]) ? intval($matches[1]) : 0;
+                                $new_revision_contract = 'R' . ($current_revision + 1);
+                            } else {
+                                $new_revision_contract = 'R1';
+                            }
+
+                            if ($previous_bom->stack_revision_quotation) {
+                                $new_stack_revision_quotation = $previous_bom->stack_revision_quotation;
+                                $new_stack_bom_contract = $new_stack_revision_quotation . '-R';
+                            } else {
+                                // If no stack_revision_quotation, keep everything null
+                                $new_stack_revision_quotation = null;
+                                $new_stack_bom_contract = null;
+                            }
+                        }
+                    } else {
+                        // For non-awarded projects, handle stack_revision_quotation incrementally
+                        $latest_bom = QuotationStackBOM::where('id', $request->stack_revision_bom_id)->first();
+
+                        if ($latest_bom) {
+                            if ($latest_bom->stack_revision_quotation) {
+                                // Increment alphabetic part of stack_revision_quotation
+                                preg_match('/R([A-Z])/', $latest_bom->stack_revision_quotation, $matches);
+                                $current_revision = isset($matches[1]) ? $matches[1] : 'A';
+                                $new_revision = ++$current_revision;
+                                $new_stack_revision_quotation = 'R' . $new_revision;
+                            } else {
+                                $new_stack_revision_quotation = 'RA';
+                            }
+                        } else {
+                            $new_stack_revision_quotation = 'RA';
+                        }
+                    }
+
+                    // Create a new Quotation Stack BOM
+                    $new_stack_quotation_bom = QuotationStackBOM::create([
+                        'quotation_stack_id' => $request->stack_id,
+                        'bom_quotation_path' => null,
+                        'stack_revision_quotation' => $new_stack_revision_quotation,
+                        'stack_bom_contract' => $new_stack_bom_contract,
+                        'bom_contract_rev_path' => null,
+                        'revision_contract' => $new_revision_contract,
+                        'total_price' => '0',
+                    ]);
+                }
+
+                $new_stack_items = $request->quotation_stack_items;
+
+                foreach ($new_stack_items as $item) {
+                    $invent_item = InventoryItemMapping::where(['inventory_id' => $item['inventory_id'], 'is_default' => 1])->first();
+                    $product_cost = floatval($invent_item->selling_price);
+                    $qty = floatval($item['qty']);
+                    $total_product_cost = $product_cost * $qty;
+
+                    $total_inventory_price += floatval($total_product_cost);
+
+                    QuotationItems::create([
+                        'quotation_stack_bom_id' => $new_stack_quotation_bom->id,
+                        'inventory_id' => $item['inventory_id'],
+                        'qty' => $item['qty'],
+                        'dn_1' => $item['dn_1'],
+                        'dn_2' => $item['dn_2'],
+                        'total_price_per_product' => strval($total_product_cost)
+                    ]);
+                }
+
+                $new_stack_quotation_bom->update([
+                    'total_price' => strval($total_inventory_price)
+                ]);
+            }
+
+            DB::commit();
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully revised stack.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error("Failed to revised stack: " . $e->getMessage(), [
+                'file' => $e->getFile(),
+                'line' => $e->getLine()
+            ]);
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to revised stack.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
+    }
 }
