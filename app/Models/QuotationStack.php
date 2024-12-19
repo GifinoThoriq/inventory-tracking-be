@@ -28,4 +28,9 @@ class QuotationStack extends Model
     {
         return $this->hasMany(QuotationStackBOM::class, 'quotation_stack_id', 'id');
     }
+
+    public function latest_quotation_bom()
+    {
+        return $this->hasOne(QuotationStackBOM::class, 'quotation_stack_id', 'id')->latest('created_at');
+    }
 }

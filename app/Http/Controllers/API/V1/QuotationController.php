@@ -377,9 +377,9 @@ class QuotationController extends Controller
             'dce_pic.employee',
             'specification',
             'material.material',
-            'quotation'
+            'latest_quotation_revision'
         ])
-            ->whereHas('quotation')
+            ->whereHas('latest_quotation_revision')
             ->orderBy('project_pid', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
 
@@ -402,196 +402,187 @@ class QuotationController extends Controller
                 ];
             });
 
+            $quotation = $project->latest_quotation_revision;
+            $latest_quotation = $quotation ? [
+                'id' => $quotation->id,
+                'quotation_no' => $quotation->quotation_no,
+                'project_id' => $quotation->project_id,
+                'customer' => $quotation->customer_data ? [
+                    'id' => $quotation->customer_data->id,
+                    'name' => $quotation->customer_data->name,
+                    'customer_pid' => $quotation->customer_data->customer_pid,
+                    'email' => $quotation->customer_data->email,
+                    'nib' => $quotation->customer_data->nib,
+                    'phone' => $quotation->customer_data->phone,
+                    'wa_phone' => $quotation->customer_data->wa_phone,
+                    'address' => $quotation->customer_data->address,
+                    'city' => $quotation->customer_data->city,
+                    'province' => $quotation->customer_data->province,
+                    'country' => $quotation->customer_data->country,
+                    'postal_code' => $quotation->customer_data->postal_code,
+                    'website' => $quotation->customer_data->website,
+                    'maps_url' => $quotation->customer_data->maps_url,
+                    'status' => $quotation->customer_data->status,
+                    'type' => $quotation->customer_data->type,
+                    'customer_firm_id' => $quotation->customer_data->customer_firm_id,
+                    'loyal_customer_program_id' => $quotation->customer_data->loyal_customer_program_id,
+                    'customer_sector_id' => $quotation->customer_data->customer_sector_id,
+                    'contactPerson' => $quotation->customer_data->contactPerson->map(function ($contact) {
+                        return [
+                            'id' => $contact->id,
+                            'name' => $contact->name,
+                            'customer_id' => $contact->customer_id,
+                            'cp_pid' => $contact->cp_pid,
+                            'email' => $contact->email,
+                            'nik' => $contact->nik,
+                            'phone' => $contact->phone,
+                            'wa_phone' => $contact->wa_phone,
+                            'address' => $contact->address,
+                            'city' => $contact->city,
+                            'province' => $contact->province,
+                            'country' => $contact->country,
+                            'postal_code' => $contact->postal_code,
+                            'is_pic_company' => $contact->is_pic_company,
+                            'loyal_customer_program_id' => $contact->loyal_customer_program_id,
+                            'customer_category' => $contact->customerCategory,
+                        ];
+                    }),
+                ] : null,
+                'prepared_by' => $quotation->prepared_by_data ? [
+                    'id' => $quotation->prepared_by_data->id,
+                    'name' => $quotation->prepared_by_data->name,
+                ] : null,
+                'revision' => $quotation->revision ?? null,
+                'issued_date' => $quotation->issued_date,
+                'total_price' => $quotation->total_price ?? null,
+                'is_published' => $quotation->is_published,
+                'is_create_quotation_total' => $quotation->is_create_quotation_total,
+                'quotation_items' => $quotation->quotation_items
+                    ? $quotation->quotation_items->map(function ($item) {
+                        $inventory = $item->inventory;
 
-            $quotations = $project->quotation
-                ? $project->quotation->map(function ($quotation) {
-                    return [
-                        'id' => $quotation->id,
-                        'quotation_no' => $quotation->quotation_no,
-                        'project_id' => $quotation->project_id,
-                        'customer' => $quotation->customer_data ? [
-                            'id' => $quotation->customer_data->id,
-                            'name' => $quotation->customer_data->name,
-                            'customer_pid' => $quotation->customer_data->customer_pid,
-                            'email' => $quotation->customer_data->email,
-                            'nib' => $quotation->customer_data->nib,
-                            'phone' => $quotation->customer_data->phone,
-                            'wa_phone' => $quotation->customer_data->wa_phone,
-                            'address' => $quotation->customer_data->address,
-                            'city' => $quotation->customer_data->city,
-                            'province' => $quotation->customer_data->province,
-                            'country' => $quotation->customer_data->country,
-                            'postal_code' => $quotation->customer_data->postal_code,
-                            'website' => $quotation->customer_data->website,
-                            'maps_url' => $quotation->customer_data->maps_url,
-                            'status' => $quotation->customer_data->status,
-                            'type' => $quotation->customer_data->type,
-                            'customer_firm_id' => $quotation->customer_data->customer_firm_id,
-                            'loyal_customer_program_id' => $quotation->customer_data->loyal_customer_program_id,
-                            'customer_sector_id' => $quotation->customer_data->customer_sector_id,
-                            'contactPerson' => $quotation->customer_data->contactPerson->map(function ($contact) {
-                                return [
-                                    'id' => $contact->id,
-                                    'name' => $contact->name,
-                                    'customer_id' => $contact->customer_id,
-                                    'cp_pid' => $contact->cp_pid,
-                                    'email' => $contact->email,
-                                    'nik' => $contact->nik,
-                                    'phone' => $contact->phone,
-                                    'wa_phone' => $contact->wa_phone,
-                                    'address' => $contact->address,
-                                    'city' => $contact->city,
-                                    'province' => $contact->province,
-                                    'country' => $contact->country,
-                                    'postal_code' => $contact->postal_code,
-                                    'is_pic_company' => $contact->is_pic_company,
-                                    'loyal_customer_program_id' => $contact->loyal_customer_program_id,
-                                    'customer_category' => $contact->customerCategory,
-                                ];
-                            }),
-                        ] : null,
-                        'prepared_by' => $quotation->prepared_by_data ? [
-                            'id' => $quotation->prepared_by_data->id,
-                            'name' => $quotation->prepared_by_data->name,
-                        ] : null,
-                        'quotation_type' => $quotation->quotation_type,
-                        'revision' => $quotation->revision ?? null,
-                        'issued_date' => $quotation->issued_date,
-                        'total_price' => $quotation->total_price ?? null,
-                        'is_published' => $quotation->is_published,
-                        'is_create_quotation_total' => $quotation->is_create_quotation_total,
-                        'quotation_items' => $quotation->quotation_items
-                            ? $quotation->quotation_items->map(function ($item) {
-                                $inventory = $item->inventory;
+                        if ($inventory) {
+                            $default_item = $inventory->inventory_items->firstWhere('is_default', 1);
+                            $default_selling_price = $default_item ? $default_item->selling_price : null;
+                            $default_product_cost_2 = $default_item ? $default_item->product_cost_2 : null;
+                            $default_gross_margin = $default_item ? $default_item->gross_margin : null;
 
-                                if ($inventory) {
-                                    $default_item = $inventory->inventory_items->firstWhere('is_default', 1);
-                                    $default_selling_price = $default_item ? $default_item->selling_price : null;
-                                    $default_product_cost_2 = $default_item ? $default_item->product_cost_2 : null;
-                                    $default_gross_margin = $default_item ? $default_item->gross_margin : null;
+                            $inventoryData = [
+                                'id' => $inventory->id,
+                                'code' => $inventory->code,
+                                'alias' => $inventory->alias,
+                                'description' => $inventory->description,
+                                'unit' => $inventory->unit,
+                                'unit_report' => $inventory->unit_report ?? null,
+                                'supplier_product' => $inventory->supplierProduct,
+                                'sub_category' => $inventory->sub_category,
+                                'manufacturer' => $inventory->manufacture,
+                                'price_list' => $inventory->price_list,
+                                'tax' => $inventory->tax,
+                                'inventory_source' => $inventory->inventory_source,
+                                'hs_code' => $inventory->hs_code,
+                                'attachment' => $inventory->attachment,
+                                'status' => $inventory->status,
+                                'total_qty' => $inventory->total_qty,
+                                'default_selling_price' => $default_selling_price,
+                                'default_product_cost_2' => $default_product_cost_2,
+                                'default_gross_margin' => $default_gross_margin,
+                            ];
+                        } else {
+                            $inventoryData = null;
+                        }
 
-                                    $inventoryData = [
-                                        'id' => $inventory->id,
-                                        'code' => $inventory->code,
-                                        'alias' => $inventory->alias,
-                                        'description' => $inventory->description,
-                                        'unit' => $inventory->unit,
-                                        'unit_report' => $inventory->unit_report ?? null,
-                                        'supplier_product' => $inventory->supplierProduct,
-                                        'sub_category' => $inventory->sub_category,
-                                        'manufacturer' => $inventory->manufacture,
-                                        'price_list' => $inventory->price_list,
-                                        'tax' => $inventory->tax,
-                                        'inventory_source' => $inventory->inventory_source,
-                                        'hs_code' => $inventory->hs_code,
-                                        'attachment' => $inventory->attachment,
-                                        'status' => $inventory->status,
-                                        'total_qty' => $inventory->total_qty,
-                                        'default_selling_price' => $default_selling_price,
-                                        'default_product_cost_2' => $default_product_cost_2,
-                                        'default_gross_margin' => $default_gross_margin,
-                                    ];
-                                } else {
-                                    $inventoryData = null;
-                                }
+                        return [
+                            'id' => $item->id,
+                            'quotation_id' => $item->quotation_id,
+                            'inventory' => $inventoryData,
+                            'dn_1' => $item->dn_1,
+                            'dn_2' => $item->dn_2,
+                            'qty' => $item->qty,
+                            'total_price_per_product' => $item->total_price_per_product,
+                        ];
+                    })
+                    : null,
+                'quotation_stack' => $quotation->quotation_stack
+                    ? $quotation->quotation_stack->map(function ($stack) {
+                        return [
+                            'id' => $stack->id,
+                            'quotation_id' => $stack->quotation_id,
+                            'stack_slug' => $stack->stack_slug,
+                            'name' => $stack->name,
+                            'is_active' => $stack->is_active,
+                            'latest_quotation_bom' => $stack->latest_quotation_bom ? [
+                                'id' => $stack->latest_quotation_bom->id,
+                                'quotation_stack_id' => $stack->latest_quotation_bom->quotation_stack_id,
+                                'revision_contract' => $stack->latest_quotation_bom->revision_contract,
+                                'stack_bom_contract' => $stack->latest_quotation_bom->stack_bom_contract,
+                                'stack_revision_quotation' => $stack->latest_quotation_bom->stack_revision_quotation,
+                                'bom_quotation_file' => $stack->latest_quotation_bom->bom_quotation_path ? [
+                                    'id' => null,
+                                    'attachment_path' => $stack->latest_quotation_bom->bom_quotation_path,
+                                    'type' => null,
+                                    'file_name' => basename($stack->latest_quotation_bom->bom_quotation_path),
+                                    'file_url' => Storage::disk('s3')->url($stack->latest_quotation_bom->bom_quotation_path),
+                                ] : null,
+                                'bom_contract_rev_file' => $stack->latest_quotation_bom->bom_contract_rev_path ? [
+                                    'id' => null,
+                                    'attachment_path' => $stack->latest_quotation_bom->bom_contract_rev_path,
+                                    'type' => null,
+                                    'file_name' => basename($stack->latest_quotation_bom->bom_contract_rev_path),
+                                    'file_url' => Storage::disk('s3')->url($stack->latest_quotation_bom->bom_contract_rev_path),
+                                ] : null,
+                                'total_price' => $stack->latest_quotation_bom->total_price,
+                                'quotation_stack_items' => $stack->latest_quotation_bom->quotation_stack_items ?
+                                    $stack->latest_quotation_bom->quotation_stack_items->map(function ($item) {
+                                        $inventory = $item->inventory;
 
-                                return [
-                                    'id' => $item->id,
-                                    'quotation_id' => $item->quotation_id,
-                                    'inventory' => $inventoryData,
-                                    'dn_1' => $item->dn_1,
-                                    'dn_2' => $item->dn_2,
-                                    'qty' => $item->qty,
-                                    'total_price_per_product' => $item->total_price_per_product,
-                                ];
-                            })
-                            : null,
-                        'quotation_stack' => $quotation->quotation_stack
-                            ? $quotation->quotation_stack->map(function ($stack) {
-                                return [
-                                    'id' => $stack->id,
-                                    'quotation_id' => $stack->quotation_id,
-                                    'stack_slug' => $stack->stack_slug,
-                                    'name' => $stack->name,
-                                    'is_active' => $stack->is_active,
-                                    'quotation_stack_bom' => $stack->quotation_stack_bom
-                                        ? $stack->quotation_stack_bom->map(function ($bom) {
-                                            return [
-                                                'id' => $bom->id,
-                                                'quotation_stack_id' => $bom->quotation_stack_id,
-                                                'revision_contract' => $bom->revision_contract,
-                                                'stack_bom_contract' => $bom->stack_bom_contract,
-                                                'stack_revision_quotation' => $bom->stack_revision_quotation,
-                                                'bom_quotation_file' => $bom->bom_quotation_path ? [
-                                                    'id' => null,
-                                                    'attachment_path' => $bom->bom_quotation_path,
-                                                    'type' => null,
-                                                    'file_name' => basename($bom->bom_quotation_path),
-                                                    'file_url' => Storage::disk('s3')->url($bom->bom_quotation_path),
-                                                ] : null,
-                                                'bom_contract_rev_file' => $bom->bom_contract_rev_path ? [
-                                                    'id' => null,
-                                                    'attachment_path' => $bom->bom_contract_rev_path,
-                                                    'type' => null,
-                                                    'file_name' => basename($bom->bom_contract_rev_path),
-                                                    'file_url' => Storage::disk('s3')->url($bom->bom_contract_rev_path),
-                                                ] : null,
-                                                'total_price' => $bom->total_price,
-                                                'quotation_stack_items' => $bom->quotation_stack_items
-                                                    ? $bom->quotation_stack_items->map(function ($item) {
-                                                        $inventory = $item->inventory;
+                                        if ($inventory) {
+                                            $default_item = $inventory->inventory_items->firstWhere('is_default', 1);
+                                            $default_selling_price = $default_item ? $default_item->selling_price : null;
+                                            $default_product_cost_2 = $default_item ? $default_item->product_cost_2 : null;
+                                            $default_gross_margin = $default_item ? $default_item->gross_margin : null;
 
-                                                        if ($inventory) {
-                                                            $default_item = $inventory->inventory_items->firstWhere('is_default', 1);
-                                                            $default_selling_price = $default_item ? $default_item->selling_price : null;
-                                                            $default_product_cost_2 = $default_item ? $default_item->product_cost_2 : null;
-                                                            $default_gross_margin = $default_item ? $default_item->gross_margin : null;
-
-                                                            $inventoryData = [
-                                                                'id' => $inventory->id,
-                                                                'code' => $inventory->code,
-                                                                'alias' => $inventory->alias,
-                                                                'description' => $inventory->description,
-                                                                'unit' => $inventory->unit,
-                                                                'unit_report' => $inventory->unit_report ?? null,
-                                                                'supplier_product' => $inventory->supplierProduct,
-                                                                'sub_category' => $inventory->sub_category,
-                                                                'manufacturer' => $inventory->manufacture,
-                                                                'price_list' => $inventory->price_list,
-                                                                'tax' => $inventory->tax,
-                                                                'inventory_source' => $inventory->inventory_source,
-                                                                'hs_code' => $inventory->hs_code,
-                                                                'attachment' => $inventory->attachment,
-                                                                'status' => $inventory->status,
-                                                                'total_qty' => $inventory->total_qty,
-                                                                'default_selling_price' => $default_selling_price,
-                                                                'default_product_cost_2' => $default_product_cost_2,
-                                                                'default_gross_margin' => $default_gross_margin,
-                                                            ];
-                                                        } else {
-                                                            $inventoryData = null;
-                                                        }
-
-                                                        return [
-                                                            'id' => $item->id,
-                                                            'quotation_stack_bom_id' => $item->quotation_stack_bom_id,
-                                                            'inventory' => $inventoryData,
-                                                            'dn_1' => $item->dn_1,
-                                                            'dn_2' => $item->dn_2,
-                                                            'qty' => $item->qty,
-                                                            'total_price_per_product' => $item->total_price_per_product,
-                                                        ];
-                                                    })
-                                                    : null,
+                                            $inventoryData = [
+                                                'id' => $inventory->id,
+                                                'code' => $inventory->code,
+                                                'alias' => $inventory->alias,
+                                                'description' => $inventory->description,
+                                                'unit' => $inventory->unit,
+                                                'unit_report' => $inventory->unit_report ?? null,
+                                                'supplier_product' => $inventory->supplierProduct,
+                                                'sub_category' => $inventory->sub_category,
+                                                'manufacturer' => $inventory->manufacture,
+                                                'price_list' => $inventory->price_list,
+                                                'tax' => $inventory->tax,
+                                                'inventory_source' => $inventory->inventory_source,
+                                                'hs_code' => $inventory->hs_code,
+                                                'attachment' => $inventory->attachment,
+                                                'status' => $inventory->status,
+                                                'total_qty' => $inventory->total_qty,
+                                                'default_selling_price' => $default_selling_price,
+                                                'default_product_cost_2' => $default_product_cost_2,
+                                                'default_gross_margin' => $default_gross_margin,
                                             ];
-                                        })
-                                        : null,
-                                ];
-                            })
-                            : null,
-                    ];
-                })
-                : null;
+                                        } else {
+                                            $inventoryData = null;
+                                        }
+
+                                        return [
+                                            'id' => $item->id,
+                                            'quotation_stack_bom_id' => $item->quotation_stack_bom_id,
+                                            'inventory' => $inventoryData,
+                                            'dn_1' => $item->dn_1,
+                                            'dn_2' => $item->dn_2,
+                                            'qty' => $item->qty,
+                                            'total_price_per_product' => $item->total_price_per_product,
+                                        ];
+                                    })
+                                    : null,
+                            ] : null,
+                        ];
+                    })
+                    : null,
+            ] : null;
 
             return [
                 'id' => $project->id,
@@ -617,7 +608,7 @@ class QuotationController extends Controller
                 'cluster' => $project->customer_firm,
                 'specification' => $project->specification,
                 'material' => $project->material,
-                'quotation' => $quotations
+                'quotation' => $latest_quotation
             ];
         });
 
@@ -671,122 +662,195 @@ class QuotationController extends Controller
         });
 
         // Map the quotations
-        $quotations = $project->quotation->map(function ($quotation) {
-            return [
-                'id' => $quotation->id,
-                'quotation_no' => $quotation->quotation_no,
-                'project_id' => $quotation->project_id,
-                'customer' => $quotation->customer_data ? [
-                    'id' => $quotation->customer_data->id,
-                    'name' => $quotation->customer_data->name,
-                    'customer_pid' => $quotation->customer_data->customer_pid,
-                    'email' => $quotation->customer_data->email,
-                    'nib' => $quotation->customer_data->nib,
-                    'phone' => $quotation->customer_data->phone,
-                    'wa_phone' => $quotation->customer_data->wa_phone,
-                    'address' => $quotation->customer_data->address,
-                    'city' => $quotation->customer_data->city,
-                    'province' => $quotation->customer_data->province,
-                    'country' => $quotation->customer_data->country,
-                    'postal_code' => $quotation->customer_data->postal_code,
-                    'website' => $quotation->customer_data->website,
-                    'maps_url' => $quotation->customer_data->maps_url,
-                    'status' => $quotation->customer_data->status,
-                    'type' => $quotation->customer_data->type,
-                    'customer_firm_id' => $quotation->customer_data->customer_firm_id,
-                    'loyal_customer_program_id' => $quotation->customer_data->loyal_customer_program_id,
-                    'customer_sector_id' => $quotation->customer_data->customer_sector_id,
-                    'contactPerson' => $quotation->customer_data->contactPerson->map(function ($contact) {
-                        return [
-                            'id' => $contact->id,
-                            'name' => $contact->name,
-                            'customer_id' => $contact->customer_id,
-                            'cp_pid' => $contact->cp_pid,
-                            'email' => $contact->email,
-                            'nik' => $contact->nik,
-                            'phone' => $contact->phone,
-                            'wa_phone' => $contact->wa_phone,
-                            'address' => $contact->address,
-                            'city' => $contact->city,
-                            'province' => $contact->province,
-                            'country' => $contact->country,
-                            'postal_code' => $contact->postal_code,
-                            'is_pic_company' => $contact->is_pic_company,
-                            'loyal_customer_program_id' => $contact->loyal_customer_program_id,
-                            'customer_category' => $contact->customerCategory
-                        ];
-                    }),
-                ] : null,
-                'prepared_by' => $quotation->prepared_by_data ? [
-                    'id' => $quotation->prepared_by_data->id,
-                    'name' => $quotation->prepared_by_data->name
-                ] : null,
-                'quotation_type' => $quotation->quotation_type,
-                'revision' => $quotation->revision,
-                'issued_date' => $quotation->issued_date,
-                'total_price' => $quotation->total_price,
-                'project_document' => [
-                    'id' => null,
-                    'attachment_path' => $quotation->project_document_path,
-                    'type' => null,
-                    'file_name' => basename($quotation->project_document_path, PATHINFO_BASENAME),
-                    'file_url' => Storage::disk('s3')->url($quotation->project_document_path),
-                ],
-                'quotation_items' => $quotation->quotation_items->map(function ($item) {
-                    $inventory = $item->inventory;
-                    $default_item = $inventory->inventory_items->firstWhere('is_default', 1);
-                    $default_selling_price = $default_item ? $default_item->selling_price : null;
-                    $default_product_cost_2 = $default_item ? $default_item->product_cost_2 : null;
-                    $default_gross_margin = $default_item ? $default_item->gross_margin : null;
+        $quotations = $project->quotation
+            ? $project->quotation->map(function ($quotation) {
+                return [
+                    'id' => $quotation->id,
+                    'quotation_no' => $quotation->quotation_no,
+                    'project_id' => $quotation->project_id,
+                    'customer' => $quotation->customer_data ? [
+                        'id' => $quotation->customer_data->id,
+                        'name' => $quotation->customer_data->name,
+                        'customer_pid' => $quotation->customer_data->customer_pid,
+                        'email' => $quotation->customer_data->email,
+                        'nib' => $quotation->customer_data->nib,
+                        'phone' => $quotation->customer_data->phone,
+                        'wa_phone' => $quotation->customer_data->wa_phone,
+                        'address' => $quotation->customer_data->address,
+                        'city' => $quotation->customer_data->city,
+                        'province' => $quotation->customer_data->province,
+                        'country' => $quotation->customer_data->country,
+                        'postal_code' => $quotation->customer_data->postal_code,
+                        'website' => $quotation->customer_data->website,
+                        'maps_url' => $quotation->customer_data->maps_url,
+                        'status' => $quotation->customer_data->status,
+                        'type' => $quotation->customer_data->type,
+                        'customer_firm_id' => $quotation->customer_data->customer_firm_id,
+                        'loyal_customer_program_id' => $quotation->customer_data->loyal_customer_program_id,
+                        'customer_sector_id' => $quotation->customer_data->customer_sector_id,
+                        'contactPerson' => $quotation->customer_data->contactPerson->map(function ($contact) {
+                            return [
+                                'id' => $contact->id,
+                                'name' => $contact->name,
+                                'customer_id' => $contact->customer_id,
+                                'cp_pid' => $contact->cp_pid,
+                                'email' => $contact->email,
+                                'nik' => $contact->nik,
+                                'phone' => $contact->phone,
+                                'wa_phone' => $contact->wa_phone,
+                                'address' => $contact->address,
+                                'city' => $contact->city,
+                                'province' => $contact->province,
+                                'country' => $contact->country,
+                                'postal_code' => $contact->postal_code,
+                                'is_pic_company' => $contact->is_pic_company,
+                                'loyal_customer_program_id' => $contact->loyal_customer_program_id,
+                                'customer_category' => $contact->customerCategory,
+                            ];
+                        }),
+                    ] : null,
+                    'prepared_by' => $quotation->prepared_by_data ? [
+                        'id' => $quotation->prepared_by_data->id,
+                        'name' => $quotation->prepared_by_data->name,
+                    ] : null,
+                    'quotation_type' => $quotation->quotation_type,
+                    'revision' => $quotation->revision ?? null,
+                    'issued_date' => $quotation->issued_date,
+                    'total_price' => $quotation->total_price ?? null,
+                    'is_published' => $quotation->is_published,
+                    'is_create_quotation_total' => $quotation->is_create_quotation_total,
+                    'quotation_items' => $quotation->quotation_items
+                        ? $quotation->quotation_items->map(function ($item) {
+                            $inventory = $item->inventory;
 
-                    $inventoryData = $inventory ? [
-                        'id' => $inventory->id,
-                        'code' => $inventory->code,
-                        'alias' => $inventory->alias,
-                        'description' => $inventory->description,
-                        'unit' => $inventory->unit,
-                        'unit_report' => $inventory->unit_report ?? null,
-                        'supplier_product' => $inventory->supplierProduct,
-                        'sub_category' => $inventory->sub_category,
-                        'manufacturer' => $inventory->manufacture,
-                        'price_list' => $inventory->price_list,
-                        'tax' => $inventory->tax,
-                        'inventory_source' => $inventory->inventory_source,
-                        'hs_code' => $inventory->hs_code,
-                        'attachment' => $inventory->attachment,
-                        'status' => $inventory->status,
-                        'total_qty' => $inventory->total_qty,
-                        'default_selling_price' => $default_selling_price,
-                        'default_product_cost_2' => $default_product_cost_2,
-                        'default_gross_margin' => $default_gross_margin,
-                    ] : null;
+                            if ($inventory) {
+                                $default_item = $inventory->inventory_items->firstWhere('is_default', 1);
+                                $default_selling_price = $default_item ? $default_item->selling_price : null;
+                                $default_product_cost_2 = $default_item ? $default_item->product_cost_2 : null;
+                                $default_gross_margin = $default_item ? $default_item->gross_margin : null;
 
-                    return [
-                        'id' => $item->id,
-                        'quotation_id' => $item->quotation_id,
-                        'inventory' => $inventoryData,
-                        'dn_1' => $item->dn_1,
-                        'dn_2' => $item->dn_2,
-                        'qty' => $item->qty,
-                        'total_price_per_product' => $item->total_price_per_product,
-                    ];
-                }),
-                'quotation_stack' => $quotation->quotation_stack->map(function ($stack) {
-                    return [
-                        'id' => $stack->id,
-                        'quotation_id' => $stack->quotation_id,
-                        'name' => $stack->name,
-                        'stack_file' => [
-                            'id' => null,
-                            'attachment_path' => $stack->stack_file_path,
-                            'type' => null,
-                            'file_name' => basename($stack->stack_file_path, PATHINFO_BASENAME),
-                            'file_url' => Storage::disk('s3')->url($stack->stack_file_path)
-                        ],
-                    ];
-                }),
-            ];
-        });
+                                $inventoryData = [
+                                    'id' => $inventory->id,
+                                    'code' => $inventory->code,
+                                    'alias' => $inventory->alias,
+                                    'description' => $inventory->description,
+                                    'unit' => $inventory->unit,
+                                    'unit_report' => $inventory->unit_report ?? null,
+                                    'supplier_product' => $inventory->supplierProduct,
+                                    'sub_category' => $inventory->sub_category,
+                                    'manufacturer' => $inventory->manufacture,
+                                    'price_list' => $inventory->price_list,
+                                    'tax' => $inventory->tax,
+                                    'inventory_source' => $inventory->inventory_source,
+                                    'hs_code' => $inventory->hs_code,
+                                    'attachment' => $inventory->attachment,
+                                    'status' => $inventory->status,
+                                    'total_qty' => $inventory->total_qty,
+                                    'default_selling_price' => $default_selling_price,
+                                    'default_product_cost_2' => $default_product_cost_2,
+                                    'default_gross_margin' => $default_gross_margin,
+                                ];
+                            } else {
+                                $inventoryData = null;
+                            }
+
+                            return [
+                                'id' => $item->id,
+                                'quotation_id' => $item->quotation_id,
+                                'inventory' => $inventoryData,
+                                'dn_1' => $item->dn_1,
+                                'dn_2' => $item->dn_2,
+                                'qty' => $item->qty,
+                                'total_price_per_product' => $item->total_price_per_product,
+                            ];
+                        })
+                        : null,
+                    'quotation_stack' => $quotation->quotation_stack
+                        ? $quotation->quotation_stack->map(function ($stack) {
+                            return [
+                                'id' => $stack->id,
+                                'quotation_id' => $stack->quotation_id,
+                                'stack_slug' => $stack->stack_slug,
+                                'name' => $stack->name,
+                                'is_active' => $stack->is_active,
+                                'quotation_stack_bom' => $stack->quotation_stack_bom
+                                    ? $stack->quotation_stack_bom->map(function ($bom) {
+                                        return [
+                                            'id' => $bom->id,
+                                            'quotation_stack_id' => $bom->quotation_stack_id,
+                                            'revision_contract' => $bom->revision_contract,
+                                            'stack_bom_contract' => $bom->stack_bom_contract,
+                                            'stack_revision_quotation' => $bom->stack_revision_quotation,
+                                            'bom_quotation_file' => $bom->bom_quotation_path ? [
+                                                'id' => null,
+                                                'attachment_path' => $bom->bom_quotation_path,
+                                                'type' => null,
+                                                'file_name' => basename($bom->bom_quotation_path),
+                                                'file_url' => Storage::disk('s3')->url($bom->bom_quotation_path),
+                                            ] : null,
+                                            'bom_contract_rev_file' => $bom->bom_contract_rev_path ? [
+                                                'id' => null,
+                                                'attachment_path' => $bom->bom_contract_rev_path,
+                                                'type' => null,
+                                                'file_name' => basename($bom->bom_contract_rev_path),
+                                                'file_url' => Storage::disk('s3')->url($bom->bom_contract_rev_path),
+                                            ] : null,
+                                            'total_price' => $bom->total_price,
+                                            'quotation_stack_items' => $bom->quotation_stack_items
+                                                ? $bom->quotation_stack_items->map(function ($item) {
+                                                    $inventory = $item->inventory;
+
+                                                    if ($inventory) {
+                                                        $default_item = $inventory->inventory_items->firstWhere('is_default', 1);
+                                                        $default_selling_price = $default_item ? $default_item->selling_price : null;
+                                                        $default_product_cost_2 = $default_item ? $default_item->product_cost_2 : null;
+                                                        $default_gross_margin = $default_item ? $default_item->gross_margin : null;
+
+                                                        $inventoryData = [
+                                                            'id' => $inventory->id,
+                                                            'code' => $inventory->code,
+                                                            'alias' => $inventory->alias,
+                                                            'description' => $inventory->description,
+                                                            'unit' => $inventory->unit,
+                                                            'unit_report' => $inventory->unit_report ?? null,
+                                                            'supplier_product' => $inventory->supplierProduct,
+                                                            'sub_category' => $inventory->sub_category,
+                                                            'manufacturer' => $inventory->manufacture,
+                                                            'price_list' => $inventory->price_list,
+                                                            'tax' => $inventory->tax,
+                                                            'inventory_source' => $inventory->inventory_source,
+                                                            'hs_code' => $inventory->hs_code,
+                                                            'attachment' => $inventory->attachment,
+                                                            'status' => $inventory->status,
+                                                            'total_qty' => $inventory->total_qty,
+                                                            'default_selling_price' => $default_selling_price,
+                                                            'default_product_cost_2' => $default_product_cost_2,
+                                                            'default_gross_margin' => $default_gross_margin,
+                                                        ];
+                                                    } else {
+                                                        $inventoryData = null;
+                                                    }
+
+                                                    return [
+                                                        'id' => $item->id,
+                                                        'quotation_stack_bom_id' => $item->quotation_stack_bom_id,
+                                                        'inventory' => $inventoryData,
+                                                        'dn_1' => $item->dn_1,
+                                                        'dn_2' => $item->dn_2,
+                                                        'qty' => $item->qty,
+                                                        'total_price_per_product' => $item->total_price_per_product,
+                                                    ];
+                                                })
+                                                : null,
+                                        ];
+                                    })
+                                    : null,
+                            ];
+                        })
+                        : null,
+                ];
+            })
+            : null;
 
         $data = [
             'id' => $project->id,
