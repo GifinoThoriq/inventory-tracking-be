@@ -1319,7 +1319,7 @@ class QuotationController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'stack_id' => 'required|exists:quotation_stack,id',
-            'stack_revision_bom_id' => 'required|exists:quotation_stack_bom_id,id',
+            'stack_revision_bom_id' => 'required|exists:quotation_stack_bom,id',
             'quotation_id' => 'required|exists:quotation,id',
             'edit_type' => 'required|in:edit,revision',
             'bom_quotation_file' => 'nullable',
