@@ -1547,7 +1547,7 @@ class QuotationController extends Controller
                     ]);
                 }
 
-                $new_stack_items = $request->quotation_stack_items;
+                $new_stack_items = json_decode($request->quotation_stack_items, true);
 
                 foreach ($new_stack_items as $item) {
                     $invent_item = InventoryItemMapping::where(['inventory_id' => $item['inventory_id'], 'is_default' => 1])->first();
