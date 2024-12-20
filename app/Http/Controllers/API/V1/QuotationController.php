@@ -1321,6 +1321,8 @@ class QuotationController extends Controller
             'stack_id' => 'required|exists:quotation_stack,id',
             'stack_revision_bom_id' => 'required|exists:quotation_stack_bom,id',
             'quotation_id' => 'required|exists:quotation,id',
+            'name' => 'required|string',
+            'is_active' => 'required|boolean',
             'edit_type' => 'required|in:edit,revision',
             'bom_quotation_file' => 'nullable',
             'bom_contract_rev_file' => 'nullable',
@@ -1356,6 +1358,10 @@ class QuotationController extends Controller
 
         try {
             $quotation_stack = QuotationStack::where('id', $request->stack_id)->first();
+            $quotation_stack->name = $request->name;
+            $quotation_stack->is_active = $request->is_active;
+            $quotation_stack->save();
+
             $quotation_stack_bom = QuotationStackBOM::where('id', $request->stack_revision_bom_id)->first();
             $quotation = Quotation::where('id', $request->quotation_id)->first();
             $project = Project::where('id', $quotation->project_id)->first();
@@ -1456,7 +1462,7 @@ class QuotationController extends Controller
 
             } else {
                 //Create Quotation Stack BOM
-                $check_project = Project::find($request->project_id);
+                $check_project = Project::find($quotation->project_id);
 
                 if ($check_project) {
                     $bom_quotation_path = null;
