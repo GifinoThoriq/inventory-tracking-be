@@ -30,4 +30,9 @@ class QuotationStackItems extends Model
     {
         return $this->belongsTo(QuotationStackBOM::class, 'quotation_stack_bom_id', 'id');
     }
+
+    public function inventory()
+    {
+        return $this->belongsTo(Inventory::class, 'inventory_id', 'id');
+    }
 }
