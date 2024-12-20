@@ -1315,7 +1315,7 @@ class QuotationController extends Controller
         }
     }
 
-    public function updateStack(Request $request)
+    public function updateStackItem(Request $request)
     {
         $validator = Validator::make($request->all(), [
             'stack_id' => 'required|exists:quotation_stack,id',
