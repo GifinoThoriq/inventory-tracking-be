@@ -1489,7 +1489,7 @@ class QuotationController extends Controller
                                 $new_stack_bom_contract = $new_stack_revision_quotation . '-R';
                             } else {
                                 $new_stack_revision_quotation = null;
-                                $new_stack_bom_contract = null;
+                                $new_stack_bom_contract = $previous_bom->stack_bom_contract;
                             }
                         }
                     } else {
