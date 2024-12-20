@@ -1563,7 +1563,7 @@ class QuotationController extends Controller
 
                     $total_inventory_price += floatval($total_product_cost);
 
-                    QuotationItems::create([
+                    QuotationStackItems::create([
                         'quotation_stack_bom_id' => $new_stack_quotation_bom->id,
                         'inventory_id' => $item['inventory_id'],
                         'qty' => $item['qty'],
