@@ -332,6 +332,138 @@ class QuotationController extends Controller
         }
     }
 
+    public function createQuotationTotal(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'quotation_id' => 'required|exists:quotation,id',
+            'selected_stack_ids' => 'required|array'
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        DB::beginTransaction();
+
+        try {
+            $quotation = Quotation::where('id', $request->quotation_id)->first();
+            $check_project = Project::find($request->project_id);
+
+            if ($check_project) {
+                if ($check_project->project_category === 'cat_awarded') {
+                    $revision = 'R0';
+                } else {
+                    $revision = 'RA';
+                }
+            } else {
+                Log::error('Project not found with ID:', ['project_id' => $request->project_id]);
+                $revision = null;
+            }
+
+            if (!empty($request->selected_stack_ids)) {
+                $mergedItems = collect();
+
+                foreach ($request->selected_stack_ids as $stack_id) {
+                    $stack = QuotationStack::where('id', $stack_id)->first();
+                    $latest_stack_revision = QuotationStackBOM::where('quotation_stack_id', $stack->id)
+                        ->orderBy('created_at', 'desc')
+                        ->first();
+                    $stack_items = QuotationStackItems::where('quotation_stack_bom_id', $latest_stack_revision->id)->get();
+
+                    foreach ($stack_items as $item) {
+                        $existingItem = $mergedItems->firstWhere('inventory_id', $item->inventory_id);
+
+                        if ($existingItem) {
+                            // Update qty and total_price_per_product
+                            $existingItem['qty'] = floatval($existingItem['qty']) + floatval($item->qty);
+                            $existingItem['total_price_per_product'] = floatval($existingItem['total_price_per_product']) + floatval($item->total_price_per_product);
+                        } else {
+                            // Add new item to the collection
+                            $mergedItems->push([
+                                'inventory_id' => $item->inventory_id,
+                                'dn_1' => $item->dn_1,
+                                'dn_2' => $item->dn_2,
+                                'qty' => floatval($item->qty),
+                                'total_price_per_product' => floatval($item->total_price_per_product),
+                            ]);
+                        }
+                    }
+                }
+
+                //Create Quotation Items
+                if ($mergedItems->isNotEmpty()) {
+                    $total_price = 0;
+                    foreach ($mergedItems as $item) {
+                        $total_price += $item['total_price_per_product'];
+                        QuotationItems::create([
+                            'quotation_id' => $quotation->id,
+                            'inventory_id' => $item['inventory_id'],
+                            'dn_1' => $item['dn_1'],
+                            'dn_2' => $item['dn_2'],
+                            'qty' => strval($item['qty']),
+                            'total_price_per_product' => strval($item['total_price_per_product']),
+                        ]);
+                    }
+
+                    $quotation->revision = $revision;
+                    $quotation->total_price = strval($total_price);
+                    $quotation->is_create_quotation_total = 1;
+                    $quotation->save();
+
+                } else {
+                    $response = [
+                        'data' => '',
+                        'meta' => [
+                            'message' => 'Failed to merge selected stack items.',
+                            'status_code' => Response::HTTP_BAD_REQUEST
+                        ]
+                    ];
+                    return response()->json($response, Response::HTTP_BAD_REQUEST);
+                }
+            } else {
+                $response = [
+                    'data' => '',
+                    'meta' => [
+                        'message' => 'No stack selected.',
+                        'status_code' => Response::HTTP_BAD_REQUEST
+                    ]
+                ];
+                return response()->json($response, Response::HTTP_BAD_REQUEST);
+            }
+
+            DB::commit();
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully create new quotation.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        } catch (Exception $e) {
+            DB::rollBack();
+            Log::error("Failed to add new quotation: " . $e->getMessage(), [
+                'file' => $e->getFile(),
+                'line' => $e->getLine()
+            ]);
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Failed to add new quotation.',
+                    'status_code' => Response::HTTP_FORBIDDEN
+                ]
+            ];
+            return response()->json($response, Response::HTTP_FORBIDDEN);
+        }
+    }
+
     public function getAllQuotation(Request $request)
     {
         $perPage = $request->query('per_page', 10);
@@ -1383,7 +1515,6 @@ class QuotationController extends Controller
 
                         $quotation_stack_bom->bom_quotation_path = $bom_quotation_path;
                         $quotation_stack_bom->save();
-
                     } else {
                         Log::error('Invalid project document attachment:', ['file' => $attachment]);
                     }
@@ -1403,7 +1534,6 @@ class QuotationController extends Controller
 
                         $quotation_stack_bom->bom_contract_rev_path = $bom_contract_rev_path;
                         $quotation_stack_bom->save();
-
                     } else {
                         Log::error('Invalid project document attachment:', ['file' => $attachment]);
                     }
@@ -1459,7 +1589,6 @@ class QuotationController extends Controller
 
                 $quotation_stack_bom->total_price = strval($total_inventory_price);
                 $quotation_stack_bom->save();
-
             } else {
                 //Create Quotation Stack BOM
                 $check_project = Project::find($quotation->project_id);
