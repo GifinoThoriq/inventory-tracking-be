@@ -140,7 +140,14 @@ class QuotationController extends Controller
                 }
             } else {
                 Log::error('Project not found with ID:', ['project_id' => $request->project_id]);
-                $revision = null;
+                $response = [
+                    'data' => '',
+                    'meta' => [
+                        'message' => 'Failed to add new quotation. Choosen Project not Found',
+                        'status_code' => Response::HTTP_BAD_REQUEST
+                    ]
+                ];
+                return response()->json($response, Response::HTTP_BAD_REQUEST);
             }
 
             $project = Project::where('id', $request->project_id)->first();
@@ -1013,7 +1020,7 @@ class QuotationController extends Controller
                     }
                 },
             ],
-            'customer_cp_ids_new' => 'nullable|array',
+            'customer_cp_ids_new' => 'nullable',
             'issued_date' => 'required|date_format:Y-m-d',
             'quotation_stack_deleted_ids' => 'nullable',
             'quotation_stack' => 'nullable',
@@ -1256,7 +1263,6 @@ class QuotationController extends Controller
             }
 
             $employee = Employee::where('user_id', $this->user->id)->first();
-            $total_inventory_price = 0;
 
             if ($request->edit_type == 'edit') {
             } else {
