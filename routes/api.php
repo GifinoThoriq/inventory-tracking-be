@@ -156,6 +156,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('create/quotation-total', [QuotationController::class, 'createQuotationTotal']);
     Route::get('all-quotation', [QuotationController::class, 'getAllQuotation']);
     Route::get('quotation/{id}', [QuotationController::class, 'getQuotationByProject']);
+    Route::get('publish-quotation/{id}', [QuotationController::class, 'publishQuotation']);
     Route::post('update-quotation', [QuotationController::class, 'updateQuotation']);
     Route::post('update/stack-item', [QuotationController::class, 'updateStackItem']);
 

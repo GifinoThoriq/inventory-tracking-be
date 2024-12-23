@@ -1002,6 +1002,34 @@ class QuotationController extends Controller
         return response()->json($response, Response::HTTP_OK);
     }
 
+    public function publishQuotation($id)
+    {
+        $quotation = Quotation::where('id', $id)->first();
+        if ($quotation) {
+            $quotation->is_published = 1;
+            $quotation->save();
+
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully publish quotation.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+
+        } else {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Quotation not found.',
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+    }
+
     public function updateQuotation(Request $request)
     {
         $validator = Validator::make($request->all(), [
@@ -1315,6 +1343,7 @@ class QuotationController extends Controller
                 $quotation->revision = $revision;
                 $quotation->prepared_by = $employee->id;
                 $quotation->is_create_quotation_total = 1;
+                $quotation->is_published = 0;
                 $quotation->save();
             }
 
