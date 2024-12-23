@@ -16,7 +16,8 @@ class QuotationStack extends Model
         'quotation_id',
         'stack_slug',
         'name',
-        'is_active'
+        'is_active',
+        'is_used_for_quotation'
     ];
 
     protected $hidden = [

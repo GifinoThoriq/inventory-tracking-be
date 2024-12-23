@@ -5,6 +5,7 @@ namespace App\Http\Controllers\API\V1;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\Employee;
+use App\Models\Inventory;
 use App\Models\InventoryItemMapping;
 use App\Models\POInventory;
 use App\Models\Project;
@@ -354,18 +355,13 @@ class QuotationController extends Controller
 
         try {
             $quotation = Quotation::where('id', $request->quotation_id)->first();
-            $check_project = Project::find($request->project_id);
+            $existingItemsToDelete = QuotationItems::where('quotation_id', $quotation->id)->exists();
 
-            if ($check_project) {
-                if ($check_project->project_category === 'cat_awarded') {
-                    $revision = 'R0';
-                } else {
-                    $revision = 'RA';
-                }
-            } else {
-                Log::error('Project not found with ID:', ['project_id' => $request->project_id]);
-                $revision = null;
+            if ($existingItemsToDelete) {
+                QuotationItems::where('quotation_id', $quotation->id)->delete();
             }
+
+            $responseItems = [];
 
             if (!empty($request->selected_stack_ids)) {
                 $mergedItems = collect();
@@ -395,6 +391,8 @@ class QuotationController extends Controller
                             ]);
                         }
                     }
+                    $stack->is_used_for_quotation = 1;
+                    $stack->save();
                 }
 
                 //Create Quotation Items
@@ -402,7 +400,7 @@ class QuotationController extends Controller
                     $total_price = 0;
                     foreach ($mergedItems as $item) {
                         $total_price += $item['total_price_per_product'];
-                        QuotationItems::create([
+                        $create_items = QuotationItems::create([
                             'quotation_id' => $quotation->id,
                             'inventory_id' => $item['inventory_id'],
                             'dn_1' => $item['dn_1'],
@@ -410,13 +408,46 @@ class QuotationController extends Controller
                             'qty' => strval($item['qty']),
                             'total_price_per_product' => strval($item['total_price_per_product']),
                         ]);
+
+                        $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'inventoryInstallation'])
+                            ->find($create_items->inventory_id);
+                        $default_item = $inventory->inventory_items->firstWhere('is_default', 1);
+                        $default_selling_price = $default_item ? $default_item->selling_price : null;
+                        $default_product_cost_2 = $default_item ? $default_item->product_cost_2 : null;
+                        $default_gross_margin = $default_item ? $default_item->gross_margin : null;
+
+                        $responseItems[] = [
+                            'inventory' => [
+                                'id' => $inventory->id,
+                                'code' => $inventory->code,
+                                'alias' => $inventory->alias,
+                                'description' => $inventory->description,
+                                'unit' => $inventory->unit,
+                                'unit_report' => $inventory->unit_report ?? null,
+                                'supplier_product' => $inventory->supplierProduct,
+                                'sub_category' => $inventory->sub_category,
+                                'manufacturer' => $inventory->manufacture,
+                                'price_list' => $inventory->price_list,
+                                'tax' => $inventory->tax,
+                                'inventory_source' => $inventory->inventory_source,
+                                'hs_code' => $inventory->hs_code,
+                                'attachment' => $inventory->attachment,
+                                'status' => $inventory->status,
+                                'total_qty' => $inventory->total_qty,
+                                'default_selling_price' => $default_selling_price,
+                                'default_product_cost_2' => $default_product_cost_2,
+                                'default_gross_margin' => $default_gross_margin,
+                            ],
+                            'dn_1' => $create_items->dn_1,
+                            'dn_2' => $create_items->dn_2,
+                            'qty' => $create_items->qty,
+                            'total_price_per_product' => $create_items->total_price_per_product,
+                        ];
                     }
 
-                    $quotation->revision = $revision;
                     $quotation->total_price = strval($total_price);
                     $quotation->is_create_quotation_total = 1;
                     $quotation->save();
-
                 } else {
                     $response = [
                         'data' => '',
@@ -440,9 +471,9 @@ class QuotationController extends Controller
 
             DB::commit();
             $response = [
-                'data' => '',
+                'data' => $responseItems,
                 'meta' => [
-                    'message' => 'Successfully create new quotation.',
+                    'message' => 'Successfully create new quotation total.',
                     'status_code' => Response::HTTP_OK
                 ]
             ];
