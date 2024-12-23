@@ -434,6 +434,7 @@ class QuotationController extends Controller
                                 'attachment' => $inventory->attachment,
                                 'status' => $inventory->status,
                                 'total_qty' => $inventory->total_qty,
+                                'installation' => $inventory->inventoryInstallation,
                                 'default_selling_price' => $default_selling_price,
                                 'default_product_cost_2' => $default_product_cost_2,
                                 'default_gross_margin' => $default_gross_margin,
@@ -446,7 +447,6 @@ class QuotationController extends Controller
                     }
 
                     $quotation->total_price = strval($total_price);
-                    $quotation->is_create_quotation_total = 1;
                     $quotation->save();
                 } else {
                     $response = [
