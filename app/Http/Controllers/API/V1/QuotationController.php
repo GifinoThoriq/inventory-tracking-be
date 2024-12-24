@@ -619,6 +619,7 @@ class QuotationController extends Controller
                             'stack_slug' => $stack->stack_slug,
                             'name' => $stack->name,
                             'is_active' => $stack->is_active,
+                            'is_used_for_quotation' => $stack->is_used_for_quotation,
                             'latest_quotation_bom' => $stack->latest_quotation_bom ? [
                                 'id' => $stack->latest_quotation_bom->id,
                                 'quotation_stack_id' => $stack->latest_quotation_bom->quotation_stack_id,
@@ -887,6 +888,7 @@ class QuotationController extends Controller
                                 'stack_slug' => $stack->stack_slug,
                                 'name' => $stack->name,
                                 'is_active' => $stack->is_active,
+                                'is_used_for_quotation' => $stack->is_used_for_quotation,
                                 'quotation_stack_bom' => $stack->quotation_stack_bom
                                     ? $stack->quotation_stack_bom->map(function ($bom) {
                                         return [
@@ -1606,13 +1608,15 @@ class QuotationController extends Controller
                 $quotation_stack_bom->save();
 
                 // Recalculate the total price for the Quotation
-                $total_price = QuotationItems::where('quotation_id', $quotation->id)
-                    ->get()
-                    ->sum(fn($item) => (float)$item->total_price_per_product); // Convert to float for summation
+                if ($check_quotation_items && $quotation_stack->is_used_for_quotation == 1) {
+                    $total_price = QuotationItems::where('quotation_id', $quotation->id)
+                        ->get()
+                        ->sum(fn($item) => (float)$item->total_price_per_product); // Convert to float for summation
 
-                // Update the Quotation table
-                $quotation->total_price = (string)$total_price;
-                $quotation->save();
+                    // Update the Quotation table
+                    $quotation->total_price = (string)$total_price;
+                    $quotation->save();
+                }
             } else {
                 //Create Quotation Stack BOM
                 $check_project = Project::find($quotation->project_id);
@@ -1754,13 +1758,16 @@ class QuotationController extends Controller
                     'total_price' => strval($total_inventory_price)
                 ]);
 
-                $total_price = QuotationItems::where('quotation_id', $quotation->id)
-                    ->get()
-                    ->sum(fn($item) => (float)$item->total_price_per_product); // Convert to float for summation
+                // Recalculate the total price for the Quotation
+                if ($check_quotation_items && $quotation_stack->is_used_for_quotation == 1) {
+                    $total_price = QuotationItems::where('quotation_id', $quotation->id)
+                        ->get()
+                        ->sum(fn($item) => (float)$item->total_price_per_product); // Convert to float for summation
 
-                // Update the Quotation table
-                $quotation->total_price = (string)$total_price;
-                $quotation->save();
+                    // Update the Quotation table
+                    $quotation->total_price = (string)$total_price;
+                    $quotation->save();
+                }
             }
 
             DB::commit();
