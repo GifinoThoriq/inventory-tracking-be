@@ -1019,7 +1019,6 @@ class QuotationController extends Controller
                 ]
             ];
             return response()->json($response, Response::HTTP_OK);
-
         } else {
             $response = [
                 'data' => '',
@@ -1424,6 +1423,8 @@ class QuotationController extends Controller
             $project = Project::where('id', $quotation->project_id)->first();
             $total_inventory_price = 0;
 
+            $check_quotation_items = QuotationItems::where('quotation_id', $quotation->id)->exists();
+
             if ($request->edit_type == 'edit') {
                 //Check updated file
                 if ($request->bom_quotation_file != null || $request->bom_quotation_file != '') {
@@ -1479,13 +1480,29 @@ class QuotationController extends Controller
                     if ($existing_stack_items->isNotEmpty()) {
                         if ($existing_stack_items->has($item['inventory_id'])) {
                             $stackItem = $existing_stack_items->get($item['inventory_id']);
+                            $original_qty = floatval($stackItem->qty);
                             $stackItem->qty = $item['qty'];
                             $stackItem->dn_1 = $item['dn_1'];
                             $stackItem->dn_2 = $item['dn_2'];
                             $stackItem->total_price_per_product = strval($total_product_cost);
                             $stackItem->save();
+
+                            if ($check_quotation_items && $quotation_stack->is_used_for_quotation == 1) {
+                                // Update QuotationItems qty and recalculate total price
+                                $quotation_item = QuotationItems::where('quotation_id', $quotation->id)
+                                    ->where('inventory_id', $item['inventory_id'])
+                                    ->first();
+
+                                if ($quotation_item) {
+                                    $quotationItemQty = floatval($quotation_item->qty);
+                                    $new_qty = ($quotationItemQty - $original_qty) + floatval($item['qty']);
+                                    $quotation_item->qty = strval($new_qty);
+                                    $quotation_item->total_price_per_product = strval($product_cost * floatval($quotation_item->qty));
+                                    $quotation_item->save();
+                                }
+                            }
                         } else {
-                            QuotationItems::create([
+                            QuotationStackItems::create([
                                 'quotation_stack_bom_id' => $request->stack_revision_bom_id,
                                 'inventory_id' => $item['inventory_id'],
                                 'qty' => $item['qty'],
@@ -1493,9 +1510,32 @@ class QuotationController extends Controller
                                 'dn_2' => $item['dn_2'],
                                 'total_price_per_product' => strval($total_product_cost)
                             ]);
+
+                            if ($check_quotation_items && $quotation_stack->is_used_for_quotation == 1) {
+                                $quotation_item = QuotationItems::where('quotation_id', $quotation->id)
+                                    ->where('inventory_id', $item['inventory_id'])
+                                    ->first();
+
+                                if ($quotation_item) {
+                                    $quotationItemQty = floatval($quotation_item->qty);
+                                    $new_qty = $quotationItemQty + floatval($item['qty']);
+                                    $quotation_item->qty = strval($new_qty);
+                                    $quotation_item->total_price_per_product = strval($product_cost * floatval($quotation_item->qty));
+                                    $quotation_item->save();
+                                } else {
+                                    QuotationItems::create([
+                                        'quotation_id' => $quotation->id,
+                                        'inventory_id' => $item['inventory_id'],
+                                        'qty' => $item['qty'],
+                                        'dn_1' => $item['dn_1'],
+                                        'dn_2' => $item['dn_2'],
+                                        'total_price_per_product' => strval($total_product_cost),
+                                    ]);
+                                }
+                            }
                         }
                     } else {
-                        QuotationItems::create([
+                        QuotationStackItems::create([
                             'quotation_stack_bom_id' => $request->stack_revision_bom_id,
                             'inventory_id' => $item['inventory_id'],
                             'qty' => $item['qty'],
@@ -1503,17 +1543,76 @@ class QuotationController extends Controller
                             'dn_2' => $item['dn_2'],
                             'total_price_per_product' => strval($total_product_cost)
                         ]);
+
+                        if ($check_quotation_items && $quotation_stack->is_used_for_quotation == 1) {
+                            $quotation_item = QuotationItems::where('quotation_id', $quotation->id)
+                                ->where('inventory_id', $item['inventory_id'])
+                                ->first();
+
+                            if ($quotation_item) {
+                                $quotationItemQty = floatval($quotation_item->qty);
+                                $new_qty = $quotationItemQty + floatval($item['qty']);
+                                $quotation_item->qty = strval($new_qty);
+                                $quotation_item->total_price_per_product = strval($product_cost * floatval($quotation_item->qty));
+                                $quotation_item->save();
+                            } else {
+                                QuotationItems::create([
+                                    'quotation_id' => $quotation->id,
+                                    'inventory_id' => $item['inventory_id'],
+                                    'qty' => $item['qty'],
+                                    'dn_1' => $item['dn_1'],
+                                    'dn_2' => $item['dn_2'],
+                                    'total_price_per_product' => strval($total_product_cost),
+                                ]);
+                            }
+                        }
                     }
                 }
 
                 foreach ($existing_stack_items as $existingItem) {
                     if (!in_array($existingItem->inventory_id, $new_stack_items_ids)) {
+                        if ($check_quotation_items && $quotation_stack->is_used_for_quotation == 1) {
+                            // Fetch the existing record in QuotationItems
+                            $quotationItem = QuotationItems::where('quotation_id', $quotation->id)
+                                ->where('inventory_id', $existingItem->inventory_id)
+                                ->first();
+
+                            if ($quotationItem) {
+                                // Calculate the new qty by subtracting the qty from the current stack
+                                $new_qty = max(0, floatval($quotationItem->qty) - floatval($existingItem->qty)); // Ensure qty doesn't go negative
+
+                                if ($new_qty > 0) {
+                                    $inventoryItem = InventoryItemMapping::where('inventory_id', $existingItem->inventory_id)
+                                        ->where('is_default', 1)
+                                        ->first();
+
+                                    $new_total_price = floatval($inventoryItem->selling_price) * $new_qty;
+                                    // Update the qty in QuotationItems
+                                    $quotationItem->qty = strval($new_qty);
+                                    $quotationItem->total_price_per_product = strval($new_total_price);
+                                    $quotationItem->save();
+                                } else {
+                                    // Delete the QuotationItems entry if the resulting qty is 0
+                                    $quotationItem->delete();
+                                }
+                            }
+                        }
+
                         $existingItem->delete();
                     }
                 }
 
                 $quotation_stack_bom->total_price = strval($total_inventory_price);
                 $quotation_stack_bom->save();
+
+                // Recalculate the total price for the Quotation
+                $total_price = QuotationItems::where('quotation_id', $quotation->id)
+                    ->get()
+                    ->sum(fn($item) => (float)$item->total_price_per_product); // Convert to float for summation
+
+                // Update the Quotation table
+                $quotation->total_price = (string)$total_price;
+                $quotation->save();
             } else {
                 //Create Quotation Stack BOM
                 $check_project = Project::find($quotation->project_id);
@@ -1610,6 +1709,7 @@ class QuotationController extends Controller
                 $new_stack_items = json_decode($request->quotation_stack_items, true);
 
                 foreach ($new_stack_items as $item) {
+                    $previous_qty = QuotationStackItems::where(['inventory_id' => $item['inventory_id'], 'quotation_stack_bom_id' => $request->stack_revision_bom_id])->value('qty');
                     $invent_item = InventoryItemMapping::where(['inventory_id' => $item['inventory_id'], 'is_default' => 1])->first();
                     $product_cost = floatval($invent_item->selling_price);
                     $qty = floatval($item['qty']);
@@ -1625,11 +1725,42 @@ class QuotationController extends Controller
                         'dn_2' => $item['dn_2'],
                         'total_price_per_product' => strval($total_product_cost)
                     ]);
+
+                    if ($check_quotation_items && $quotation_stack->is_used_for_quotation == 1) {
+                        $quotation_item = QuotationItems::where('quotation_id', $quotation->id)
+                            ->where('inventory_id', $item['inventory_id'])
+                            ->first();
+
+                        if ($quotation_item) {
+                            $quotationItemQty = floatval($quotation_item->qty);
+                            $new_qty = ($quotationItemQty - floatval($previous_qty)) + floatval($item['qty']);
+                            $quotation_item->qty = strval($new_qty);
+                            $quotation_item->total_price_per_product = strval($product_cost * floatval($quotation_item->qty));
+                            $quotation_item->save();
+                        } else {
+                            QuotationItems::create([
+                                'quotation_id' => $quotation->id,
+                                'inventory_id' => $item['inventory_id'],
+                                'qty' => $item['qty'],
+                                'dn_1' => $item['dn_1'],
+                                'dn_2' => $item['dn_2'],
+                                'total_price_per_product' => strval($total_product_cost),
+                            ]);
+                        }
+                    }
                 }
 
                 $new_stack_quotation_bom->update([
                     'total_price' => strval($total_inventory_price)
                 ]);
+
+                $total_price = QuotationItems::where('quotation_id', $quotation->id)
+                    ->get()
+                    ->sum(fn($item) => (float)$item->total_price_per_product); // Convert to float for summation
+
+                // Update the Quotation table
+                $quotation->total_price = (string)$total_price;
+                $quotation->save();
             }
 
             DB::commit();
