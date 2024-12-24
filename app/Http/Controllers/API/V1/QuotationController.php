@@ -480,9 +480,9 @@ class QuotationController extends Controller
             'dce_pic.employee',
             'specification',
             'material.material',
-            'latest_quotation_revision'
+            'quotation'
         ])
-            ->whereHas('latest_quotation_revision')
+            ->whereHas('quotation')
             ->orderBy('project_pid', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
 
