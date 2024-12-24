@@ -13,6 +13,7 @@ use App\Models\ProjectCustomer;
 use App\Models\Quotation;
 use App\Models\QuotationCPAttention;
 use App\Models\QuotationItems;
+use App\Models\QuotationRevision;
 use App\Models\QuotationStack;
 use App\Models\QuotationStackBOM;
 use App\Models\QuotationStackItems;
@@ -159,15 +160,20 @@ class QuotationController extends Controller
                 'project_id' => $request->project_id,
                 'customer_id' => $request->customer_id,
                 'prepared_by' => $employee->id,
-                'revision' => $revision,
                 'quotation_type' => $request->quotation_type,
                 'issued_date' => $request->issued_date,
-                'total_price' => '0',
-                'is_published' => 0,
                 'is_create_quotation_total' => 0
             ]);
 
             if ($create_quotation) {
+
+                $create_quotation_revision = QuotationRevision::create([
+                    'quotation_id' => $create_quotation->id,
+                    'revision' => 'R0',
+                    'total_price' => '0',
+                    'is_published' => 0,
+                ]);
+
                 //Create CP Attention
                 $customer_cp_ids = json_decode($request->customer_cp_ids, true);
                 foreach ($customer_cp_ids as $cp_id) {
@@ -305,7 +311,7 @@ class QuotationController extends Controller
     public function createQuotationTotal(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'quotation_id' => 'required|exists:quotation,id',
+            'quotation_revision_id' => 'required|exists:quotation_revision,id',
             'selected_stack_ids' => 'required|array'
         ]);
 
@@ -323,11 +329,12 @@ class QuotationController extends Controller
         DB::beginTransaction();
 
         try {
-            $quotation = Quotation::where('id', $request->quotation_id)->first();
-            $existingItemsToDelete = QuotationItems::where('quotation_id', $quotation->id)->exists();
+            $latest_quotation_revision = QuotationRevision::where('id', $request->quotation_revision_id)->first();
+            $quotation = Quotation::where('id', $latest_quotation_revision->quotation_id)->first();
+            $existingItemsToDelete = QuotationItems::where('quotation_revision_id', $latest_quotation_revision->id)->exists();
 
             if ($existingItemsToDelete) {
-                QuotationItems::where('quotation_id', $quotation->id)->delete();
+                QuotationItems::where('quotation_revision_id', $latest_quotation_revision->id)->delete();
             }
 
             $responseItems = [];
@@ -340,6 +347,7 @@ class QuotationController extends Controller
                     $latest_stack_revision = QuotationStackBOM::where('quotation_stack_id', $stack->id)
                         ->orderBy('created_at', 'desc')
                         ->first();
+
                     $stack_items = QuotationStackItems::where('quotation_stack_bom_id', $latest_stack_revision->id)->get();
 
                     foreach ($stack_items as $item) {
@@ -374,7 +382,7 @@ class QuotationController extends Controller
                     foreach ($mergedItems as $item) {
                         $total_price += $item['total_price_per_product'];
                         $create_items = QuotationItems::create([
-                            'quotation_id' => $quotation->id,
+                            'quotation_revision_id' => $latest_quotation_revision->id,
                             'inventory_id' => $item['inventory_id'],
                             'dn_1' => $item['dn_1'],
                             'dn_2' => $item['dn_2'],
@@ -419,8 +427,8 @@ class QuotationController extends Controller
                         ];
                     }
 
-                    $quotation->total_price = strval($total_price);
-                    $quotation->save();
+                    $latest_quotation_revision->total_price = strval($total_price);
+                    $latest_quotation_revision->save();
                 } else {
                     $response = [
                         'data' => '',
@@ -472,44 +480,64 @@ class QuotationController extends Controller
     {
         $perPage = $request->query('per_page', 10);
         $page = $request->query('page', 1);
-        $project = Project::with([
-            'pic.employee',
-            'project_customer',
-            'segmentation',
-            'customer_firm',
-            'dce_pic.employee',
-            'specification',
-            'material.material',
-            'quotation'
+        $quotation = Quotation::with([
+            'project',
+            'customer_data',
+            'latest_quotation_revision',
+            'quotation_stack',
+            'prepared_by_data',
+            'quotation_cp_attention'
         ])
-            ->whereHas('quotation')
-            ->orderBy('project_pid', 'desc')
+            ->orderBy('quotation_no', 'asc')
             ->paginate($perPage, ['*'], 'page', $page);
 
-        $data = $project->map(function ($project) {
-            // Map the PIC information
-            $pic = $project->pic->map(function ($pic) {
-                return [
-                    'pic_id' => $pic->pic_id,
-                    'is_pic_internal' => $pic->is_pic_internal,
-                    'name' => $pic->employee->name,
-                ];
-            });
-
-            $dce_pic = $project->dce_pic->map(function ($dce_pic) {
-                return [
-                    'pic_id' => $dce_pic->pic_id,
-                    'is_pic_internal' => $dce_pic->is_pic_internal,
-                    'name' => $dce_pic->employee->name,
-                    'phone' => $dce_pic->employee->phone
-                ];
-            });
-
-            $quotation = $project->latest_quotation_revision;
-            $latest_quotation = $quotation ? [
+        $data = $quotation->map(function ($quotation) {
+            return [
                 'id' => $quotation->id,
                 'quotation_no' => $quotation->quotation_no,
-                'project_id' => $quotation->project_id,
+                'project' => $quotation->project ? [
+                    'project_pid' => $quotation->project->project_pid,
+                    'name' => $quotation->project->name,
+                    'issue_date' => $quotation->project->issue_date,
+                    'project_category' => $quotation->project->project_category,
+                    'remarks' => $quotation->project->remarks,
+                    'address' => $quotation->project->address,
+                    'city' => $quotation->project->city,
+                    'province' => $quotation->project->province,
+                    'country' => $quotation->project->country,
+                    'postal_code' => $quotation->project->postal_code,
+                    'maps_url' => $quotation->project->maps_url,
+                    'competitor' => $quotation->project->competitor,
+                    'reason_failed' => $quotation->project->reason_failed,
+                    'year' => $quotation->project->year,
+                    'month' => $quotation->project->month,
+                    'status' => $quotation->project->status,
+                    'pic' => $quotation->project->pic->map(function ($pic) {
+                        return [
+                            'pic_id' => $pic->pic_id,
+                            'is_pic_internal' => $pic->is_pic_internal,
+                            'name' => $pic->employee->name,
+                        ];
+                    }),
+                    'dce_pic' => $quotation->project->dce_pic->map(function ($dce_pic) {
+                        return [
+                            'pic_id' => $dce_pic->pic_id,
+                            'is_pic_internal' => $dce_pic->is_pic_internal,
+                            'name' => $dce_pic->employee->name,
+                            'phone' => $dce_pic->employee->phone
+                        ];
+                    }),
+                    'segmentation' => $quotation->project->segmentation,
+                    'cluster' => $quotation->project->customer_firm,
+                    'specification' => $quotation->project->specification,
+                    'material' => $quotation->project->material,
+                ] : null,
+                'prepared_by' => $quotation->prepared_by_data ? [
+                    'id' => $quotation->prepared_by_data->id,
+                    'name' => $quotation->prepared_by_data->name,
+                ] : null,
+                'issued_date' => $quotation->issued_date,
+                'is_create_quotation_total' => $quotation->is_create_quotation_total,
                 'customer' => $quotation->customer_data ? [
                     'id' => $quotation->customer_data->id,
                     'name' => $quotation->customer_data->name,
@@ -555,62 +583,60 @@ class QuotationController extends Controller
                         ];
                     }),
                 ] : null,
-                'prepared_by' => $quotation->prepared_by_data ? [
-                    'id' => $quotation->prepared_by_data->id,
-                    'name' => $quotation->prepared_by_data->name,
-                ] : null,
-                'revision' => $quotation->revision ?? null,
-                'issued_date' => $quotation->issued_date,
-                'total_price' => $quotation->total_price ?? null,
-                'is_published' => $quotation->is_published,
-                'is_create_quotation_total' => $quotation->is_create_quotation_total,
-                'quotation_items' => $quotation->quotation_items
-                    ? $quotation->quotation_items->map(function ($item) {
-                        $inventory = $item->inventory;
+                'latest_quotation_revision' => $quotation->latest_quotation_revision ? [
+                    'id' => $quotation->latest_quotation_revision->id,
+                    'quotation_id' => $quotation->latest_quotation_revision->quotation_id,
+                    'revision' => $quotation->latest_quotation_revision->revision,
+                    'total_price' => $quotation->latest_quotation_revision->total_price,
+                    'is_published' => $quotation->latest_quotation_revision->is_published,
+                    'quotation_items' => $quotation->latest_quotation_revision->quotation_items
+                        ? $quotation->latest_quotation_revision->quotation_items->map(function ($item) {
+                            $inventory = $item->inventory;
 
-                        if ($inventory) {
-                            $default_item = $inventory->inventory_items->firstWhere('is_default', 1);
-                            $default_selling_price = $default_item ? $default_item->selling_price : null;
-                            $default_product_cost_2 = $default_item ? $default_item->product_cost_2 : null;
-                            $default_gross_margin = $default_item ? $default_item->gross_margin : null;
+                            if ($inventory) {
+                                $default_item = $inventory->inventory_items->firstWhere('is_default', 1);
+                                $default_selling_price = $default_item ? $default_item->selling_price : null;
+                                $default_product_cost_2 = $default_item ? $default_item->product_cost_2 : null;
+                                $default_gross_margin = $default_item ? $default_item->gross_margin : null;
 
-                            $inventoryData = [
-                                'id' => $inventory->id,
-                                'code' => $inventory->code,
-                                'alias' => $inventory->alias,
-                                'description' => $inventory->description,
-                                'unit' => $inventory->unit,
-                                'unit_report' => $inventory->unit_report ?? null,
-                                'supplier_product' => $inventory->supplierProduct,
-                                'sub_category' => $inventory->sub_category,
-                                'manufacturer' => $inventory->manufacture,
-                                'price_list' => $inventory->price_list,
-                                'tax' => $inventory->tax,
-                                'inventory_source' => $inventory->inventory_source,
-                                'hs_code' => $inventory->hs_code,
-                                'attachment' => $inventory->attachment,
-                                'status' => $inventory->status,
-                                'total_qty' => $inventory->total_qty,
-                                'installation' => $inventory->inventoryInstallation,
-                                'default_selling_price' => $default_selling_price,
-                                'default_product_cost_2' => $default_product_cost_2,
-                                'default_gross_margin' => $default_gross_margin,
+                                $inventoryData = [
+                                    'id' => $inventory->id,
+                                    'code' => $inventory->code,
+                                    'alias' => $inventory->alias,
+                                    'description' => $inventory->description,
+                                    'unit' => $inventory->unit,
+                                    'unit_report' => $inventory->unit_report ?? null,
+                                    'supplier_product' => $inventory->supplierProduct,
+                                    'sub_category' => $inventory->sub_category,
+                                    'manufacturer' => $inventory->manufacture,
+                                    'price_list' => $inventory->price_list,
+                                    'tax' => $inventory->tax,
+                                    'inventory_source' => $inventory->inventory_source,
+                                    'hs_code' => $inventory->hs_code,
+                                    'attachment' => $inventory->attachment,
+                                    'status' => $inventory->status,
+                                    'total_qty' => $inventory->total_qty,
+                                    'installation' => $inventory->inventoryInstallation,
+                                    'default_selling_price' => $default_selling_price,
+                                    'default_product_cost_2' => $default_product_cost_2,
+                                    'default_gross_margin' => $default_gross_margin,
+                                ];
+                            } else {
+                                $inventoryData = null;
+                            }
+
+                            return [
+                                'id' => $item->id,
+                                'quotation_revision_id' => $item->quotation_revision_id,
+                                'inventory' => $inventoryData,
+                                'dn_1' => $item->dn_1,
+                                'dn_2' => $item->dn_2,
+                                'qty' => $item->qty,
+                                'total_price_per_product' => $item->total_price_per_product,
                             ];
-                        } else {
-                            $inventoryData = null;
-                        }
-
-                        return [
-                            'id' => $item->id,
-                            'quotation_id' => $item->quotation_id,
-                            'inventory' => $inventoryData,
-                            'dn_1' => $item->dn_1,
-                            'dn_2' => $item->dn_2,
-                            'qty' => $item->qty,
-                            'total_price_per_product' => $item->total_price_per_product,
-                        ];
-                    })
-                    : null,
+                        })
+                        : null,
+                ] : null,
                 'quotation_stack' => $quotation->quotation_stack
                     ? $quotation->quotation_stack->map(function ($stack) {
                         return [
@@ -692,46 +718,19 @@ class QuotationController extends Controller
                         ];
                     })
                     : null,
-            ] : null;
-
-            return [
-                'id' => $project->id,
-                'project_pid' => $project->project_pid,
-                'name' => $project->name,
-                'issue_date' => $project->issue_date,
-                'project_category' => $project->project_category,
-                'remarks' => $project->remarks,
-                'address' => $project->address,
-                'city' => $project->city,
-                'province' => $project->province,
-                'country' => $project->country,
-                'postal_code' => $project->postal_code,
-                'maps_url' => $project->maps_url,
-                'competitor' => $project->competitor,
-                'reason_failed' => $project->reason_failed,
-                'year' => $project->year,
-                'month' => $project->month,
-                'status' => $project->status,
-                'pic' => $pic,
-                'dce_pic' => $dce_pic,
-                'segmentation' => $project->segmentation,
-                'cluster' => $project->customer_firm,
-                'specification' => $project->specification,
-                'material' => $project->material,
-                'quotation' => $latest_quotation
             ];
         });
 
         $response = [
             'data' => $data,
             'pagination' => [
-                'current_page' => $project->currentPage(),
-                'per_page' => $project->perPage(),
-                'total' => $project->total(),
-                'last_page' => $project->lastPage(),
+                'current_page' => $quotation->currentPage(),
+                'per_page' => $quotation->perPage(),
+                'total' => $quotation->total(),
+                'last_page' => $quotation->lastPage(),
             ],
             'meta' => [
-                'message' => 'Project data retrieved.',
+                'message' => 'All Quotation data retrieved.',
                 'status_code' => Response::HTTP_OK
             ]
         ];

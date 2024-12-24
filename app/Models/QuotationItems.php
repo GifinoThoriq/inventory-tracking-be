@@ -13,7 +13,7 @@ class QuotationItems extends Model
     protected $table = 'quotation_items';
 
     protected $fillable = [
-        'quotation_id',
+        'quotation_revision_id',
         'inventory_id',
         'dn_1',
         'dn_2',
@@ -26,9 +26,9 @@ class QuotationItems extends Model
         "updated_at"
     ];
 
-    public function quotation()
+    public function quotation_revision()
     {
-        return $this->belongsTo(Quotation::class, 'quotation_id', 'id');
+        return $this->belongsTo(QuotationRevision::class, 'quotation_revision_id', 'id');
     }
 
     public function inventory()

@@ -17,10 +17,7 @@ class Quotation extends Model
         'project_id',
         'customer_id',
         'prepared_by',
-        'revision',
         'issued_date',
-        'total_price',
-        'is_published',
         'is_create_quotation_total'
     ];
 
@@ -39,9 +36,14 @@ class Quotation extends Model
         return $this->belongsTo(Customer::class, 'customer_id', 'id');
     }
 
-    public function quotation_items()
+    public function quotation_revision()
     {
-        return $this->hasMany(QuotationItems::class, 'quotation_id', 'id');
+        return $this->hasMany(QuotationRevision::class, 'quotation_id', 'id');
+    }
+
+    public function latest_quotation_revision()
+    {
+        return $this->hasOne(QuotationRevision::class, 'quotation_id', 'id')->latest('created_at');
     }
 
     public function quotation_stack()

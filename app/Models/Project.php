@@ -105,9 +105,4 @@ class Project extends Model
     {
         return $this->hasMany(Quotation::class, 'project_id', 'id');
     }
-
-    public function latest_quotation_revision()
-    {
-        return $this->hasOne(Quotation::class, 'project_id', 'id')->latest('created_at');
-    }
 }
