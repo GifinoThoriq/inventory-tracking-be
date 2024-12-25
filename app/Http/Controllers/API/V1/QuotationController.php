@@ -1290,11 +1290,13 @@ class QuotationController extends Controller
             if ($request->edit_type == 'edit') {
             } else {
                 $check_project = Project::find($request->project_id);
+                $last_quotation_revision = QuotationRevision::where('quotation_id', $quotation->id)
+                    ->orderBy('created_at', 'desc')
+                    ->first();
 
                 if ($check_project) {
                     if ($check_project->project_category === 'cat_awarded') {
-                        $last_quotation = Quotation::where('project_id', $check_project->id)
-                            ->where('quotation_no', $quotation->quotation_no)
+                        $last_quotation = QuotationRevision::where('quotation_id', $quotation->id)
                             ->where('revision', 'like', 'R%')
                             ->where('revision', 'REGEXP', 'R[0-9]+')
                             ->orderBy('revision', 'desc')
@@ -1310,9 +1312,9 @@ class QuotationController extends Controller
                             // Default to R0 if no valid revision is found
                             $revision = 'R0';
                         }
+
                     } else {
-                        $last_quotation = Quotation::where('project_id', $check_project->id)
-                            ->where('quotation_no', $quotation->quotation_no)
+                        $last_quotation = QuotationRevision::where('quotation_id', $quotation->id)
                             ->where('revision', 'like', 'R%')
                             ->where('revision', 'REGEXP', 'R[A-Z]+')
                             ->orderBy('revision', 'desc')
@@ -1330,16 +1332,48 @@ class QuotationController extends Controller
                     }
 
                     Log::info('Final Generated Revision:', ['revision' => $revision]);
+
+                    $create_quotation_revision = QuotationRevision::create([
+                        'quotation_id' => $quotation->id,
+                        'revision' => $revision,
+                        'total_price' => '0',
+                        'is_published' => 0,
+                    ]);
+
+                    //Check items
+                    $last_revision_items = QuotationItems::where('quotation_revision_id', $last_quotation_revision->id)->get();
+                    if ($last_revision_items->isNotEmpty()) {
+                        $total_inventory_price = 0;
+
+                        foreach ($last_revision_items as $item) {
+                            $price_per_product = floatval($item->total_price_per_product);
+                            $total_inventory_price += $price_per_product;
+
+                            QuotationItems::create([
+                                'quotation_revision_id' => $create_quotation_revision->id,
+                                'inventory_id' => $item->inventory_id,
+                                'dn_1' => $item->dn_1,
+                                'dn_2' => $item->dn_2,
+                                'qty' => $item->qty,
+                                'total_price_per_product' => $item->total_price_per_product,
+                            ]);
+                        }
+
+                        $create_quotation_revision->total_price = strval($total_inventory_price);
+                        $create_quotation_revision->save();
+                    }
+
                 } else {
                     Log::error('Project not found with ID:', ['project_id' => $request->project_id]);
-                    $revision = null;
+                    $response = [
+                        'data' => '',
+                        'meta' => [
+                            'message' => 'Failed to revised quotation. Project not found.',
+                            'status_code' => Response::HTTP_BAD_REQUEST
+                        ]
+                    ];
+                    return response()->json($response, Response::HTTP_BAD_REQUEST);
                 }
-
-                $quotation->revision = $revision;
-                $quotation->prepared_by = $employee->id;
-                $quotation->is_create_quotation_total = 1;
-                $quotation->is_published = 0;
-                $quotation->save();
             }
 
             DB::commit();
