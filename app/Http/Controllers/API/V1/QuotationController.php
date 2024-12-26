@@ -1444,11 +1444,12 @@ class QuotationController extends Controller
             $quotation_stack->is_active = $request->is_active;
             $quotation_stack->save();
 
+            $latest_quotation_revision = QuotationRevision::where('id', $request->quotation_revision_id)
+            ->orderBy('created_at', 'desc')
+            ->first();
+
             $quotation_stack_bom = QuotationStackBOM::where('id', $request->stack_revision_bom_id)->first();
-            $quotation = Quotation::where('id', $request->quotation_id)->first();
-            $latest_quotation_revision = QuotationRevision::where('quotation_id', $quotation->id)
-                ->orderBy('created_at', 'desc')
-                ->first();
+            $quotation = Quotation::where('id', $latest_quotation_revision->quotation_id)->first();
 
             $project = Project::where('id', $quotation->project_id)->first();
             $total_inventory_price = 0;
