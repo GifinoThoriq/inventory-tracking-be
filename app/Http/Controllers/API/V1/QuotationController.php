@@ -169,7 +169,7 @@ class QuotationController extends Controller
 
                 $create_quotation_revision = QuotationRevision::create([
                     'quotation_id' => $create_quotation->id,
-                    'revision' => 'R0',
+                    'revision' => $revision,
                     'total_price' => '0',
                     'is_published' => 0,
                 ]);
@@ -1312,7 +1312,6 @@ class QuotationController extends Controller
                             // Default to R0 if no valid revision is found
                             $revision = 'R0';
                         }
-
                     } else {
                         $last_quotation = QuotationRevision::where('quotation_id', $quotation->id)
                             ->where('revision', 'like', 'R%')
@@ -1362,7 +1361,6 @@ class QuotationController extends Controller
                         $create_quotation_revision->total_price = strval($total_inventory_price);
                         $create_quotation_revision->save();
                     }
-
                 } else {
                     Log::error('Project not found with ID:', ['project_id' => $request->project_id]);
                     $response = [
@@ -1448,10 +1446,14 @@ class QuotationController extends Controller
 
             $quotation_stack_bom = QuotationStackBOM::where('id', $request->stack_revision_bom_id)->first();
             $quotation = Quotation::where('id', $request->quotation_id)->first();
+            $latest_quotation_revision = QuotationRevision::where('quotation_id', $quotation->id)
+                ->orderBy('created_at', 'desc')
+                ->first();
+
             $project = Project::where('id', $quotation->project_id)->first();
             $total_inventory_price = 0;
 
-            $check_quotation_items = QuotationItems::where('quotation_id', $quotation->id)->exists();
+            $check_quotation_items = QuotationItems::where('quotation_revision_id', $latest_quotation_revision->id)->exists();
 
             if ($request->edit_type == 'edit') {
                 //Check updated file
@@ -1517,7 +1519,7 @@ class QuotationController extends Controller
 
                             if ($check_quotation_items && $quotation_stack->is_used_for_quotation == 1) {
                                 // Update QuotationItems qty and recalculate total price
-                                $quotation_item = QuotationItems::where('quotation_id', $quotation->id)
+                                $quotation_item = QuotationItems::where('quotation_revision_id', $latest_quotation_revision->id)
                                     ->where('inventory_id', $item['inventory_id'])
                                     ->first();
 
@@ -1540,7 +1542,7 @@ class QuotationController extends Controller
                             ]);
 
                             if ($check_quotation_items && $quotation_stack->is_used_for_quotation == 1) {
-                                $quotation_item = QuotationItems::where('quotation_id', $quotation->id)
+                                $quotation_item = QuotationItems::where('quotation_revision_id', $latest_quotation_revision->id)
                                     ->where('inventory_id', $item['inventory_id'])
                                     ->first();
 
@@ -1550,9 +1552,10 @@ class QuotationController extends Controller
                                     $quotation_item->qty = strval($new_qty);
                                     $quotation_item->total_price_per_product = strval($product_cost * floatval($quotation_item->qty));
                                     $quotation_item->save();
+
                                 } else {
                                     QuotationItems::create([
-                                        'quotation_id' => $quotation->id,
+                                        'quotation_revision_id', $latest_quotation_revision->id,
                                         'inventory_id' => $item['inventory_id'],
                                         'qty' => $item['qty'],
                                         'dn_1' => $item['dn_1'],
@@ -1562,6 +1565,7 @@ class QuotationController extends Controller
                                 }
                             }
                         }
+
                     } else {
                         QuotationStackItems::create([
                             'quotation_stack_bom_id' => $request->stack_revision_bom_id,
@@ -1573,7 +1577,7 @@ class QuotationController extends Controller
                         ]);
 
                         if ($check_quotation_items && $quotation_stack->is_used_for_quotation == 1) {
-                            $quotation_item = QuotationItems::where('quotation_id', $quotation->id)
+                            $quotation_item = QuotationItems::where('quotation_revision_id', $latest_quotation_revision->id)
                                 ->where('inventory_id', $item['inventory_id'])
                                 ->first();
 
@@ -1585,7 +1589,7 @@ class QuotationController extends Controller
                                 $quotation_item->save();
                             } else {
                                 QuotationItems::create([
-                                    'quotation_id' => $quotation->id,
+                                    'quotation_revision_id', $latest_quotation_revision->id,
                                     'inventory_id' => $item['inventory_id'],
                                     'qty' => $item['qty'],
                                     'dn_1' => $item['dn_1'],
@@ -1601,7 +1605,7 @@ class QuotationController extends Controller
                     if (!in_array($existingItem->inventory_id, $new_stack_items_ids)) {
                         if ($check_quotation_items && $quotation_stack->is_used_for_quotation == 1) {
                             // Fetch the existing record in QuotationItems
-                            $quotationItem = QuotationItems::where('quotation_id', $quotation->id)
+                            $quotationItem = QuotationItems::where('quotation_revision_id', $latest_quotation_revision->id)
                                 ->where('inventory_id', $existingItem->inventory_id)
                                 ->first();
 
@@ -1635,14 +1639,15 @@ class QuotationController extends Controller
 
                 // Recalculate the total price for the Quotation
                 if ($check_quotation_items && $quotation_stack->is_used_for_quotation == 1) {
-                    $total_price = QuotationItems::where('quotation_id', $quotation->id)
+                    $total_price = QuotationItems::where('quotation_revision_id', $latest_quotation_revision->id)
                         ->get()
-                        ->sum(fn($item) => (float)$item->total_price_per_product); // Convert to float for summation
+                        ->sum(fn($item) => (float)$item->total_price_per_product);
 
                     // Update the Quotation table
-                    $quotation->total_price = (string)$total_price;
-                    $quotation->save();
+                    $latest_quotation_revision->total_price = (string)$total_price;
+                    $latest_quotation_revision->save();
                 }
+
             } else {
                 //Create Quotation Stack BOM
                 $check_project = Project::find($quotation->project_id);
@@ -1757,7 +1762,7 @@ class QuotationController extends Controller
                     ]);
 
                     if ($check_quotation_items && $quotation_stack->is_used_for_quotation == 1) {
-                        $quotation_item = QuotationItems::where('quotation_id', $quotation->id)
+                        $quotation_item = QuotationItems::where('quotation_revision_id', $latest_quotation_revision->id)
                             ->where('inventory_id', $item['inventory_id'])
                             ->first();
 
@@ -1769,7 +1774,7 @@ class QuotationController extends Controller
                             $quotation_item->save();
                         } else {
                             QuotationItems::create([
-                                'quotation_id' => $quotation->id,
+                                'quotation_revision_id', $latest_quotation_revision->id,
                                 'inventory_id' => $item['inventory_id'],
                                 'qty' => $item['qty'],
                                 'dn_1' => $item['dn_1'],
@@ -1786,13 +1791,13 @@ class QuotationController extends Controller
 
                 // Recalculate the total price for the Quotation
                 if ($check_quotation_items && $quotation_stack->is_used_for_quotation == 1) {
-                    $total_price = QuotationItems::where('quotation_id', $quotation->id)
+                    $total_price = QuotationItems::where('quotation_revision_id', $latest_quotation_revision->id)
                         ->get()
-                        ->sum(fn($item) => (float)$item->total_price_per_product); // Convert to float for summation
+                        ->sum(fn($item) => (float)$item->total_price_per_product);
 
                     // Update the Quotation table
-                    $quotation->total_price = (string)$total_price;
-                    $quotation->save();
+                    $latest_quotation_revision->total_price = (string)$total_price;
+                    $latest_quotation_revision->save();
                 }
             }
 
