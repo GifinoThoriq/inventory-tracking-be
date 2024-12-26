@@ -351,14 +351,25 @@ class QuotationController extends Controller
                     $stack_items = QuotationStackItems::where('quotation_stack_bom_id', $latest_stack_revision->id)->get();
 
                     foreach ($stack_items as $item) {
-                        $existingItem = $mergedItems->firstWhere('inventory_id', $item->inventory_id);
+                        $existingItemIndex = $mergedItems->search(function ($mergedItem) use ($item) {
+                            return $mergedItem['inventory_id'] === $item->inventory_id;
+                        });
 
-                        if ($existingItem) {
-                            // Update qty and total_price_per_product
-                            $existingItem['qty'] = floatval($existingItem['qty']) + floatval($item->qty);
-                            $existingItem['total_price_per_product'] = floatval($existingItem['total_price_per_product']) + floatval($item->total_price_per_product);
+                        if ($existingItemIndex !== false) {
+                            // Update existing item
+                            $mergedItems[$existingItemIndex]['qty'] += floatval($item->qty);
+                            $mergedItems[$existingItemIndex]['total_price_per_product'] += floatval($item->total_price_per_product);
+
+                            // Preserve the first dn_1 and dn_2
+                            if (!isset($mergedItems[$existingItemIndex]['dn_1'])) {
+                                $mergedItems[$existingItemIndex]['dn_1'] = $item->dn_1;
+                            }
+                            if (!isset($mergedItems[$existingItemIndex]['dn_2'])) {
+                                $mergedItems[$existingItemIndex]['dn_2'] = $item->dn_2;
+                            }
+
                         } else {
-                            // Add new item to the collection
+                            // Add new item
                             $mergedItems->push([
                                 'inventory_id' => $item->inventory_id,
                                 'dn_1' => $item->dn_1,
@@ -427,8 +438,11 @@ class QuotationController extends Controller
                         ];
                     }
 
+                    $quotation->is_create_quotation_total = 1;
+                    $quotation->save();
                     $latest_quotation_revision->total_price = strval($total_price);
                     $latest_quotation_revision->save();
+
                 } else {
                     $response = [
                         'data' => '',
