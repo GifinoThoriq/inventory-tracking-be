@@ -1576,7 +1576,7 @@ class QuotationController extends Controller
 
                                 } else {
                                     QuotationItems::create([
-                                        'quotation_revision_id', $latest_quotation_revision->id,
+                                        'quotation_revision_id' => $latest_quotation_revision->id,
                                         'inventory_id' => $item['inventory_id'],
                                         'qty' => $item['qty'],
                                         'dn_1' => $item['dn_1'],
@@ -1610,7 +1610,7 @@ class QuotationController extends Controller
                                 $quotation_item->save();
                             } else {
                                 QuotationItems::create([
-                                    'quotation_revision_id', $latest_quotation_revision->id,
+                                    'quotation_revision_id' => $latest_quotation_revision->id,
                                     'inventory_id' => $item['inventory_id'],
                                     'qty' => $item['qty'],
                                     'dn_1' => $item['dn_1'],
@@ -1795,7 +1795,7 @@ class QuotationController extends Controller
                             $quotation_item->save();
                         } else {
                             QuotationItems::create([
-                                'quotation_revision_id', $latest_quotation_revision->id,
+                                'quotation_revision_id' => $latest_quotation_revision->id,
                                 'inventory_id' => $item['inventory_id'],
                                 'qty' => $item['qty'],
                                 'dn_1' => $item['dn_1'],
