@@ -356,18 +356,23 @@ class QuotationController extends Controller
                         });
 
                         if ($existingItemIndex !== false) {
-                            // Update existing item
-                            $mergedItems[$existingItemIndex]['qty'] += floatval($item->qty);
-                            $mergedItems[$existingItemIndex]['total_price_per_product'] += floatval($item->total_price_per_product);
+                            // Retrieve the existing item
+                            $existingItem = $mergedItems[$existingItemIndex];
+
+                            // Update the values
+                            $existingItem['qty'] += floatval($item->qty);
+                            $existingItem['total_price_per_product'] += floatval($item->total_price_per_product);
 
                             // Preserve the first dn_1 and dn_2
-                            if (!isset($mergedItems[$existingItemIndex]['dn_1'])) {
-                                $mergedItems[$existingItemIndex]['dn_1'] = $item->dn_1;
+                            if (!isset($existingItem['dn_1'])) {
+                                $existingItem['dn_1'] = $item->dn_1;
                             }
-                            if (!isset($mergedItems[$existingItemIndex]['dn_2'])) {
-                                $mergedItems[$existingItemIndex]['dn_2'] = $item->dn_2;
+                            if (!isset($existingItem['dn_2'])) {
+                                $existingItem['dn_2'] = $item->dn_2;
                             }
 
+                            // Replace the item in the collection
+                            $mergedItems[$existingItemIndex] = $existingItem;
                         } else {
                             // Add new item
                             $mergedItems->push([
@@ -379,6 +384,7 @@ class QuotationController extends Controller
                             ]);
                         }
                     }
+
                     $stack->is_used_for_quotation = 1;
                     $stack->save();
                 }
