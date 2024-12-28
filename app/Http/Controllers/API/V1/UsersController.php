@@ -3719,7 +3719,6 @@ class UsersController extends Controller
                         Storage::disk('s3')->delete($oldFilePath);
                         $existingAttachment->delete();
                     }
-
                 } else {
                     foreach ($cp['cp_profile_picture'] as $profilePicture) {
                         if (empty($profilePicture['id'])) {
@@ -4631,7 +4630,8 @@ class UsersController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'name' => 'required|string|unique:supplier_product,name',
-            'description' => 'string|nullable'
+            'description' => 'string|nullable',
+            'level' => 'string|regex:/^\d+$/'
         ]);
 
         if ($validator->fails()) {
@@ -4647,7 +4647,8 @@ class UsersController extends Controller
 
         $result = SupplierProduct::create([
             'name' => $request->name,
-            'description' => $request->description
+            'description' => $request->description,
+            'level' => $request->level
         ]);
 
         if ($result) {
@@ -4680,7 +4681,8 @@ class UsersController extends Controller
                 'string',
                 Rule::unique('supplier_product', 'name')->ignore($request->id),
             ],
-            'description' => 'string|nullable'
+            'description' => 'string|nullable',
+            'level' => 'string|regex:/^\d+$/'
         ]);
 
         if ($validator->fails()) {
@@ -4709,6 +4711,7 @@ class UsersController extends Controller
 
         $data->name = $request->name;
         $data->description = $request->description;
+        $data->level = $request->level;
         $data->save();
 
         $response = [
