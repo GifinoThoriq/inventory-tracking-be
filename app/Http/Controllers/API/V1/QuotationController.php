@@ -1324,21 +1324,23 @@ class QuotationController extends Controller
                 $grandTotalPriceAfterDiscount = 0;
                 Log::info('goes here');
                 if (!empty($request->quotation_items_discount) && $request->quotation_items_discount != null) {
+                    $quotation_items_discount = collect($request->quotation_items_discount)
+                        ->filter(function ($discountItem) {
+                            return !empty($discountItem['supplier_product_id']); // Filter out invalid entries
+                        });
+
+                    Log::info('Filtered Quotation Items Discount:', $quotation_items_discount->toArray());
+
                     Log::info('discount provided');
                     foreach ($check_quotation_items as $item) {
                         $inventory = Inventory::find($item->inventory_id);
                         if ($inventory) {
-                            Log::info('Inventory Supplier Product ID:', ['supplier_product_id' => $inventory->supplier_product_id]);
+                            $inventorySupplierProductId = (int) $inventory->supplier_product_id;
+                            Log::info('Inventory Supplier Product ID:', ['supplier_product_id' => $inventorySupplierProductId]);
 
-                            $quotation_items_discount = collect($request->quotation_items_discount)
-                                ->filter(function ($discountItem) {
-                                    return !empty($discountItem['supplier_product_id']); // Filter out invalid entries
-                                });
-                            Log::info('Filtered Quotation Items Discount:', $quotation_items_discount->toArray());
-
-                            // Find the matching discount for this supplier_product_id
-                            $matchingDiscount = $quotation_items_discount->first(function ($discountItem) use ($inventory) {
-                                return (int) $discountItem['supplier_product_id'] === (int) $inventory->supplier_product_id;
+                            // Find the matching discount
+                            $matchingDiscount = $quotation_items_discount->first(function ($discountItem) use ($inventorySupplierProductId) {
+                                return (int) $discountItem['supplier_product_id'] === $inventorySupplierProductId;
                             });
 
                             if ($matchingDiscount) {
@@ -1356,6 +1358,8 @@ class QuotationController extends Controller
                                     'total_price_per_product_after_discount' => $string_discounted_price,
                                     'discount' => $matchingDiscount['discount']
                                 ]);
+                            } else {
+                                Log::info('No matching discount for inventory.', ['inventory_id' => $item->inventory_id]);
                             }
                         }
                     }
