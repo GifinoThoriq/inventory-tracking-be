@@ -1333,6 +1333,7 @@ class QuotationController extends Controller
                                 ->firstWhere('supplier_product_id', $inventory->supplier_product_id);
 
                             if ($matchingDiscount) {
+                                Log::info('Discount matched');
                                 // Apply discount
                                 $discount = floatval($matchingDiscount['discount']);
                                 $originalPrice = floatval($item->total_price_per_product);
