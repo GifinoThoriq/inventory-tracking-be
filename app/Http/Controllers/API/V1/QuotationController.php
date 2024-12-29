@@ -1348,7 +1348,9 @@ class QuotationController extends Controller
                             }
                         }
                     }
+
                     $last_q_revision->total_price_after_discount = strval($grandTotalPriceAfterDiscount);
+                    $last_q_revision->save();
                 }
             }
 
