@@ -1338,8 +1338,7 @@ class QuotationController extends Controller
 
                             // Find the matching discount for this supplier_product_id
                             $matchingDiscount = $quotation_items_discount->first(function ($discountItem) use ($inventory) {
-                                // Convert supplier_product_id in discountItem to integer for matching
-                                return (int) $discountItem['supplier_product_id'] == $inventory->supplier_product_id;
+                                return (int) $discountItem['supplier_product_id'] === (int) $inventory->supplier_product_id;
                             });
 
                             if ($matchingDiscount) {
