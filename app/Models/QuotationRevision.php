@@ -16,6 +16,7 @@ class QuotationRevision extends Model
         'quotation_id',
         'revision',
         'total_price',
+        'total_price_after_discount',
         'is_published'
     ];
 

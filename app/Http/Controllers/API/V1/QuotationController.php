@@ -171,6 +171,7 @@ class QuotationController extends Controller
                     'quotation_id' => $create_quotation->id,
                     'revision' => $revision,
                     'total_price' => '0',
+                    'total_price_after_discount' => '0',
                     'is_published' => 0,
                 ]);
 
@@ -404,7 +405,9 @@ class QuotationController extends Controller
                             'dn_1' => $item['dn_1'],
                             'dn_2' => $item['dn_2'],
                             'qty' => strval($item['qty']),
+                            'discount' => '0',
                             'total_price_per_product' => strval($item['total_price_per_product']),
+                            'total_price_per_product_after_discount' => strval($item['total_price_per_product'])
                         ]);
 
                         $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'inventoryInstallation'])
@@ -447,8 +450,8 @@ class QuotationController extends Controller
                     $quotation->is_create_quotation_total = 1;
                     $quotation->save();
                     $latest_quotation_revision->total_price = strval($total_price);
+                    $latest_quotation_revision->total_price_after_discount = strval($total_price);
                     $latest_quotation_revision->save();
-
                 } else {
                     $response = [
                         'data' => '',
@@ -1092,7 +1095,10 @@ class QuotationController extends Controller
             ],
             'quotation_stack.*.quotation_stack_items.*.qty' => 'required_with:quotation_stack.*.quotation_stack_items|string',
             'quotation_stack.*.quotation_stack_items.*.dn_1' => 'nullable|string',
-            'quotation_stack.*.quotation_stack_items.*.dn_2' => 'nullable|string'
+            'quotation_stack.*.quotation_stack_items.*.dn_2' => 'nullable|string',
+            'quotation_items_discount' => 'nullable',
+            'quotation_items_discount.*.supplier_product_id' => 'required_with:quotation_items_discount|exists:supplier_product,id',
+            'quotation_items_discount.*.discount' => 'required_with:quotation_items_discount|string',
         ]);
 
         if ($validator->fails()) {
@@ -1307,6 +1313,45 @@ class QuotationController extends Controller
 
             $employee = Employee::where('user_id', $this->user->id)->first();
 
+            //Check Quotation Items
+            $last_q_revision = QuotationRevision::where('quotation_id', $quotation->id)
+                ->orderBy('created_at', 'desc')
+                ->first();
+
+            $check_quotation_items = QuotationItems::where('quotation_revision_id', $last_q_revision->id)->get();
+
+            if ($check_quotation_items->isNotEmpty()) {
+                $grandTotalPriceAfterDiscount = 0;
+
+                if (!empty($request->quotation_items_discount) && $request->quotation_items_discount != null) {
+                    foreach ($check_quotation_items as $item) {
+                        $inventory = Inventory::find($item->inventory_id);
+                        if ($inventory) {
+                            // Find the matching discount for this supplier_product_id
+                            $matchingDiscount = collect($request->quotation_items_discount)
+                                ->firstWhere('supplier_product_id', $inventory->supplier_product_id);
+
+                            if ($matchingDiscount) {
+                                // Apply discount
+                                $discount = floatval($matchingDiscount['discount']);
+                                $originalPrice = floatval($item->total_price_per_product);
+                                $discountedPrice = $originalPrice - ($originalPrice * ($discount / 100));
+
+                                $grandTotalPriceAfterDiscount += $discountedPrice;
+                                $string_discounted_price = strval($discountedPrice);
+
+                                // Save the discounted price
+                                $item->update([
+                                    'total_price_per_product_after_discount' => $string_discounted_price,
+                                    'discount' => $matchingDiscount['discount']
+                                ]);
+                            }
+                        }
+                    }
+                    $last_q_revision->total_price_after_discount = strval($grandTotalPriceAfterDiscount);
+                }
+            }
+
             if ($request->edit_type == 'edit') {
             } else {
                 $check_project = Project::find($request->project_id);
@@ -1356,6 +1401,7 @@ class QuotationController extends Controller
                         'quotation_id' => $quotation->id,
                         'revision' => $revision,
                         'total_price' => '0',
+                        'total_price_after_discount' => '0',
                         'is_published' => 0,
                     ]);
 
@@ -1374,11 +1420,14 @@ class QuotationController extends Controller
                                 'dn_1' => $item->dn_1,
                                 'dn_2' => $item->dn_2,
                                 'qty' => $item->qty,
+                                'discount' => $item->discount,
                                 'total_price_per_product' => $item->total_price_per_product,
+                                'total_price_per_product_after_discount' => $item->total_price_per_product_after_discount,
                             ]);
                         }
 
                         $create_quotation_revision->total_price = strval($total_inventory_price);
+                        $create_quotation_revision->total_price_after_discount = $last_quotation_revision->total_price_after_discount;
                         $create_quotation_revision->save();
                     }
                 } else {
@@ -1465,8 +1514,8 @@ class QuotationController extends Controller
             $quotation_stack->save();
 
             $latest_quotation_revision = QuotationRevision::where('id', $request->quotation_revision_id)
-            ->orderBy('created_at', 'desc')
-            ->first();
+                ->orderBy('created_at', 'desc')
+                ->first();
 
             $quotation_stack_bom = QuotationStackBOM::where('id', $request->stack_revision_bom_id)->first();
             $quotation = Quotation::where('id', $latest_quotation_revision->quotation_id)->first();
@@ -1548,7 +1597,14 @@ class QuotationController extends Controller
                                     $quotationItemQty = floatval($quotation_item->qty);
                                     $new_qty = ($quotationItemQty - $original_qty) + floatval($item['qty']);
                                     $quotation_item->qty = strval($new_qty);
-                                    $quotation_item->total_price_per_product = strval($product_cost * floatval($quotation_item->qty));
+                                    $total_price_per_product = $product_cost * floatval($quotation_item->qty);
+                                    if ($quotation_item->discount == '0') {
+                                        $quotation_item->total_price_per_product_after_discount = strval($total_price_per_product);
+                                    } else {
+                                        $discountedPrice = $total_price_per_product - ($total_price_per_product * (floatval($quotation_item->discount / 100)));
+                                        $quotation_item->total_price_per_product_after_discount = strval($discountedPrice);
+                                    }
+                                    $quotation_item->total_price_per_product = strval($total_price_per_product);
                                     $quotation_item->save();
                                 }
                             }
@@ -1571,22 +1627,39 @@ class QuotationController extends Controller
                                     $quotationItemQty = floatval($quotation_item->qty);
                                     $new_qty = $quotationItemQty + floatval($item['qty']);
                                     $quotation_item->qty = strval($new_qty);
-                                    $quotation_item->total_price_per_product = strval($product_cost * floatval($quotation_item->qty));
+                                    $total_price_per_product = $product_cost * floatval($quotation_item->qty);
+                                    if ($quotation_item->discount == '0') {
+                                        $quotation_item->total_price_per_product_after_discount = strval($total_price_per_product);
+                                    } else {
+                                        $discountedPrice = $total_price_per_product - ($total_price_per_product * (floatval($quotation_item->discount / 100)));
+                                        $quotation_item->total_price_per_product_after_discount = strval($discountedPrice);
+                                    }
+                                    $quotation_item->total_price_per_product = strval($total_price_per_product);
                                     $quotation_item->save();
-
                                 } else {
+                                    //Check supplier_product_id
+                                    $inventory = Inventory::find($item['inventory_id']);
+                                    $supplier_product_id = $inventory->supplier_product_id;
+
+                                    $existing_quotation_item = QuotationItems::whereHas('inventory', function ($query) use ($supplier_product_id) {
+                                        $query->where('supplier_product_id', $supplier_product_id);
+                                    })->where('quotation_revision_id', $latest_quotation_revision->id)->first();
+                                    $discount = $existing_quotation_item ? $existing_quotation_item->discount : '0';
+                                    $total_price_per_product_after_discount = $total_product_cost - ($total_product_cost * (floatval($discount) / 100));
+
                                     QuotationItems::create([
                                         'quotation_revision_id' => $latest_quotation_revision->id,
                                         'inventory_id' => $item['inventory_id'],
                                         'qty' => $item['qty'],
+                                        'discount' => $discount,
                                         'dn_1' => $item['dn_1'],
                                         'dn_2' => $item['dn_2'],
                                         'total_price_per_product' => strval($total_product_cost),
+                                        'total_price_per_product_after_discount' => strval($total_price_per_product_after_discount),
                                     ]);
                                 }
                             }
                         }
-
                     } else {
                         QuotationStackItems::create([
                             'quotation_stack_bom_id' => $request->stack_revision_bom_id,
@@ -1606,16 +1679,35 @@ class QuotationController extends Controller
                                 $quotationItemQty = floatval($quotation_item->qty);
                                 $new_qty = $quotationItemQty + floatval($item['qty']);
                                 $quotation_item->qty = strval($new_qty);
-                                $quotation_item->total_price_per_product = strval($product_cost * floatval($quotation_item->qty));
+                                $total_price_per_product = $product_cost * floatval($quotation_item->qty);
+                                if ($quotation_item->discount == '0') {
+                                    $quotation_item->total_price_per_product_after_discount = strval($total_price_per_product);
+                                } else {
+                                    $discountedPrice = $total_price_per_product - ($total_price_per_product * (floatval($quotation_item->discount / 100)));
+                                    $quotation_item->total_price_per_product_after_discount = strval($discountedPrice);
+                                }
+                                $quotation_item->total_price_per_product = strval($total_price_per_product);
                                 $quotation_item->save();
                             } else {
+                                //Check supplier_product_id
+                                $inventory = Inventory::find($item['inventory_id']);
+                                $supplier_product_id = $inventory->supplier_product_id;
+
+                                $existing_quotation_item = QuotationItems::whereHas('inventory', function ($query) use ($supplier_product_id) {
+                                    $query->where('supplier_product_id', $supplier_product_id);
+                                })->where('quotation_revision_id', $latest_quotation_revision->id)->first();
+                                $discount = $existing_quotation_item ? $existing_quotation_item->discount : '0';
+                                $total_price_per_product_after_discount = $total_product_cost - ($total_product_cost * (floatval($discount) / 100));
+
                                 QuotationItems::create([
                                     'quotation_revision_id' => $latest_quotation_revision->id,
                                     'inventory_id' => $item['inventory_id'],
                                     'qty' => $item['qty'],
+                                    'discount' => $discount,
                                     'dn_1' => $item['dn_1'],
                                     'dn_2' => $item['dn_2'],
                                     'total_price_per_product' => strval($total_product_cost),
+                                    'total_price_per_product_after_discount' => strval($total_price_per_product_after_discount),
                                 ]);
                             }
                         }
@@ -1640,6 +1732,12 @@ class QuotationController extends Controller
                                         ->first();
 
                                     $new_total_price = floatval($inventoryItem->selling_price) * $new_qty;
+                                    if ($quotationItem->discount == '0') {
+                                        $quotationItem->total_price_per_product_after_discount = strval($new_total_price);
+                                    } else {
+                                        $discountedPrice = $new_total_price - ($new_total_price * (floatval($quotationItem->discount / 100)));
+                                        $quotationItem->total_price_per_product_after_discount = strval($discountedPrice);
+                                    }
                                     // Update the qty in QuotationItems
                                     $quotationItem->qty = strval($new_qty);
                                     $quotationItem->total_price_per_product = strval($new_total_price);
@@ -1664,11 +1762,15 @@ class QuotationController extends Controller
                         ->get()
                         ->sum(fn($item) => (float)$item->total_price_per_product);
 
+                    $total_price_after_discount = QuotationItems::where('quotation_revision_id', $latest_quotation_revision->id)
+                        ->get()
+                        ->sum(fn($i) => (float)$item->total_price_per_product_after_discount);
+
                     // Update the Quotation table
                     $latest_quotation_revision->total_price = (string)$total_price;
+                    $latest_quotation_revision->total_price_after_discount = (string)$total_price_after_discount;
                     $latest_quotation_revision->save();
                 }
-
             } else {
                 //Create Quotation Stack BOM
                 $check_project = Project::find($quotation->project_id);
@@ -1791,16 +1893,35 @@ class QuotationController extends Controller
                             $quotationItemQty = floatval($quotation_item->qty);
                             $new_qty = ($quotationItemQty - floatval($previous_qty)) + floatval($item['qty']);
                             $quotation_item->qty = strval($new_qty);
-                            $quotation_item->total_price_per_product = strval($product_cost * floatval($quotation_item->qty));
+                            $total_price_per_product = $product_cost * floatval($quotation_item->qty);
+                            if ($quotation_item->discount == '0') {
+                                $quotation_item->total_price_per_product_after_discount = strval($total_price_per_product);
+                            } else {
+                                $discountedPrice = $total_price_per_product - ($total_price_per_product * (floatval($quotation_item->discount / 100)));
+                                $quotation_item->total_price_per_product_after_discount = strval($discountedPrice);
+                            }
+                            $quotation_item->total_price_per_product = strval($total_price_per_product);
                             $quotation_item->save();
                         } else {
+                            //Check supplier_product_id
+                            $inventory = Inventory::find($item['inventory_id']);
+                            $supplier_product_id = $inventory->supplier_product_id;
+
+                            $existing_quotation_item = QuotationItems::whereHas('inventory', function ($query) use ($supplier_product_id) {
+                                $query->where('supplier_product_id', $supplier_product_id);
+                            })->where('quotation_revision_id', $latest_quotation_revision->id)->first();
+                            $discount = $existing_quotation_item ? $existing_quotation_item->discount : '0';
+                            $total_price_per_product_after_discount = $total_product_cost - ($total_product_cost * (floatval($discount) / 100));
+
                             QuotationItems::create([
                                 'quotation_revision_id' => $latest_quotation_revision->id,
                                 'inventory_id' => $item['inventory_id'],
                                 'qty' => $item['qty'],
+                                'discount' => $discount,
                                 'dn_1' => $item['dn_1'],
                                 'dn_2' => $item['dn_2'],
                                 'total_price_per_product' => strval($total_product_cost),
+                                'total_price_per_product_after_discount' => strval($total_price_per_product_after_discount),
                             ]);
                         }
                     }
@@ -1816,8 +1937,14 @@ class QuotationController extends Controller
                         ->get()
                         ->sum(fn($item) => (float)$item->total_price_per_product);
 
+                    $total_price_after_discount = QuotationItems::where('quotation_revision_id', $latest_quotation_revision->id)
+                        ->get()
+                        ->sum(fn($i) => (float)$item->total_price_per_product_after_discount);
+
+
                     // Update the Quotation table
                     $latest_quotation_revision->total_price = (string)$total_price;
+                    $latest_quotation_revision->total_price_after_discount = (string)$total_price_after_discount;
                     $latest_quotation_revision->save();
                 }
             }
