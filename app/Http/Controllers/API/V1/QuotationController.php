@@ -1766,7 +1766,7 @@ class QuotationController extends Controller
 
                     $total_price_after_discount = QuotationItems::where('quotation_revision_id', $latest_quotation_revision->id)
                         ->get()
-                        ->sum(fn($i) => (float)$item->total_price_per_product_after_discount);
+                        ->sum(fn($i) => (float)$i->total_price_per_product_after_discount);
 
                     // Update the Quotation table
                     $latest_quotation_revision->total_price = (string)$total_price;
@@ -1941,7 +1941,7 @@ class QuotationController extends Controller
 
                     $total_price_after_discount = QuotationItems::where('quotation_revision_id', $latest_quotation_revision->id)
                         ->get()
-                        ->sum(fn($i) => (float)$item->total_price_per_product_after_discount);
+                        ->sum(fn($i) => (float)$i->total_price_per_product_after_discount);
 
 
                     // Update the Quotation table
