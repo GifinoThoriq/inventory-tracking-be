@@ -1322,8 +1322,9 @@ class QuotationController extends Controller
 
             if ($check_quotation_items->isNotEmpty()) {
                 $grandTotalPriceAfterDiscount = 0;
-
+                Log::info('goes here');
                 if (!empty($request->quotation_items_discount) && $request->quotation_items_discount != null) {
+                    Log::info('discount provided');
                     foreach ($check_quotation_items as $item) {
                         $inventory = Inventory::find($item->inventory_id);
                         if ($inventory) {
