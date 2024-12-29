@@ -443,7 +443,9 @@ class QuotationController extends Controller
                             'dn_1' => $create_items->dn_1,
                             'dn_2' => $create_items->dn_2,
                             'qty' => $create_items->qty,
+                            'discount' => $create_items->discount,
                             'total_price_per_product' => $create_items->total_price_per_product,
+                            'total_price_per_product_after_discount' => $create_items->total_price_per_product_after_discount,
                         ];
                     }
 
@@ -612,6 +614,7 @@ class QuotationController extends Controller
                     'quotation_id' => $quotation->latest_quotation_revision->quotation_id,
                     'revision' => $quotation->latest_quotation_revision->revision,
                     'total_price' => $quotation->latest_quotation_revision->total_price,
+                    'total_price_after_discount' => $quotation->latest_quotation_revision->total_price_after_discount,
                     'is_published' => $quotation->latest_quotation_revision->is_published,
                     'quotation_items' => $quotation->latest_quotation_revision->quotation_items
                         ? $quotation->latest_quotation_revision->quotation_items->map(function ($item) {
@@ -656,7 +659,9 @@ class QuotationController extends Controller
                                 'dn_1' => $item->dn_1,
                                 'dn_2' => $item->dn_2,
                                 'qty' => $item->qty,
+                                'discount' => $item->discount,
                                 'total_price_per_product' => $item->total_price_per_product,
+                                'total_price_per_product_after_discount' => $item->total_price_per_product_after_discount
                             ];
                         })
                         : null,
@@ -873,6 +878,7 @@ class QuotationController extends Controller
                         'quotation_id' => $revision->quotation_id,
                         'revision' => $revision->revision,
                         'total_price' => $revision->total_price,
+                        'total_price_after_discount' => $revision->total_price_after_discount,
                         'is_published' => $revision->is_published,
                         'quotation_items' => $revision->quotation_items
                             ? $revision->quotation_items->map(function ($item) {
@@ -917,7 +923,9 @@ class QuotationController extends Controller
                                     'dn_1' => $item->dn_1,
                                     'dn_2' => $item->dn_2,
                                     'qty' => $item->qty,
+                                    'discount' => $item->discount,
                                     'total_price_per_product' => $item->total_price_per_product,
+                                    'total_price_per_product_after_discount' => $item->total_price_per_product_after_discount,
                                 ];
                             })
                             : null,
