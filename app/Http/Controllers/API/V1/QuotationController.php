@@ -1097,7 +1097,7 @@ class QuotationController extends Controller
             'quotation_stack.*.quotation_stack_items.*.dn_1' => 'nullable|string',
             'quotation_stack.*.quotation_stack_items.*.dn_2' => 'nullable|string',
             'quotation_items_discount' => 'nullable',
-            'quotation_items_discount.*.supplier_product_id' => 'required_with:quotation_items_discount',
+            'quotation_items_discount.*.supplier_product_id' => 'required_with:quotation_items_discount|exists:supplier_product,id',
             'quotation_items_discount.*.discount' => 'required_with:quotation_items_discount|string',
         ]);
 
@@ -1322,30 +1322,29 @@ class QuotationController extends Controller
 
             if ($check_quotation_items->isNotEmpty()) {
                 $grandTotalPriceAfterDiscount = 0;
-                Log::info('goes here');
-                if (!empty($request->quotation_items_discount) && $request->quotation_items_discount != null) {
+                if (!empty($request->quotation_items_discount)) {
+                    $quotation_items_discount = json_decode($request->quotation_items_discount, true);
                     foreach ($check_quotation_items as $item) {
                         $inventory = Inventory::find($item->inventory_id);
                         if ($inventory) {
-                            foreach ($request->quotation_items_discount as $item_disc) {
-                                if ($item_disc->supplier_product_id == $inventory->supplier_product_id) {
-                                    Log::info('Discount matched');
-                                    // Apply discount
-                                    $discount = floatval($item_disc['discount']);
-                                    $originalPrice = floatval($item->total_price_per_product);
-                                    $discountedPrice = $originalPrice - ($originalPrice * ($discount / 100));
+                            // Find the matching discount for this supplier_product_id
+                            $matchingDiscount = collect($quotation_items_discount)
+                                ->firstWhere('supplier_product_id', $inventory->supplier_product_id);
 
-                                    $grandTotalPriceAfterDiscount += $discountedPrice;
-                                    $string_discounted_price = strval($discountedPrice);
+                            if ($matchingDiscount) {
+                                // Apply discount
+                                $discount = floatval($matchingDiscount['discount']);
+                                $originalPrice = floatval($item->total_price_per_product);
+                                $discountedPrice = $originalPrice - ($originalPrice * ($discount / 100));
 
-                                    // Save the discounted price
-                                    $item->update([
-                                        'total_price_per_product_after_discount' => $string_discounted_price,
-                                        'discount' => $item_disc['discount']
-                                    ]);
+                                $grandTotalPriceAfterDiscount += $discountedPrice;
+                                $string_discounted_price = strval($discountedPrice);
 
-                                    break;
-                                }
+                                // Save the discounted price
+                                $item->update([
+                                    'total_price_per_product_after_discount' => $string_discounted_price,
+                                    'discount' => $matchingDiscount['discount']
+                                ]);
                             }
                         }
                     }
