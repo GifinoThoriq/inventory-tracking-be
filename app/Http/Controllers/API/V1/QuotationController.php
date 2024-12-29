@@ -1097,7 +1097,7 @@ class QuotationController extends Controller
             'quotation_stack.*.quotation_stack_items.*.dn_1' => 'nullable|string',
             'quotation_stack.*.quotation_stack_items.*.dn_2' => 'nullable|string',
             'quotation_items_discount' => 'nullable',
-            'quotation_items_discount.*.supplier_product_id' => 'required_with:quotation_items_discount|exists:supplier_product,id',
+            'quotation_items_discount.*.supplier_product_id' => 'required_with:quotation_items_discount',
             'quotation_items_discount.*.discount' => 'required_with:quotation_items_discount|string',
         ]);
 
@@ -1339,7 +1339,7 @@ class QuotationController extends Controller
                             // Find the matching discount for this supplier_product_id
                             $matchingDiscount = $quotation_items_discount->first(function ($discountItem) use ($inventory) {
                                 // Convert supplier_product_id in discountItem to integer for matching
-                                return (int) $discountItem['supplier_product_id'] === $inventory->supplier_product_id;
+                                return (int) $discountItem['supplier_product_id'] == $inventory->supplier_product_id;
                             });
 
                             if ($matchingDiscount) {
