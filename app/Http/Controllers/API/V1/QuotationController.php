@@ -1328,9 +1328,19 @@ class QuotationController extends Controller
                     foreach ($check_quotation_items as $item) {
                         $inventory = Inventory::find($item->inventory_id);
                         if ($inventory) {
+                            Log::info('Inventory Supplier Product ID:', ['supplier_product_id' => $inventory->supplier_product_id]);
+
+                            $quotation_items_discount = collect($request->quotation_items_discount)
+                                ->filter(function ($discountItem) {
+                                    return !empty($discountItem['supplier_product_id']); // Filter out invalid entries
+                                });
+                            Log::info('Filtered Quotation Items Discount:', $quotation_items_discount->toArray());
+
                             // Find the matching discount for this supplier_product_id
-                            $matchingDiscount = collect($request->quotation_items_discount)
-                                ->firstWhere('supplier_product_id', $inventory->supplier_product_id);
+                            $matchingDiscount = $quotation_items_discount->first(function ($discountItem) use ($inventory) {
+                                // Convert supplier_product_id in discountItem to integer for matching
+                                return (int) $discountItem['supplier_product_id'] === $inventory->supplier_product_id;
+                            });
 
                             if ($matchingDiscount) {
                                 Log::info('Discount matched');
