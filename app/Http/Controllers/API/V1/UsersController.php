@@ -4726,7 +4726,7 @@ class UsersController extends Controller
 
     public function getSupplierProduct()
     {
-        $data = SupplierProduct::orderBy('name', 'asc')->get();
+        $data = SupplierProduct::orderBy('level', 'asc')->get();
 
         $response = [
             'data' => $data,
