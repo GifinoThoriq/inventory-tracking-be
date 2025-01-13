@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\API\V1;
 
+use App\Helpers\Calculation;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
 use App\Models\Employee;
@@ -172,6 +173,7 @@ class QuotationController extends Controller
                     'revision' => $revision,
                     'total_price' => '0',
                     'total_price_after_discount' => '0',
+                    'gross_margin' => '0',
                     'is_published' => 0,
                 ]);
 
@@ -399,6 +401,7 @@ class QuotationController extends Controller
                     $total_price = 0;
                     foreach ($mergedItems as $item) {
                         $total_price += $item['total_price_per_product'];
+                        $invent_item = InventoryItemMapping::where(['inventory_id' => $item['inventory_id'], 'is_default' => 1])->first();
                         $create_items = QuotationItems::create([
                             'quotation_revision_id' => $latest_quotation_revision->id,
                             'inventory_id' => $item['inventory_id'],
@@ -406,6 +409,7 @@ class QuotationController extends Controller
                             'dn_2' => $item['dn_2'],
                             'qty' => strval($item['qty']),
                             'discount' => '0',
+                            'gross_margin' => $invent_item->gross_margin,
                             'total_price_per_product' => strval($item['total_price_per_product']),
                             'total_price_per_product_after_discount' => strval($item['total_price_per_product'])
                         ]);
@@ -453,6 +457,7 @@ class QuotationController extends Controller
                     $quotation->save();
                     $latest_quotation_revision->total_price = strval($total_price);
                     $latest_quotation_revision->total_price_after_discount = strval($total_price);
+                    $latest_quotation_revision->gross_margin = '0';
                     $latest_quotation_revision->save();
                 } else {
                     $response = [
@@ -615,6 +620,7 @@ class QuotationController extends Controller
                     'revision' => $quotation->latest_quotation_revision->revision,
                     'total_price' => $quotation->latest_quotation_revision->total_price,
                     'total_price_after_discount' => $quotation->latest_quotation_revision->total_price_after_discount,
+                    'gross_margin' => $quotation->latest_quotation_revision->gross_margin,
                     'is_published' => $quotation->latest_quotation_revision->is_published,
                     'quotation_items' => $quotation->latest_quotation_revision->quotation_items
                         ? $quotation->latest_quotation_revision->quotation_items->map(function ($item) {
@@ -660,6 +666,7 @@ class QuotationController extends Controller
                                 'dn_2' => $item->dn_2,
                                 'qty' => $item->qty,
                                 'discount' => $item->discount,
+                                'gross_margin' => $item->gross_margin,
                                 'total_price_per_product' => $item->total_price_per_product,
                                 'total_price_per_product_after_discount' => $item->total_price_per_product_after_discount
                             ];
@@ -879,6 +886,7 @@ class QuotationController extends Controller
                         'revision' => $revision->revision,
                         'total_price' => $revision->total_price,
                         'total_price_after_discount' => $revision->total_price_after_discount,
+                        'gross_margin' => $revision->gross_margin,
                         'is_published' => $revision->is_published,
                         'quotation_items' => $revision->quotation_items
                             ? $revision->quotation_items->map(function ($item) {
@@ -924,6 +932,7 @@ class QuotationController extends Controller
                                     'dn_2' => $item->dn_2,
                                     'qty' => $item->qty,
                                     'discount' => $item->discount,
+                                    'gross_margin' => $item->gross_margin,
                                     'total_price_per_product' => $item->total_price_per_product,
                                     'total_price_per_product_after_discount' => $item->total_price_per_product_after_discount,
                                 ];
@@ -1335,6 +1344,7 @@ class QuotationController extends Controller
                     foreach ($check_quotation_items as $item) {
                         $inventory = Inventory::find($item->inventory_id);
                         if ($inventory) {
+                            $unit_price = floatval($inventory->price_list);
                             // Find the matching discount for this supplier_product_id
                             $matchingDiscount = collect($quotation_items_discount)
                                 ->firstWhere('supplier_product_id', $inventory->supplier_product_id);
@@ -1344,20 +1354,22 @@ class QuotationController extends Controller
                                 $discount = floatval($matchingDiscount['discount']);
                                 $originalPrice = floatval($item->total_price_per_product);
                                 $discountedPrice = $originalPrice - ($originalPrice * ($discount / 100));
-
+                                $gross_margin = Calculation::calculateGrossMargin($discountedPrice, $unit_price);
                                 $grandTotalPriceAfterDiscount += $discountedPrice;
                                 $string_discounted_price = strval($discountedPrice);
 
                                 // Save the discounted price
                                 $item->update([
                                     'total_price_per_product_after_discount' => $string_discounted_price,
-                                    'discount' => $matchingDiscount['discount']
+                                    'discount' => $matchingDiscount['discount'],
+                                    'gross_margin' => $gross_margin
                                 ]);
                             }
                         }
                     }
 
                     $last_q_revision->total_price_after_discount = strval($grandTotalPriceAfterDiscount);
+                    $last_q_revision->gross_margin = '0';
                     $last_q_revision->save();
                 }
             }
@@ -1412,6 +1424,7 @@ class QuotationController extends Controller
                         'revision' => $revision,
                         'total_price' => '0',
                         'total_price_after_discount' => '0',
+                        'gross_margin' => '0',
                         'is_published' => 0,
                     ]);
 
@@ -1431,6 +1444,7 @@ class QuotationController extends Controller
                                 'dn_2' => $item->dn_2,
                                 'qty' => $item->qty,
                                 'discount' => $item->discount,
+                                'gross_margin' => $item->gross_margin,
                                 'total_price_per_product' => $item->total_price_per_product,
                                 'total_price_per_product_after_discount' => $item->total_price_per_product_after_discount,
                             ]);
@@ -1438,6 +1452,7 @@ class QuotationController extends Controller
 
                         $create_quotation_revision->total_price = strval($total_inventory_price);
                         $create_quotation_revision->total_price_after_discount = $last_quotation_revision->total_price_after_discount;
+                        $create_quotation_revision->gross_margin = '0';
                         $create_quotation_revision->save();
                     }
                 } else {

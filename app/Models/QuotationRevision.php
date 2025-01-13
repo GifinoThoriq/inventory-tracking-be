@@ -17,6 +17,7 @@ class QuotationRevision extends Model
         'revision',
         'total_price',
         'total_price_after_discount',
+        'gross_margin',
         'is_published'
     ];
 
