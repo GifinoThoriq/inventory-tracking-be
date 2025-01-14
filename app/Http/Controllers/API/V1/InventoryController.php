@@ -1233,7 +1233,24 @@ class InventoryController extends Controller
 
         if ($request->filled('search')) {
             $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct', 'manufacture', 'sub_category', 'inventoryInstallation'])
-                ->where('name', 'LIKE', "%{$searchTerm}%")
+                ->where(function ($query) use ($searchTerm) {
+                    $query->where('code', 'LIKE', "%{$searchTerm}%")
+                        ->orWhere('alias', 'LIKE', "%{$searchTerm}%")
+                        ->orWhere('description', 'LIKE', "%{$searchTerm}%")
+                        ->orWhere('price_list', 'LIKE', "%{$searchTerm}%");
+                })
+                ->orWhereHas('supplierProduct', function ($query) use ($searchTerm) {
+                    $query->where('name', 'LIKE', "%{$searchTerm}%");
+                })
+                ->orWhereHas('sub_category', function ($query) use ($searchTerm) {
+                    $query->where('name', 'LIKE', "%{$searchTerm}%");
+                })
+                ->orWhereHas('manufacture', function ($query) use ($searchTerm) {
+                    $query->where('name', 'LIKE', "%{$searchTerm}%");
+                })
+                ->orWhereHas('inventory_items.supplier', function ($query) use ($searchTerm) {
+                    $query->where('name', 'LIKE', "%{$searchTerm}%");
+                })
                 ->orderBy('code', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         } else {
