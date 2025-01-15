@@ -676,13 +676,13 @@ class QuotationController extends Controller
                 'total_supplier_product' => $quotation->latest_quotation_revision->quotation_items
                     ? $quotation->latest_quotation_revision->quotation_items
                     ->groupBy(function ($item) {
-                        return $item->inventory->supplier_product->id ?? null;
+                        return $item->inventory->supplierProduct->id ?? null;
                     })
                     ->filter(function ($group, $supplier_product_id) {
                         return $supplier_product_id !== null;
                     })
                     ->map(function ($group, $supplier_product_id) {
-                        $supplierProduct = $group->first()->inventory->supplier_product;
+                        $supplierProduct = $group->first()->inventory->supplierProduct;
 
                         $totalPrice = $group->sum('total_price_per_product_after_discount');
                         $totalCost = $group->sum(function ($item) {
