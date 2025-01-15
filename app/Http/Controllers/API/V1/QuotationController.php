@@ -958,6 +958,25 @@ class QuotationController extends Controller
                                 ];
                             })
                             : null,
+                        'total_supplier_product' => $allSupplierProducts = SupplierProduct::all()->map(function ($supplierProduct) use ($revision) {
+                            $groupedItems = $revision->quotation_items
+                                ? $revision->quotation_items
+                                ->where('inventory.supplierProduct.id', $supplierProduct->id)
+                                : collect();
+
+                            $totalPrice = $groupedItems->sum('total_price_per_product_after_discount');
+                            $totalCost = $groupedItems->sum(function ($item) {
+                                return ($item->inventory->price_list ?? 0) * $item->qty;
+                            });
+                            $grossMargin = $totalCost > 0 ? (($totalPrice - $totalCost) / $totalPrice) * 100 : 0;
+
+                            return [
+                                'id' => $supplierProduct->id,
+                                'name' => $supplierProduct->name,
+                                'total_price' => $groupedItems->isEmpty() ? 0 : $totalPrice,
+                                'gross_margin' => $groupedItems->isEmpty() ? 0 : $grossMargin,
+                            ];
+                        }),
                     ];
                 })
                 : null,
