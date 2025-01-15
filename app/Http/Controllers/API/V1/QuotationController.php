@@ -673,6 +673,32 @@ class QuotationController extends Controller
                         })
                         : null,
                 ] : null,
+                'total_supplier_product' => $quotation->latest_quotation_revision->quotation_items
+                    ? $quotation->latest_quotation_revision->quotation_items
+                    ->groupBy(function ($item) {
+                        return $item->inventory->supplier_product->id ?? null;
+                    })
+                    ->filter(function ($group, $supplier_product_id) {
+                        return $supplier_product_id !== null;
+                    })
+                    ->map(function ($group, $supplier_product_id) {
+                        $supplierProduct = $group->first()->inventory->supplier_product;
+
+                        $totalPrice = $group->sum('total_price_per_product_after_discount');
+                        $totalCost = $group->sum(function ($item) {
+                            return ($item->inventory->price_list ?? 0) * $item->qty;
+                        });
+                        $grossMargin = $totalCost > 0 ? (($totalPrice - $totalCost) / $totalPrice) * 100 : 0;
+
+                        return [
+                            'id' => $supplier_product_id,
+                            'name' => $supplierProduct->name ?? null,
+                            'total_price' => $totalPrice,
+                            'gross_margin' => $grossMargin,
+                        ];
+                    })
+                    ->values()
+                    : [],
                 'quotation_stack' => $quotation->quotation_stack
                     ? $quotation->quotation_stack->map(function ($stack) {
                         return [
