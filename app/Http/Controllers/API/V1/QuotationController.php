@@ -18,6 +18,7 @@ use App\Models\QuotationRevision;
 use App\Models\QuotationStack;
 use App\Models\QuotationStackBOM;
 use App\Models\QuotationStackItems;
+use App\Models\SupplierProduct;
 use App\Models\User;
 use Exception;
 use Illuminate\Http\Request;
@@ -673,32 +674,25 @@ class QuotationController extends Controller
                         })
                         : null,
                 ] : null,
-                'total_supplier_product' => $quotation->latest_quotation_revision->quotation_items
-                    ? $quotation->latest_quotation_revision->quotation_items
-                    ->groupBy(function ($item) {
-                        return $item->inventory->supplierProduct->id ?? null;
-                    })
-                    ->filter(function ($group, $supplier_product_id) {
-                        return $supplier_product_id !== null;
-                    })
-                    ->map(function ($group, $supplier_product_id) {
-                        $supplierProduct = $group->first()->inventory->supplierProduct;
+                'total_supplier_product' => $allSupplierProducts = SupplierProduct::all()->map(function ($supplierProduct) use ($quotation) {
+                    $groupedItems = $quotation->latest_quotation_revision->quotation_items
+                        ? $quotation->latest_quotation_revision->quotation_items
+                        ->where('inventory.supplierProduct.id', $supplierProduct->id)
+                        : collect();
 
-                        $totalPrice = $group->sum('total_price_per_product_after_discount');
-                        $totalCost = $group->sum(function ($item) {
-                            return ($item->inventory->price_list ?? 0) * $item->qty;
-                        });
-                        $grossMargin = $totalCost > 0 ? (($totalPrice - $totalCost) / $totalPrice) * 100 : 0;
+                    $totalPrice = $groupedItems->sum('total_price_per_product_after_discount');
+                    $totalCost = $groupedItems->sum(function ($item) {
+                        return ($item->inventory->price_list ?? 0) * $item->qty;
+                    });
+                    $grossMargin = $totalCost > 0 ? (($totalPrice - $totalCost) / $totalPrice) * 100 : 0;
 
-                        return [
-                            'id' => $supplier_product_id,
-                            'name' => $supplierProduct->name ?? null,
-                            'total_price' => $totalPrice,
-                            'gross_margin' => $grossMargin,
-                        ];
-                    })
-                    ->values()
-                    : [],
+                    return [
+                        'id' => $supplierProduct->id,
+                        'name' => $supplierProduct->name,
+                        'total_price' => $groupedItems->isEmpty() ? 0 : $totalPrice,
+                        'gross_margin' => $groupedItems->isEmpty() ? 0 : $grossMargin,
+                    ];
+                }),
                 'quotation_stack' => $quotation->quotation_stack
                     ? $quotation->quotation_stack->map(function ($stack) {
                         return [
