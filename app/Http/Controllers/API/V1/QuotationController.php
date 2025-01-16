@@ -1762,7 +1762,7 @@ class QuotationController extends Controller
                                         $discountedPrice = $total_price_per_product - ($total_price_per_product * (floatval($quotation_item->discount / 100)));
                                         $quotation_item->total_price_per_product_after_discount = strval($discountedPrice);
                                         $discounted_installation_unit_price = $total_installation_unit_price - ($total_installation_unit_price * (floatval($quotation_item->discount_installation / 100)));
-                                        $discounted_installation_selling_price = $$total_installation_selling_price - ($total_installation_selling_price * (floatval($quotation_item->discount_installation / 100)));
+                                        $discounted_installation_selling_price = $total_installation_selling_price - ($total_installation_selling_price * (floatval($quotation_item->discount_installation / 100)));
                                         $quotation_item->unit_installation_price_after_discount = strval($discounted_installation_unit_price);
                                         $quotation_item->total_installation_price_after_discount = strval($discounted_installation_selling_price);
                                     }
