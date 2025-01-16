@@ -1445,13 +1445,15 @@ class QuotationController extends Controller
 
                             if ($matchingDiscount) {
                                 // Apply discount
+                                $invent_item = InventoryItemMapping::where(['inventory_id' => $item->inventory_id, 'is_default' => 1])->first();
+                                $total_selling_price = floatval($invent_item->selling_price) * floatval($item->qty);
                                 $discount = floatval($matchingDiscount['discount']);
                                 $discount_installation = floatval($matchingDiscount['discount_installation']);
-                                $originalPrice = floatval($item->total_price_per_product);
-                                $discountedPrice = $originalPrice - ($originalPrice * ($discount / 100));
+                                $discountedPrice = $total_selling_price - ($total_selling_price * ($discount / 100));
                                 $total_unit_price = $unit_price * floatval($item->qty);
-                                $totalPriceList += $total_unit_price;
-                                $gross_margin = Calculation::calculateGrossMargin($discountedPrice, $total_unit_price);
+                                $discounted_unit_price = $total_unit_price - ($total_unit_price * ($discount / 100));
+                                $totalPriceList += $discounted_unit_price;
+                                $gross_margin = Calculation::calculateGrossMargin($discountedPrice, $discounted_unit_price);
                                 $grandTotalPriceAfterDiscount += $discountedPrice;
                                 $string_discounted_price = strval($discountedPrice);
 
