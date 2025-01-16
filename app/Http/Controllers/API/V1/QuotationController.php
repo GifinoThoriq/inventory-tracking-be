@@ -654,7 +654,7 @@ class QuotationController extends Controller
                     'revision' => $quotation->latest_quotation_revision->revision,
                     'total_price' => $quotation->latest_quotation_revision->total_price,
                     'total_price_after_discount' => $quotation->latest_quotation_revision->total_price_after_discount,
-                    'gross_margin' => $quotation->latest_quotation_revision->gross_margin,
+                    'gross_margin' => number_format($quotation->latest_quotation_revision->gross_margin, 2),
                     'is_published' => $quotation->latest_quotation_revision->is_published,
                     'installation_gross_margin' => $quotation->latest_quotation_revision->installation_gross_margin,
                     'total_installation_price' => $quotation->latest_quotation_revision->total_installation_price,
@@ -689,7 +689,7 @@ class QuotationController extends Controller
                                     'installation' => $inventory->inventoryInstallation,
                                     'default_selling_price' => $default_selling_price,
                                     'default_product_cost_2' => $default_product_cost_2,
-                                    'default_gross_margin' => $default_gross_margin,
+                                    'default_gross_margin' => number_format($default_gross_margin, 2),
                                 ];
                             } else {
                                 $inventoryData = null;
@@ -704,13 +704,13 @@ class QuotationController extends Controller
                                 'qty' => $item->qty,
                                 'discount' => $item->discount,
                                 'discount_installation' => $item->discount_installation,
-                                'gross_margin' => $item->gross_margin,
+                                'gross_margin' => number_format($item->gross_margin, 2),
                                 'total_price_per_product' => $item->total_price_per_product,
                                 'total_price_per_product_after_discount' => $item->total_price_per_product_after_discount,
                                 'unit_installation_price_after_discount' => $item->unit_installation_price_after_discount,
                                 'total_installation_price' => $item->total_installation_price,
                                 'total_installation_price_after_discount' => $item->total_installation_price_after_discount,
-                                'installation_gross_margin' => $item->installation_gross_margin
+                                'installation_gross_margin' => number_format($item->installation_gross_margin, 2),
                             ];
                         })
                         : null,
@@ -731,7 +731,7 @@ class QuotationController extends Controller
                         'id' => $supplierProduct->id,
                         'name' => $supplierProduct->name,
                         'total_price' => $groupedItems->isEmpty() ? 0 : $totalPrice,
-                        'gross_margin' => $groupedItems->isEmpty() ? 0 : $grossMargin,
+                        'gross_margin' => $groupedItems->isEmpty() ? 0 : number_format($grossMargin, 2),
                     ];
                 }),
                 'quotation_stack' => $quotation->quotation_stack
@@ -794,7 +794,7 @@ class QuotationController extends Controller
                                                 'installation' => $inventory->inventoryInstallation,
                                                 'default_selling_price' => $default_selling_price,
                                                 'default_product_cost_2' => $default_product_cost_2,
-                                                'default_gross_margin' => $default_gross_margin,
+                                                'default_gross_margin' => number_format($default_gross_margin, 2),
                                             ];
                                         } else {
                                             $inventoryData = null;
@@ -947,9 +947,9 @@ class QuotationController extends Controller
                         'revision' => $revision->revision,
                         'total_price' => $revision->total_price,
                         'total_price_after_discount' => $revision->total_price_after_discount,
-                        'gross_margin' => $revision->gross_margin,
+                        'gross_margin' => number_format($revision->gross_margin, 2),
                         'is_published' => $revision->is_published,
-                        'installation_gross_margin' => $revision->installation_gross_margin,
+                        'installation_gross_margin' => number_format($revision->installation_gross_margin, 2),
                         'total_installation_price' => $revision->total_installation_price,
                         'total_installation_price_after_discount' => $revision->total_installation_price_after_discount,
                         'quotation_items' => $revision->quotation_items
@@ -982,7 +982,7 @@ class QuotationController extends Controller
                                         'installation' => $inventory->inventoryInstallation,
                                         'default_selling_price' => $default_selling_price,
                                         'default_product_cost_2' => $default_product_cost_2,
-                                        'default_gross_margin' => $default_gross_margin,
+                                        'default_gross_margin' => number_format($default_gross_margin, 2),
                                     ];
                                 } else {
                                     $inventoryData = null;
@@ -997,13 +997,13 @@ class QuotationController extends Controller
                                     'qty' => $item->qty,
                                     'discount' => $item->discount,
                                     'discount_installation' => $item->discount_installation,
-                                    'gross_margin' => $item->gross_margin,
+                                    'gross_margin' => number_format($item->gross_margin, 2),
                                     'total_price_per_product' => $item->total_price_per_product,
                                     'total_price_per_product_after_discount' => $item->total_price_per_product_after_discount,
                                     'unit_installation_price_after_discount' => $item->unit_installation_price_after_discount,
                                     'total_installation_price' => $item->total_installation_price,
                                     'total_installation_price_after_discount' => $item->total_installation_price_after_discount,
-                                    'installation_gross_margin' => $item->installation_gross_margin
+                                    'installation_gross_margin' => number_format($item->installation_gross_margin, 2)
                                 ];
                             })
                             : null,
@@ -1024,7 +1024,7 @@ class QuotationController extends Controller
                                 'id' => $supplierProduct->id,
                                 'name' => $supplierProduct->name,
                                 'total_price' => $groupedItems->isEmpty() ? 0 : $totalPrice,
-                                'gross_margin' => $groupedItems->isEmpty() ? 0 : $grossMargin,
+                                'gross_margin' => $groupedItems->isEmpty() ? 0 : number_format($grossMargin, 2),
                             ];
                         }),
                     ];
@@ -1092,7 +1092,7 @@ class QuotationController extends Controller
                                                     'installation' => $inventory->inventoryInstallation,
                                                     'default_selling_price' => $default_selling_price,
                                                     'default_product_cost_2' => $default_product_cost_2,
-                                                    'default_gross_margin' => $default_gross_margin,
+                                                    'default_gross_margin' => number_format($default_gross_margin, 2),
                                                 ];
                                             } else {
                                                 $inventoryData = null;

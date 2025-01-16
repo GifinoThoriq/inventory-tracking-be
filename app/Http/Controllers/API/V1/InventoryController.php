@@ -726,7 +726,7 @@ class InventoryController extends Controller
                     'price_factor' =>  $item->price_factor,
                     'qty' =>  $item->qty,
                     'selling_price' =>  $item->selling_price,
-                    'gross_margin' =>  $item->gross_margin,
+                    'gross_margin' =>  number_format($item->gross_margin, 2),
                     'is_default' =>  $item->is_default,
                 ];
             });
@@ -765,7 +765,7 @@ class InventoryController extends Controller
                 'total_qty' => $total_qty,
                 'default_selling_price' => $default_selling_price,
                 'default_product_cost_2' => $default_product_cost_2,
-                'default_gross_margin' => $default_gross_margin,
+                'default_gross_margin' => number_format($default_gross_margin, 2),
                 'inventory_installation' => $inventory->inventoryInstallation,
                 'inventory_items' => $inventory_items
             ];
@@ -1148,7 +1148,7 @@ class InventoryController extends Controller
                     'price_factor' =>  $item->price_factor,
                     'qty' =>  $item->qty,
                     'selling_price' =>  $item->selling_price,
-                    'gross_margin' =>  $item->gross_margin,
+                    'gross_margin' =>  number_format($item->gross_margin, 2),
                     'is_default' =>  $item->is_default,
                 ];
             });
@@ -1275,7 +1275,7 @@ class InventoryController extends Controller
                     'price_factor' =>  $item->price_factor,
                     'qty' =>  $item->qty,
                     'selling_price' =>  $item->selling_price,
-                    'gross_margin' =>  $item->gross_margin,
+                    'gross_margin' =>  number_format($item->gross_margin, 2),
                     'is_default' =>  $item->is_default,
                 ];
             });
@@ -1314,7 +1314,7 @@ class InventoryController extends Controller
                 'total_qty' => $total_qty,
                 'default_selling_price' => $default_selling_price,
                 'default_product_cost_2' => $default_product_cost_2,
-                'default_gross_margin' => $default_gross_margin,
+                'default_gross_margin' => number_format($default_gross_margin, 2),
                 'inventory_installation' => $inventory->inventoryInstallation,
                 'inventory_items' => $inventory_items
             ];
@@ -1397,7 +1397,7 @@ class InventoryController extends Controller
                     'qty' =>  $item->qty,
                     'selling_price' =>  $item->selling_price,
                     'is_default' => $item->is_default,
-                    'gross_margin' => $item->gross_margin
+                    'gross_margin' => number_format($item->gross_margin, 2)
                 ];
             });
 
@@ -1419,7 +1419,7 @@ class InventoryController extends Controller
                 'product_category' => $inventory->supplierProduct,
                 'default_selling_price' => $default_selling_price,
                 'default_product_cost_2' => $default_product_cost_2,
-                'default_gross_margin' => $default_gross_margin,
+                'default_gross_margin' => number_format($default_gross_margin, 2),
                 'inventory_installation' => $inventory->inventoryInstallation
             ];
         });
@@ -2307,7 +2307,7 @@ class InventoryController extends Controller
                         'price_factor' => $inventory->price_factor,
                         'qty' => $inventory->qty,
                         'selling_price' => $inventory->selling_price,
-                        'gross_margin' => $inventory->gross_margin,
+                        'gross_margin' => number_format($inventory->gross_margin, 2),
                         'is_default' => $inventory->is_default
                     ],
                     'qty' => $poItem->qty,
@@ -2740,7 +2740,7 @@ class InventoryController extends Controller
                         'price_factor' => $inventory->price_factor,
                         'qty' => $inventory->qty,
                         'selling_price' => $inventory->selling_price,
-                        'gross_margin' => $inventory->gross_margin,
+                        'gross_margin' => number_format($inventory->gross_margin, 2),
                         'is_default' => $inventory->is_default
                     ],
                     'qty' => $poItem->qty,
