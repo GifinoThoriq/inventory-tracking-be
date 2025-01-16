@@ -23,8 +23,10 @@ class QuotationItems extends Model
         'gross_margin',
         'total_price_per_product',
         'total_price_per_product_after_discount',
-        'installation_price',
-        'installation_price_after_discount'
+        'unit_installation_price_after_discount',
+        'total_installation_price',
+        'total_installation_price_after_discount',
+        'installation_gross_margin'
     ];
 
     protected $hidden = [

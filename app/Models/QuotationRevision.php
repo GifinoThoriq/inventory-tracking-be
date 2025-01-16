@@ -18,7 +18,10 @@ class QuotationRevision extends Model
         'total_price',
         'total_price_after_discount',
         'gross_margin',
-        'is_published'
+        'is_published',
+        'installation_gross_margin',
+        'total_installation_price',
+        'total_installation_price_after_discount'
     ];
 
     protected $hidden = [
