@@ -402,6 +402,7 @@ class QuotationController extends Controller
                     $total_price = 0;
                     foreach ($mergedItems as $item) {
                         $total_price += $item['total_price_per_product'];
+                        $invent = Inventory::where('id', $item['inventory_id'])->first();
                         $invent_item = InventoryItemMapping::where(['inventory_id' => $item['inventory_id'], 'is_default' => 1])->first();
                         $create_items = QuotationItems::create([
                             'quotation_revision_id' => $latest_quotation_revision->id,
@@ -410,9 +411,12 @@ class QuotationController extends Controller
                             'dn_2' => $item['dn_2'],
                             'qty' => strval($item['qty']),
                             'discount' => '0',
+                            'discount_installation' => '0',
                             'gross_margin' => $invent_item->gross_margin,
                             'total_price_per_product' => strval($item['total_price_per_product']),
-                            'total_price_per_product_after_discount' => strval($item['total_price_per_product'])
+                            'total_price_per_product_after_discount' => strval($item['total_price_per_product']),
+                            'installation_price' => $invent->inventoryInstallation->selling_price,
+                            'installation_price_after_discount' => $invent->inventoryInstallation->selling_price,
                         ]);
 
                         $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'inventoryInstallation'])
@@ -449,8 +453,11 @@ class QuotationController extends Controller
                             'dn_2' => $create_items->dn_2,
                             'qty' => $create_items->qty,
                             'discount' => $create_items->discount,
+                            'discount_installation' => $create_items->discount_installation,
                             'total_price_per_product' => $create_items->total_price_per_product,
                             'total_price_per_product_after_discount' => $create_items->total_price_per_product_after_discount,
+                            'installation_price' => $create_items->installation_price,
+                            'installation_price_after_discount' => $create_items->installation_price_after_discount
                         ];
                     }
 
@@ -1156,6 +1163,7 @@ class QuotationController extends Controller
             'quotation_items_discount' => 'nullable',
             'quotation_items_discount.*.supplier_product_id' => 'required_with:quotation_items_discount|exists:supplier_product,id',
             'quotation_items_discount.*.discount' => 'required_with:quotation_items_discount|string',
+            'quotation_items_discount.*.discount_installation' => 'required_with:quotation_items_discount|string',
         ]);
 
         if ($validator->fails()) {
@@ -1392,17 +1400,23 @@ class QuotationController extends Controller
                             if ($matchingDiscount) {
                                 // Apply discount
                                 $discount = floatval($matchingDiscount['discount']);
+                                $discount_installation = floatval($matchingDiscount['discount_installation']);
                                 $originalPrice = floatval($item->total_price_per_product);
                                 $discountedPrice = $originalPrice - ($originalPrice * ($discount / 100));
                                 $gross_margin = Calculation::calculateGrossMargin($discountedPrice, $unit_price);
                                 $grandTotalPriceAfterDiscount += $discountedPrice;
                                 $string_discounted_price = strval($discountedPrice);
+                                $original_installation_price = floatval($inventory->inventoryInstallation->selling_price);
+                                $installation_price_after_discount = $original_installation_price - ($original_installation_price * ($discount_installation / 100));
+                                $string_installation_price_after_discount = strval($installation_price_after_discount);
 
                                 // Save the discounted price
                                 $item->update([
                                     'total_price_per_product_after_discount' => $string_discounted_price,
                                     'discount' => $matchingDiscount['discount'],
-                                    'gross_margin' => $gross_margin
+                                    'discount_installation' => $matchingDiscount['discount_installation'],
+                                    'gross_margin' => $gross_margin,
+                                    'installation_price_after_discount' => $string_installation_price_after_discount
                                 ]);
                             }
                         }
@@ -1484,9 +1498,12 @@ class QuotationController extends Controller
                                 'dn_2' => $item->dn_2,
                                 'qty' => $item->qty,
                                 'discount' => $item->discount,
+                                'discount_installation' => $item->discount_installation,
                                 'gross_margin' => $item->gross_margin,
                                 'total_price_per_product' => $item->total_price_per_product,
                                 'total_price_per_product_after_discount' => $item->total_price_per_product_after_discount,
+                                'installation_price' => $item->installation_price,
+                                'installation_price_after_discount' => $item->installation_price_after_discount
                             ]);
                         }
 
@@ -1710,17 +1727,23 @@ class QuotationController extends Controller
                                         $query->where('supplier_product_id', $supplier_product_id);
                                     })->where('quotation_revision_id', $latest_quotation_revision->id)->first();
                                     $discount = $existing_quotation_item ? $existing_quotation_item->discount : '0';
+                                    $discount_installation = $existing_quotation_item ? $existing_quotation_item->discount_installation : '0';
                                     $total_price_per_product_after_discount = $total_product_cost - ($total_product_cost * (floatval($discount) / 100));
+                                    $installation_price = floatval($inventory->inventoryInstallation->selling_price);
+                                    $installation_price_after_discount = $installation_price - ($installation_price * (floatval($discount_installation) / 100));
 
                                     QuotationItems::create([
                                         'quotation_revision_id' => $latest_quotation_revision->id,
                                         'inventory_id' => $item['inventory_id'],
                                         'qty' => $item['qty'],
                                         'discount' => $discount,
+                                        'discount_installation' => $discount_installation,
                                         'dn_1' => $item['dn_1'],
                                         'dn_2' => $item['dn_2'],
                                         'total_price_per_product' => strval($total_product_cost),
                                         'total_price_per_product_after_discount' => strval($total_price_per_product_after_discount),
+                                        'installation_price' => $inventory->inventoryInstallation->selling_price,
+                                        'installation_price_after_discount' => strval($installation_price_after_discount)
                                     ]);
                                 }
                             }
@@ -1762,17 +1785,23 @@ class QuotationController extends Controller
                                     $query->where('supplier_product_id', $supplier_product_id);
                                 })->where('quotation_revision_id', $latest_quotation_revision->id)->first();
                                 $discount = $existing_quotation_item ? $existing_quotation_item->discount : '0';
+                                $discount_installation = $existing_quotation_item ? $existing_quotation_item->discount_installation : '0';
                                 $total_price_per_product_after_discount = $total_product_cost - ($total_product_cost * (floatval($discount) / 100));
+                                $installation_price = floatval($inventory->inventoryInstallation->selling_price);
+                                $installation_price_after_discount = $installation_price - ($installation_price * (floatval($discount_installation) / 100));
 
                                 QuotationItems::create([
                                     'quotation_revision_id' => $latest_quotation_revision->id,
                                     'inventory_id' => $item['inventory_id'],
                                     'qty' => $item['qty'],
                                     'discount' => $discount,
+                                    'discount_installation' => $discount_installation,
                                     'dn_1' => $item['dn_1'],
                                     'dn_2' => $item['dn_2'],
                                     'total_price_per_product' => strval($total_product_cost),
                                     'total_price_per_product_after_discount' => strval($total_price_per_product_after_discount),
+                                    'installation_price' => $inventory->inventoryInstallation->selling_price,
+                                    'installation_price_after_discount' => strval($installation_price_after_discount)
                                 ]);
                             }
                         }
@@ -1976,17 +2005,23 @@ class QuotationController extends Controller
                                 $query->where('supplier_product_id', $supplier_product_id);
                             })->where('quotation_revision_id', $latest_quotation_revision->id)->first();
                             $discount = $existing_quotation_item ? $existing_quotation_item->discount : '0';
+                            $discount_installation = $existing_quotation_item ? $existing_quotation_item->discount_installation : '0';
                             $total_price_per_product_after_discount = $total_product_cost - ($total_product_cost * (floatval($discount) / 100));
+                            $installation_price = floatval($inventory->inventoryInstallation->selling_price);
+                            $installation_price_after_discount = $installation_price - ($installation_price * (floatval($discount_installation) / 100));
 
                             QuotationItems::create([
                                 'quotation_revision_id' => $latest_quotation_revision->id,
                                 'inventory_id' => $item['inventory_id'],
                                 'qty' => $item['qty'],
                                 'discount' => $discount,
+                                'discount_installation' => $discount_installation,
                                 'dn_1' => $item['dn_1'],
                                 'dn_2' => $item['dn_2'],
                                 'total_price_per_product' => strval($total_product_cost),
                                 'total_price_per_product_after_discount' => strval($total_price_per_product_after_discount),
+                                'installation_price' => $inventory->inventoryInstallation->selling_price,
+                                'installation_price_after_discount' => strval($installation_price_after_discount)
                             ]);
                         }
                     }

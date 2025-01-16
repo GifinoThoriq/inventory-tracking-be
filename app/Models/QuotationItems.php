@@ -19,9 +19,12 @@ class QuotationItems extends Model
         'dn_2',
         'qty',
         'discount',
+        'discount_installation',
         'gross_margin',
         'total_price_per_product',
-        'total_price_per_product_after_discount'
+        'total_price_per_product_after_discount',
+        'installation_price',
+        'installation_price_after_discount'
     ];
 
     protected $hidden = [
