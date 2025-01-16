@@ -674,9 +674,12 @@ class QuotationController extends Controller
                                 'dn_2' => $item->dn_2,
                                 'qty' => $item->qty,
                                 'discount' => $item->discount,
+                                'discount_installation' => $item->discount_installation,
                                 'gross_margin' => $item->gross_margin,
                                 'total_price_per_product' => $item->total_price_per_product,
-                                'total_price_per_product_after_discount' => $item->total_price_per_product_after_discount
+                                'total_price_per_product_after_discount' => $item->total_price_per_product_after_discount,
+                                'installation_price' => $item->installation_price,
+                                'installation_price_after_discount' => $item->installation_price_after_discount
                             ];
                         })
                         : null,
@@ -959,9 +962,12 @@ class QuotationController extends Controller
                                     'dn_2' => $item->dn_2,
                                     'qty' => $item->qty,
                                     'discount' => $item->discount,
+                                    'discount_installation' => $item->discount_installation,
                                     'gross_margin' => $item->gross_margin,
                                     'total_price_per_product' => $item->total_price_per_product,
                                     'total_price_per_product_after_discount' => $item->total_price_per_product_after_discount,
+                                    'installation_price' => $item->installation_price,
+                                    'installation_price_after_discount' => $item->installation_price_after_discount
                                 ];
                             })
                             : null,
