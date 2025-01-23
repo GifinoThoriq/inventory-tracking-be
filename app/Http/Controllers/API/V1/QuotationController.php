@@ -733,6 +733,7 @@ class QuotationController extends Controller
 
                     $totalPrice = $groupedItems->sum('total_price_per_product_after_discount');
                     $totalPriceList = $groupedItems->sum('total_price_list_per_product_after_discount');
+                    $totalInstallationPrice = $groupedItems->sum('total_installation_price_after_discount');
                     $totalCost = $groupedItems->sum(function ($item) {
                         return ($item->inventory->price_list ?? 0) * $item->qty;
                     });
@@ -743,6 +744,7 @@ class QuotationController extends Controller
                         'name' => $supplierProduct->name,
                         'total_price' => $groupedItems->isEmpty() ? 0 : $totalPrice,
                         'total_price_list' => $groupedItems->isEmpty() ? 0 : $totalPriceList,
+                        'total_installation_price' => $groupedItems->isEmpty() ? 0 : $totalInstallationPrice,
                         'gross_margin' => $groupedItems->isEmpty() ? 0 : number_format($grossMargin, 2),
                     ];
                 }),
@@ -1032,6 +1034,7 @@ class QuotationController extends Controller
 
                             $totalPrice = $groupedItems->sum('total_price_per_product_after_discount');
                             $totalPriceList = $groupedItems->sum('total_price_list_per_product_after_discount');
+                            $totalInstallationPrice = $groupedItems->sum('total_installation_price_after_discount');
 
                             $totalCost = $groupedItems->sum(function ($item) {
                                 return ($item->inventory->price_list ?? 0) * $item->qty;
@@ -1043,6 +1046,7 @@ class QuotationController extends Controller
                                 'name' => $supplierProduct->name,
                                 'total_price' => $groupedItems->isEmpty() ? 0 : $totalPrice,
                                 'total_price_list' => $groupedItems->isEmpty() ? 0 : $totalPriceList,
+                                'total_installation_price' => $groupedItems->isEmpty() ? 0 : $totalInstallationPrice,
                                 'gross_margin' => $groupedItems->isEmpty() ? 0 : number_format($grossMargin, 2),
                             ];
                         }),
