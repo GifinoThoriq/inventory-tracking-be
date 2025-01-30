@@ -2480,8 +2480,6 @@ class QuotationController extends Controller
 
     public function createQuotationRevisionLog($quotation_id, $revision, $choose, $quotation_no, $project, $revision_new, $stack)
     {
-        $employee = Employee::where('user_id', $this->user->id)->first();
-
         switch ($choose) {
             case 1:
                 $message = 'Successfully created quotation ' . $quotation_no . ' for project ' . $project . '.';
@@ -2527,7 +2525,7 @@ class QuotationController extends Controller
         QuotationRevisionLog::create([
             'quotation_id' => $quotation_id,
             'quotation_revision' => $revision,
-            'employee_id' => $employee->id,
+            'employee_id' => $this->user->id,
             'message' => $message,
             'date' => now()
         ]);
