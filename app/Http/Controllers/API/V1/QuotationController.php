@@ -15,6 +15,7 @@ use App\Models\Quotation;
 use App\Models\QuotationCPAttention;
 use App\Models\QuotationItems;
 use App\Models\QuotationRevision;
+use App\Models\QuotationRevisionLog;
 use App\Models\QuotationStack;
 use App\Models\QuotationStackBOM;
 use App\Models\QuotationStackItems;
@@ -27,6 +28,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpFoundation\Response;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use Dompdf\Dompdf;
 
 class QuotationController extends Controller
 {
@@ -289,6 +292,8 @@ class QuotationController extends Controller
                         $counter++;
                     }
                 }
+
+                $createLog = $this->createQuotationRevisionLog($create_quotation->id, $revision, 1, $create_quotation->quotation_no, $project->name, '', '');
             }
 
             DB::commit();
@@ -520,6 +525,8 @@ class QuotationController extends Controller
                 return response()->json($response, Response::HTTP_BAD_REQUEST);
             }
 
+            $createLog = $this->createQuotationRevisionLog($quotation->id, $latest_quotation_revision->revision, 2, $quotation->quotation_no, '', '', '');
+
             DB::commit();
             $response = [
                 'data' => $responseItems,
@@ -609,6 +616,13 @@ class QuotationController extends Controller
                 ] : null,
                 'issued_date' => $quotation->issued_date,
                 'is_create_quotation_total' => $quotation->is_create_quotation_total,
+                'quotation_log' => $quotation->quotation_log ? [
+                    'quotation_id' => $quotation->quotation_log->quotation_id,
+                    'name' => $quotation->quotation_log->employee->name,
+                    'revision' => $quotation->quotation_log->quotation_revision,
+                    'message' => $quotation->quotation_log->message,
+                    'date' => $quotation->quotation_log->date,
+                ] : null,
                 'customer' => $quotation->customer_data ? [
                     'id' => $quotation->customer_data->id,
                     'name' => $quotation->customer_data->name,
@@ -908,6 +922,13 @@ class QuotationController extends Controller
             ] : null,
             'issued_date' => $quotation->issued_date,
             'is_create_quotation_total' => $quotation->is_create_quotation_total,
+            'quotation_log' => $quotation->quotation_log ? [
+                'quotation_id' => $quotation->quotation_log->quotation_id,
+                'name' => $quotation->quotation_log->employee->name,
+                'revision' => $quotation->quotation_log->quotation_revision,
+                'message' => $quotation->quotation_log->message,
+                'date' => $quotation->quotation_log->date,
+            ] : null,
             'customer' => $quotation->customer_data ? [
                 'id' => $quotation->customer_data->id,
                 'name' => $quotation->customer_data->name,
@@ -1154,8 +1175,12 @@ class QuotationController extends Controller
     {
         $quotation = Quotation::where('id', $id)->first();
         if ($quotation) {
-            $quotation->is_published = 1;
-            $quotation->save();
+            $latestRevision = $quotation->latest_quotation_revision;
+            $latestRevision->update([
+                'is_published' => 1
+            ]);
+
+            $createLog = $this->createQuotationRevisionLog($id, $latestRevision->revision, 3, $quotation->quotation_no, '', '', '');
 
             $response = [
                 'data' => '',
@@ -1515,6 +1540,7 @@ class QuotationController extends Controller
             }
 
             if ($request->edit_type == 'edit') {
+                $createLog = $this->createQuotationRevisionLog($quotation->id, $last_q_revision->revision, 4, $quotation->quotation_no, '', '', '');
             } else {
                 $check_project = Project::find($request->project_id);
                 $last_quotation_revision = QuotationRevision::where('quotation_id', $quotation->id)
@@ -1623,6 +1649,8 @@ class QuotationController extends Controller
                     ];
                     return response()->json($response, Response::HTTP_BAD_REQUEST);
                 }
+
+                $createLog = $this->createQuotationRevisionLog($quotation->id, $last_q_revision->revision, 5, $quotation->quotation_no, '', $revision, '');
             }
 
             DB::commit();
@@ -2096,6 +2124,8 @@ class QuotationController extends Controller
                     $latest_quotation_revision->total_installation_price = (string)$total_installation_price;
                     $latest_quotation_revision->save();
                 }
+
+                $createLog = $this->createQuotationRevisionLog($quotation->id, $latest_quotation_revision->revision, 6, $quotation->quotation_no, '', '', $quotation_stack->name);
             } else {
                 //Create Quotation Stack BOM
                 $check_project = Project::find($quotation->project_id);
@@ -2325,6 +2355,8 @@ class QuotationController extends Controller
                     $latest_quotation_revision->total_installation_price = (string)$total_installation_price;
                     $latest_quotation_revision->save();
                 }
+
+                $createLog = $this->createQuotationRevisionLog($quotation->id, $latest_quotation_revision->revision, 7, $quotation->quotation_no, '', '', $quotation_stack->name);
             }
 
             DB::commit();
@@ -2351,5 +2383,155 @@ class QuotationController extends Controller
             ];
             return response()->json($response, Response::HTTP_FORBIDDEN);
         }
+    }
+
+    public function createQuotationLog(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'quotation_id' => 'required|exists:quotation,id',
+            'type' => 'required|in:excel,pdf',
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $quotation = Quotation::where('id', $request->quotation_id)->first();
+        $latestQuotationRevision = QuotationRevision::where('quotation_id', $quotation->id)
+            ->orderBy('created_at', 'desc')
+            ->first();
+
+        if ($quotation) {
+            if ($request->type == 'excel') {
+                $createLog = $this->createQuotationRevisionLog($request->quotation_id, $latestQuotationRevision->revision, 8, $quotation->quotation_no, '', '', '');
+            } else {
+                $createLog = $this->createQuotationRevisionLog($request->quotation_id, $latestQuotationRevision->revision, 9, $quotation->quotation_no, '', '', '');
+            }
+
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Successfully generate export log.',
+                    'status_code' => Response::HTTP_OK
+                ]
+            ];
+            return response()->json($response, Response::HTTP_OK);
+        } else {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Cannot find quotation.',
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+    }
+
+    public function convertQuotationToPdf(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'file' => 'required|mimes:xls,xlsx',
+        ]);
+
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        // Load the Excel file
+        $uploadedFile = $request->file('file');
+        $filePath = $uploadedFile->getPathname();
+        $originalFileName = pathinfo($uploadedFile->getClientOriginalName(), PATHINFO_FILENAME);
+
+        $spreadsheet = IOFactory::load($filePath);
+
+        // Convert spreadsheet to HTML content
+        $writer = IOFactory::createWriter($spreadsheet, 'Html');
+        ob_start();
+        $writer->save('php://output');
+        $htmlContent = ob_get_clean();
+
+        // Use Dompdf to convert HTML to PDF
+        $dompdf = new Dompdf();
+        $dompdf->loadHtml($htmlContent);
+        $dompdf->setPaper('A4', 'landscape');
+        $dompdf->render();
+
+        $pdfFileName = $originalFileName . '.pdf';
+
+        // Stream PDF to user
+        return response()->streamDownload(
+            fn() => print($dompdf->output()),
+            $pdfFileName
+        );
+    }
+
+    public function createQuotationRevisionLog($quotation_id, $revision, $choose, $quotation_no, $project, $revision_new, $stack)
+    {
+        $employee = Employee::where('user_id', $this->user->id)->first();
+
+        switch ($choose) {
+            case 1:
+                $message = 'Successfully created quotation ' . $quotation_no . ' for project ' . $project . '.';
+                break;
+
+            case 2:
+                $message = 'Created quotation total document for ' . $quotation_no . '.';
+                break;
+
+            case 3:
+                $message = 'Published quotation ' . $quotation_no . '.';
+                break;
+
+            case 4:
+                $message = 'Edit on quotation ' . $quotation_no . '.';
+                break;
+
+            case 5:
+                $message = 'Revised on quotation ' . $quotation_no . ' from ' . $revision . ' to ' . $revision_new;
+                break;
+
+            case 6:
+                $message = 'Make stack edit on Quotation ' . $quotation_no . ' in stack ' . $stack . '.';
+                break;
+
+            case 7:
+                $message = 'Revised stack ' . $stack . ' on quotation ' . $quotation_no . '.';
+                break;
+
+            case 8:
+                $message = 'Generate Excel file on quotation ' . $quotation_no . '.';
+                break;
+
+            case 9:
+                $message = 'Generate Pdf file on quotation ' . $quotation_no . '.';
+                break;
+
+            default:
+                // Default case if the message doesn't match any predefined value
+                break;
+        }
+
+        QuotationRevisionLog::create([
+            'quotation_id' => $quotation_id,
+            'quotation_revision' => $revision,
+            'employee_id' => $employee->id,
+            'message' => $message,
+            'date' => now()
+        ]);
     }
 }

@@ -41,6 +41,11 @@ class Quotation extends Model
         return $this->hasMany(QuotationRevision::class, 'quotation_id', 'id');
     }
 
+    public function quotation_log()
+    {
+        return $this->hasMany(QuotationRevisionLog::class, 'quotation_id', 'id');
+    }
+
     public function latest_quotation_revision()
     {
         return $this->hasOne(QuotationRevision::class, 'quotation_id', 'id')->latest('created_at');
