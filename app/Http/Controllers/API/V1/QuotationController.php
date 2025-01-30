@@ -616,12 +616,14 @@ class QuotationController extends Controller
                 ] : null,
                 'issued_date' => $quotation->issued_date,
                 'is_create_quotation_total' => $quotation->is_create_quotation_total,
-                'quotation_log' => $quotation->quotation_log ? [
-                    'name' => $quotation->quotation_log->employee->name,
-                    'revision' => $quotation->quotation_log->quotation_revision,
-                    'message' => $quotation->quotation_log->message,
-                    'date' => $quotation->quotation_log->date,
-                ] : null,
+                'quotation_log' => $quotation->quotation_log->isNotEmpty() ? $quotation->quotation_log->map(function ($log) {
+                    return [
+                        'name' => $log->employee->name,  // Access employee for each log
+                        'revision' => $log->quotation_revision,
+                        'message' => $log->message,
+                        'date' => $log->date,
+                    ];
+                }) : null,
                 'customer' => $quotation->customer_data ? [
                     'id' => $quotation->customer_data->id,
                     'name' => $quotation->customer_data->name,
@@ -921,12 +923,14 @@ class QuotationController extends Controller
             ] : null,
             'issued_date' => $quotation->issued_date,
             'is_create_quotation_total' => $quotation->is_create_quotation_total,
-            'quotation_log' => $quotation->quotation_log ? [
-                'name' => $quotation->quotation_log->employee->name,
-                'revision' => $quotation->quotation_log->quotation_revision,
-                'message' => $quotation->quotation_log->message,
-                'date' => $quotation->quotation_log->date,
-            ] : null,
+            'quotation_log' => $quotation->quotation_log->isNotEmpty() ? $quotation->quotation_log->map(function ($log) {
+                return [
+                    'name' => $log->employee->name,  // Access employee for each log
+                    'revision' => $log->quotation_revision,
+                    'message' => $log->message,
+                    'date' => $log->date,
+                ];
+            }) : null,
             'customer' => $quotation->customer_data ? [
                 'id' => $quotation->customer_data->id,
                 'name' => $quotation->customer_data->name,
