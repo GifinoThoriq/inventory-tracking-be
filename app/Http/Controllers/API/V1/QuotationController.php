@@ -617,7 +617,6 @@ class QuotationController extends Controller
                 'issued_date' => $quotation->issued_date,
                 'is_create_quotation_total' => $quotation->is_create_quotation_total,
                 'quotation_log' => $quotation->quotation_log ? [
-                    'quotation_id' => $quotation->quotation_log->quotation_id,
                     'name' => $quotation->quotation_log->employee->name,
                     'revision' => $quotation->quotation_log->quotation_revision,
                     'message' => $quotation->quotation_log->message,
@@ -923,7 +922,6 @@ class QuotationController extends Controller
             'issued_date' => $quotation->issued_date,
             'is_create_quotation_total' => $quotation->is_create_quotation_total,
             'quotation_log' => $quotation->quotation_log ? [
-                'quotation_id' => $quotation->quotation_log->quotation_id,
                 'name' => $quotation->quotation_log->employee->name,
                 'revision' => $quotation->quotation_log->quotation_revision,
                 'message' => $quotation->quotation_log->message,
