@@ -24,8 +24,14 @@ class QuotationRevisionLog extends Model
         "created_at",
         "updated_at"
     ];
+
     public function employee()
     {
         return $this->belongsTo(Employee::class, 'employee_id', 'id');
+    }
+
+    public function quotation()
+    {
+        return $this->belongsTo(Quotation::class, 'quotation_id', 'id');
     }
 }
