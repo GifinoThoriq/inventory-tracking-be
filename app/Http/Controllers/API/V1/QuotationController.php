@@ -2555,10 +2555,13 @@ class QuotationController extends Controller
 
             // Check if conversion succeeded
             if ($resultCode !== 0) {
+                if (file_exists($tempPdfPath)) {
+                    unlink($tempPdfPath);
+                }
                 return response()->json([
                     'data' => '',
                     'meta' => [
-                        'message' => 'Error converting file to PDF.',
+                        'message' => 'Error converting file to PDF :  ' . implode("\n", $output) ,
                         'status_code' => Response::HTTP_INTERNAL_SERVER_ERROR
                     ]
                 ], Response::HTTP_INTERNAL_SERVER_ERROR);
