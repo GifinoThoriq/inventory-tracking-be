@@ -2391,7 +2391,8 @@ class QuotationController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'quotation_id' => 'required|exists:quotation,id',
-            'type' => 'required|in:excel,pdf',
+            'type' => 'required|string|in:excel,pdf',
+            'document_type' => 'required|string|in:quotation,rab',
         ]);
 
         if ($validator->fails()) {
@@ -2412,9 +2413,17 @@ class QuotationController extends Controller
 
         if ($quotation) {
             if ($request->type == 'excel') {
-                $createLog = $this->createQuotationRevisionLog($request->quotation_id, $latestQuotationRevision->revision, 8, $quotation->quotation_no, '', '', '');
+                if ($request->document_type == 'quotation') {
+                    $createLog = $this->createQuotationRevisionLog($request->quotation_id, $latestQuotationRevision->revision, 8, $quotation->quotation_no, '', '', '');
+                } else {
+                    $createLog = $this->createQuotationRevisionLog($request->quotation_id, $latestQuotationRevision->revision, 10, $quotation->quotation_no, '', '', '');
+                }
             } else {
-                $createLog = $this->createQuotationRevisionLog($request->quotation_id, $latestQuotationRevision->revision, 9, $quotation->quotation_no, '', '', '');
+                if ($request->document_type == 'quotation') {
+                    $createLog = $this->createQuotationRevisionLog($request->quotation_id, $latestQuotationRevision->revision, 9, $quotation->quotation_no, '', '', '');
+                } else {
+                    $createLog = $this->createQuotationRevisionLog($request->quotation_id, $latestQuotationRevision->revision, 11, $quotation->quotation_no, '', '', '');
+                }
             }
 
             $response = [
@@ -2514,11 +2523,19 @@ class QuotationController extends Controller
                 break;
 
             case 8:
-                $message = 'Generate Excel file on quotation ' . $quotation_no . '.';
+                $message = 'Generate Quotation Excel file on quotation ' . $quotation_no . '.';
                 break;
 
             case 9:
-                $message = 'Generate Pdf file on quotation ' . $quotation_no . '.';
+                $message = 'Generate Quotation Pdf file on quotation ' . $quotation_no . '.';
+                break;
+
+            case 10:
+                $message = 'Generate RAB Excel file on quotation ' . $quotation_no . '.';
+                break;
+
+            case 11:
+                $message = 'Generate RAB Pdf file on quotation ' . $quotation_no . '.';
                 break;
 
             default:
