@@ -30,6 +30,7 @@ use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpFoundation\Response;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Dompdf\Dompdf;
+use Dompdf\Options;
 
 class QuotationController extends Controller
 {
@@ -2476,13 +2477,30 @@ class QuotationController extends Controller
         $writer->save('php://output');
         $htmlContent = ob_get_clean();
 
-        // Use Dompdf to convert HTML to PDF
-        $dompdf = new Dompdf();
-        $dompdf->loadHtml($htmlContent);
-        $dompdf->setPaper('A4', 'landscape');
-        $dompdf->render();
+        // Wrap HTML content in additional styles for margins and page fit
+        $htmlContent = "
+        <style>
+            @page {
+                size: A4;
+                margin-top: 1.91cm;
+                margin-bottom: 1.91cm;
+                margin-left: 1.78cm;
+                margin-right: 1.78cm;
+            }
+            body {
+                font-family: Arial, sans-serif;
+                line-height: 1.5;
+            }
+        </style>
+        $htmlContent";
 
-        $pdfFileName = $originalFileName . '.pdf';
+        // Use Dompdf to convert HTML to PDF
+        $options = new Options();
+        $options->set('isHtml5ParserEnabled', true);
+        $dompdf = new Dompdf($options);
+        $dompdf->loadHtml($htmlContent);
+        $dompdf->setPaper('A4');
+        $dompdf->render();
 
         $pdfContent = base64_encode($dompdf->output());
         return response()->json(['pdfBlob' => 'data:application/pdf;base64,' . $pdfContent]);
