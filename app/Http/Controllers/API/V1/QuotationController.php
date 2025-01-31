@@ -2489,7 +2489,26 @@ class QuotationController extends Controller
             }
             body {
                 font-family: Arial, sans-serif;
-                line-height: 1.5;
+                font-size: 10px;
+                line-height: 1.2;
+            }
+            table {
+                width: 100%;
+                border-collapse: collapse;
+                table-layout: fixed;
+                word-wrap: break-word;
+            }
+            th, td {
+                border: 1px solid #ddd;
+                padding: 5px;
+                word-wrap: break-word;
+                max-width: 5cm;
+            }
+            /* Force table scaling */
+            table {
+                page-break-inside: avoid;
+                width: 100%;
+                max-width: 100%;
             }
         </style>
         $htmlContent";
