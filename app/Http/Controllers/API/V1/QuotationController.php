@@ -2550,7 +2550,7 @@ class QuotationController extends Controller
 
         try {
             // Execute LibreOffice command to convert the Excel file to PDF
-            $command = "/usr/bin/libreoffice --headless --convert-to pdf \"$inputPath\" --outdir \"" . sys_get_temp_dir() . "\"";
+            $command = "HOME=/var/www /usr/bin/libreoffice --headless --convert-to pdf \"$inputPath\" --outdir \"" . sys_get_temp_dir() . "\" 2>&1";
             exec($command, $output, $resultCode);
             Log::error('LibreOffice conversion output: ' . implode("\n", $output));
             // Check if conversion succeeded
