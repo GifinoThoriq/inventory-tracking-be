@@ -2484,11 +2484,8 @@ class QuotationController extends Controller
 
         $pdfFileName = $originalFileName . '.pdf';
 
-        // Stream PDF to user
-        return response()->streamDownload(
-            fn() => print($dompdf->output()),
-            $pdfFileName
-        );
+        $pdfContent = base64_encode($dompdf->output());
+        return response()->json(['pdfBlob' => 'data:application/pdf;base64,' . $pdfContent]);
     }
 
     public function createQuotationRevisionLog($quotation_id, $revision, $choose, $quotation_no, $project, $revision_new, $stack)
