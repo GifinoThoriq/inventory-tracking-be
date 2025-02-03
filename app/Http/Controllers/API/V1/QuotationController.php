@@ -2474,8 +2474,22 @@ class QuotationController extends Controller
         $spreadsheet = IOFactory::load($filePath);
 
         $sheet = $spreadsheet->getActiveSheet();
-        // Set fit to width and height
-        $sheet->getPageSetup()->setPaperSize(1);
+
+        // Scale the content to 53% of its normal size
+        $sheet->getPageSetup()->setScale(53); // Set scale to 53%
+
+        // Set paper size to A4
+        $sheet->getPageSetup()->setPaperSize(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::PAPERSIZE_A4);
+
+        // Set fit to width and height (optional, adjust as needed)
+        $sheet->getPageSetup()->setFitToWidth(1); // Fit to 1 page wide
+        $sheet->getPageSetup()->setFitToHeight(1); // Fit to 1 page tall
+
+        // Adjust margins (optional)
+        $sheet->getPageMargins()->setTop(0.5);
+        $sheet->getPageMargins()->setBottom(0.5);
+        $sheet->getPageMargins()->setLeft(0.5);
+        $sheet->getPageMargins()->setRight(0.5);
 
         // Convert Excel to HTML
         $htmlWriter = new Html($spreadsheet);
@@ -2485,7 +2499,14 @@ class QuotationController extends Controller
 
         // Use Snappy to generate the PDF
         $pdf = SnappyPdf::loadHTML($htmlContent)
-            ->setPaper('A4', 'portrait');
+            ->setPaper('A4', 'portrait')
+            ->setOption('zoom', 1) // Keep zoom at 100% since scaling is already done in PhpSpreadsheet
+            ->setOption('disable-smart-shrinking', true)
+            ->setOption('orientation', 'portrait')
+            ->setOption('margin-top', 10)
+            ->setOption('margin-bottom', 10)
+            ->setOption('margin-left', 10)
+            ->setOption('margin-right', 10);
 
 
         // Return as base64 PDF
