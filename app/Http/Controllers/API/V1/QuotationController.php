@@ -2505,7 +2505,7 @@ class QuotationController extends Controller
             </style>
         </head>
         <body>
-            <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%;'>
+            <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh;'>
                 $htmlContent
             </div>
         </body>
@@ -2518,7 +2518,9 @@ class QuotationController extends Controller
             ->setOption('margin-top', 5)
             ->setOption('margin-bottom', 5)
             ->setOption('margin-left', 5)
-            ->setOption('margin-right', 5);
+            ->setOption('margin-right', 5)
+            ->setOption('page-height', '297mm') // Set precise A4 dimensions
+            ->setOption('page-width', '210mm');
 
         $pdfContent = base64_encode($pdfContent->output());
 
