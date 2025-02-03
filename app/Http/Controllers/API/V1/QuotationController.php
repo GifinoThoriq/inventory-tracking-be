@@ -2488,16 +2488,35 @@ class QuotationController extends Controller
         $htmlWriter->save('php://output');
         $htmlContent = ob_get_clean();
 
+        $htmlContent = '<style>
+                    body {
+                        font-size: 10px;
+                        page-break-before: always;
+                        page-break-inside: avoid;
+                        page-break-after: always;
+                    }
+                    table {
+                        width: 100%;
+                        page-break-inside: auto;
+                        page-break-before: auto;
+                        page-break-after: auto;
+                        max-height: 800px;  /* Prevent content from overflowing */
+                    }
+                </style>' . $htmlContent;
+
+
         // Use Snappy to generate the PDF
         $pdf = SnappyPdf::loadHTML($htmlContent)
-        ->setPaper('A4', 'portrait')  // or 'landscape' depending on your layout
-        ->setOption('orientation', 'portrait')  // Ensure orientation matches your layout
-        ->setOption('zoom', 0.6)  // Reduce content size to fit better
-        ->setOption('disable-smart-shrinking', true)  // Prevent automatic shrinking
-        ->setOption('margin-top', 10)  // Adjust margins if necessary
-        ->setOption('margin-bottom', 10)
-        ->setOption('margin-left', 10)
-        ->setOption('margin-right', 10);
+            ->setPaper('A4', 'portrait')
+            ->setOption('zoom', 0.5)  // Try reducing the zoom further
+            ->setOption('disable-smart-shrinking', true)
+            ->setOption('orientation', 'portrait')
+            ->setOption('margin-top', 10)
+            ->setOption('margin-bottom', 10)
+            ->setOption('margin-left', 10)
+            ->setOption('margin-right', 10)
+            ->setOption('no-outline', true)
+            ->setOption('no-images', true);
 
 
         // Return as base64 PDF
