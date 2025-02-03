@@ -2492,6 +2492,7 @@ class QuotationController extends Controller
                 body {
                     font-family: Arial, sans-serif;
                     margin: 0;
+                    font-size: 14px;
                 }
                 table {
                     width: 100%;
