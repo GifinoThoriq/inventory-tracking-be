@@ -2447,83 +2447,45 @@ class QuotationController extends Controller
         }
     }
 
-    // public function convertQuotationToPdf(Request $request)
-    // {
-    //     $validator = Validator::make($request->all(), [
-    //         'file' => 'required|mimes:xls,xlsx',
-    //     ]);
+    public function convertQuotationToPdf(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'file' => 'required|mimes:xls,xlsx',
+        ]);
 
-    //     if ($validator->fails()) {
-    //         $response = [
-    //             'data' => '',
-    //             'meta' => [
-    //                 'message' => $validator->errors()->all()[0],
-    //                 'status_code' => Response::HTTP_BAD_REQUEST
-    //             ]
-    //         ];
-    //         return response()->json($response, Response::HTTP_BAD_REQUEST);
-    //     }
+        if ($validator->fails()) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
 
-    //     // Load the Excel file
-    //     $uploadedFile = $request->file('file');
-    //     $filePath = $uploadedFile->getPathname();
-    //     $originalFileName = pathinfo($uploadedFile->getClientOriginalName(), PATHINFO_FILENAME);
+        // Load the Excel file
+        $uploadedFile = $request->file('file');
+        $filePath = $uploadedFile->getPathname();
+        $originalFileName = pathinfo($uploadedFile->getClientOriginalName(), PATHINFO_FILENAME);
 
-    //     $spreadsheet = IOFactory::load($filePath);
+        $spreadsheet = IOFactory::load($filePath);
 
-    //     // Convert spreadsheet to HTML content
-    //     $writer = IOFactory::createWriter($spreadsheet, 'Html');
-    //     ob_start();
-    //     $writer->save('php://output');
-    //     $htmlContent = ob_get_clean();
+        // Convert spreadsheet to HTML content
+        $writer = IOFactory::createWriter($spreadsheet, 'Html');
+        ob_start();
+        $writer->save('php://output');
+        $htmlContent = ob_get_clean();
 
-    //     // Wrap HTML content in additional styles for margins and page fit
-    //     $htmlContent = "
-    //     <style>
-    //         @page {
-    //             size: A4;
-    //             margin-top: 1.91cm;
-    //             margin-bottom: 1.91cm;
-    //             margin-left: 1.78cm;
-    //             margin-right: 1.78cm;
-    //         }
-    //         body {
-    //             font-family: Arial, sans-serif;
-    //             font-size: 10px;
-    //             line-height: 1.2;
-    //         }
-    //         table {
-    //             width: 100%;
-    //             border-collapse: collapse;
-    //             table-layout: fixed;
-    //             word-wrap: break-word;
-    //         }
-    //         th, td {
-    //             border: 1px solid #ddd;
-    //             padding: 5px;
-    //             word-wrap: break-word;
-    //             max-width: 5cm;
-    //         }
-    //         /* Force table scaling */
-    //         table {
-    //             page-break-inside: avoid;
-    //             width: 100%;
-    //             max-width: 100%;
-    //         }
-    //     </style>
-    //     $htmlContent";
+        // Use Dompdf to convert HTML to PDF
+        $dompdf = new Dompdf();
+        $dompdf->loadHtml($htmlContent);
+        $dompdf->setPaper('A4', 'landscape');
+        $dompdf->render();
 
-    //     // Use Dompdf to convert HTML to PDF
-    //     $options = new Options();
-    //     $options->set('isHtml5ParserEnabled', true);
-    //     $dompdf = new Dompdf($options);
-    //     $dompdf->loadHtml($htmlContent);
-    //     $dompdf->setPaper('A4');
-    //     $dompdf->render();
-
-    //     $pdfContent = base64_encode($dompdf->output());
-    //     return response()->json(['pdfBlob' => 'data:application/pdf;base64,' . $pdfContent]);
-    // }
+        $pdfContent = base64_encode($dompdf->output());
+        return response()->json(['pdfBlob' => 'data:application/pdf;base64,' . $pdfContent]);
+    }
 
     public function createQuotationRevisionLog($quotation_id, $revision, $choose, $quotation_no, $project, $revision_new, $stack)
     {
