@@ -2473,6 +2473,15 @@ class QuotationController extends Controller
         // Load the spreadsheet
         $spreadsheet = IOFactory::load($filePath);
 
+        $worksheet = $spreadsheet->getActiveSheet();
+
+        // Remove zero-width columns
+        foreach ($worksheet->getColumnDimensions() as $column => $dimension) {
+            if ($dimension->getWidth() == 0 || $dimension->getVisible() === false) {
+                $worksheet->removeColumn($column);
+            }
+        }
+
         // Convert Excel to HTML
         $htmlWriter = new Html($spreadsheet);
         ob_start();
@@ -2481,7 +2490,7 @@ class QuotationController extends Controller
 
         // Use Snappy to generate the PDF
         $pdf = SnappyPdf::loadHTML($htmlContent)
-            ->setPaper('a4')
+            ->setPaper('A4')
             ->setOption('orientation', 'portrait');
 
         // Return as base64 PDF
