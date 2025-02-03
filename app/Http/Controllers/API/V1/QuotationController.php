@@ -2476,14 +2476,6 @@ class QuotationController extends Controller
         $reader->setReadDataOnly(true);  // Only read the data (no formulas, styles, etc.)
         $spreadsheet = $reader->load($filePath);
 
-        // Get the active sheet
-        $sheet = $spreadsheet->getActiveSheet();
-
-        // Hide column F by setting its width to 0 (without affecting other data)
-        $sheet->getColumnDimension('F')->setWidth(0);
-        $sheet->getStyle('F')->getFont()->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color(\PhpOffice\PhpSpreadsheet\Style\Color::COLOR_WHITE));
-        $sheet->getStyle('F')->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_NONE);
-
         // Convert the spreadsheet to HTML
         $htmlWriter = new Html($spreadsheet);
         ob_start();
