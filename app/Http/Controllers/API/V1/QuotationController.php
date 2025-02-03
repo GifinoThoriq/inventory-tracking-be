@@ -2520,7 +2520,7 @@ class QuotationController extends Controller
 
                 /* Ensure scale applies and prevents clipping */
                 div {
-                    transform: scale(0.5);
+                    transform: scale(0.55);
                     transform-origin: top left;
                     width: 200%;
                     height: 98vh;
@@ -2539,11 +2539,10 @@ class QuotationController extends Controller
         $pdfContent = SnappyPdf::loadHTML($styledHtml)
             ->setPaper('A4', 'portrait')
             ->setOption('disable-smart-shrinking', true)
-            ->setOption('zoom', 1.2)  // Adjust the zoom level if needed to make text clearer
-            ->setOption('margin-top', 10)
-            ->setOption('margin-bottom', 10)
-            ->setOption('margin-left', 10)
-            ->setOption('margin-right', 10);
+            ->setOption('margin-top', 7)
+            ->setOption('margin-bottom', 7)
+            ->setOption('margin-left', 7)
+            ->setOption('margin-right', 7);
 
         $pdfContent = base64_encode($pdfContent->output());
 
