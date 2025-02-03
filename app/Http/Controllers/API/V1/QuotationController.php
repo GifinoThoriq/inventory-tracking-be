@@ -2511,18 +2511,7 @@ class QuotationController extends Controller
         table {
             border-bottom: 2px solid black;
         }
-    </style>';
-
-        $htmlContent .= '<table>';
-        foreach ($spreadsheet->getActiveSheet()->getRowIterator() as $row) {
-            $htmlContent .= '<tr>';
-            foreach ($row->getCellIterator() as $cell) {
-                $content = $cell->getValue();
-                $htmlContent .= "<td>{$content}</td>";
-            }
-            $htmlContent .= '</tr>';
-        }
-        $htmlContent .= '</table>';
+    </style>' . $htmlContent;
 
         // Use Snappy to generate the PDF
         $pdf = SnappyPdf::loadHTML($htmlContent)
