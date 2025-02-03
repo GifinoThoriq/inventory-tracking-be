@@ -533,6 +533,7 @@ class InventoryController extends Controller
             'inventory_items.*.discount_type_2' => 'required_with:inventory_items|in:percent,price',
             'inventory_items.*.price_factor' => [
                 'required_with:inventory_items',
+                'numeric',
                 'regex:/^\d+(\.\d+)?$/',
                 function ($attribute, $value, $fail) {
                     if ((float) $value < 2) {
@@ -881,7 +882,16 @@ class InventoryController extends Controller
             'inventory_items_new.*.discount_type_1' => 'required_with:inventory_items_new|in:percent,price',
             'inventory_items_new.*.discount_2' => 'required_with:inventory_items_new|string',
             'inventory_items_new.*.discount_type_2' => 'required_with:inventory_items_new|in:percent,price',
-            'inventory_items_new.*.price_factor' => 'required_with:inventory_items_new|string',
+            'inventory_items_new.*.price_factor' => [
+                'required_with:inventory_items_new',
+                'numeric',
+                'regex:/^\d+(\.\d+)?$/',
+                function ($attribute, $value, $fail) {
+                    if ((float) $value < 2) {
+                        $fail("The {$attribute} must be at least 2.");
+                    }
+                },
+            ],
             'inventory_items_new.*.is_default' => 'required_with:inventory_items_new|boolean',
             'inventory_items_new.*.qty' => 'required_with:inventory_items_new|string',
             'inventory_items_delete_ids' => 'nullable',
