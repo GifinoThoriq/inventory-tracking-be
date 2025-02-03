@@ -531,16 +531,7 @@ class InventoryController extends Controller
             'inventory_items.*.discount_type_1' => 'required_with:inventory_items|in:percent,price',
             'inventory_items.*.discount_2' => 'required_with:inventory_items|string',
             'inventory_items.*.discount_type_2' => 'required_with:inventory_items|in:percent,price',
-            'inventory_items.*.price_factor' => [
-                'required_with:inventory_items',
-                'numeric',
-                'regex:/^\d+(\.\d+)?$/',
-                function ($attribute, $value, $fail) {
-                    if ((float) $value < 2) {
-                        $fail("The {$attribute} must be at least 2.");
-                    }
-                },
-            ],
+            'inventory_items.*.price_factor' => 'required_with:inventory_items|string',
             'inventory_items.*.is_default' => 'required_with:inventory_items|boolean',
             'i_unit_inch_qty' => 'nullable|string',
             'i_price' => 'required|string',
@@ -882,14 +873,7 @@ class InventoryController extends Controller
             'inventory_items_new.*.discount_type_1' => 'required_with:inventory_items_new|in:percent,price',
             'inventory_items_new.*.discount_2' => 'required_with:inventory_items_new|string',
             'inventory_items_new.*.discount_type_2' => 'required_with:inventory_items_new|in:percent,price',
-            'inventory_items_new.*.price_factor' => [
-                'required_with:inventory_items_new',
-                function ($attribute, $value, $fail) {
-                    if (!is_numeric($value) || (float) $value < 2) {
-                        $fail("The {$attribute} must be a number and at least 2.");
-                    }
-                },
-            ],
+            'inventory_items_new.*.price_factor' => 'required_with:inventory_items_new|string',
             'inventory_items_new.*.is_default' => 'required_with:inventory_items_new|boolean',
             'inventory_items_new.*.qty' => 'required_with:inventory_items_new|string',
             'inventory_items_delete_ids' => 'nullable',
@@ -904,6 +888,35 @@ class InventoryController extends Controller
                 'data' => '',
                 'meta' => [
                     'message' => $validator->errors()->all()[0],
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $validate_inventory_items_new = json_decode($request->input('inventory_items_new'), true);
+
+        $invalidItems = collect($validate_inventory_items_new)
+            ->filter(fn($item) => floatval($item['price_factor']) < 2)
+            ->all();
+
+        if (!empty($invalidItems)) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Item price factor must be at least 2',
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $v_i_price_factor = floatval($request->i_price_factor);
+        if ($v_i_price_factor < 2) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Installation price factor must be at least 2',
                     'status_code' => Response::HTTP_BAD_REQUEST
                 ]
             ];
