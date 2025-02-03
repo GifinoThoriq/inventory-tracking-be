@@ -2495,9 +2495,6 @@ class QuotationController extends Controller
         }
 
         td, th {
-            border: 1px solid #000;
-            padding: 8px;
-            text-align: left;
             white-space: normal; /* Allow content to wrap */
             word-wrap: break-word; /* Ensure text wraps */
         }
@@ -2512,11 +2509,6 @@ class QuotationController extends Controller
 
         table {
             border-bottom: 2px solid black;
-        }
-
-        /* Optional: If you need to handle overflow more precisely */
-        td.overflow {
-            overflow: visible;  /* Allow overflow if you need */
         }
     </style>' . $htmlContent;
 
