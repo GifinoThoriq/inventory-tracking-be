@@ -884,11 +884,9 @@ class InventoryController extends Controller
             'inventory_items_new.*.discount_type_2' => 'required_with:inventory_items_new|in:percent,price',
             'inventory_items_new.*.price_factor' => [
                 'required_with:inventory_items_new',
-                'numeric',
-                'regex:/^\d+(\.\d+)?$/',
                 function ($attribute, $value, $fail) {
-                    if ((float) $value < 2) {
-                        $fail("The {$attribute} must be at least 2.");
+                    if (!is_numeric($value) || (float) $value < 2) {
+                        $fail("The {$attribute} must be a number and at least 2.");
                     }
                 },
             ],
