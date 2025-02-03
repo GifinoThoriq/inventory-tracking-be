@@ -2473,14 +2473,12 @@ class QuotationController extends Controller
         // Load the spreadsheet
         $spreadsheet = IOFactory::load($filePath);
 
-        $worksheet = $spreadsheet->getActiveSheet();
+        // Hide column F by setting its width to 0
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->getColumnDimension('F')->setWidth(0);
+        $sheet->getStyle('F')->getFont()->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color(\PhpOffice\PhpSpreadsheet\Style\Color::COLOR_WHITE));
+        $sheet->getStyle('F')->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_NONE);
 
-        // Remove zero-width columns
-        foreach ($worksheet->getColumnDimensions() as $column => $dimension) {
-            if ($dimension->getWidth() == 0 || $dimension->getVisible() === false) {
-                $worksheet->removeColumn($column);
-            }
-        }
 
         // Convert Excel to HTML
         $htmlWriter = new Html($spreadsheet);
@@ -2488,30 +2486,6 @@ class QuotationController extends Controller
         $htmlWriter->save('php://output');
         $htmlContent = ob_get_clean();
 
-        $htmlContent = '<style>
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-
-        td, th {
-            white-space: normal; /* Allow content to wrap */
-            word-wrap: break-word; /* Ensure text wraps */
-            overflow: visible;
-        }
-
-        tr {
-            page-break-inside: avoid;
-        }
-
-        tr:last-child {
-            page-break-after: always;
-        }
-
-        table {
-            border-bottom: 2px solid black;
-        }
-    </style>' . $htmlContent;
 
         // Use Snappy to generate the PDF
         $pdf = SnappyPdf::loadHTML($htmlContent)
