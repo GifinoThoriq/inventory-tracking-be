@@ -2473,14 +2473,11 @@ class QuotationController extends Controller
         // Load the spreadsheet
         $spreadsheet = IOFactory::load($filePath);
 
-        $worksheet = $spreadsheet->getActiveSheet();
+        $sheet = $spreadsheet->getActiveSheet();
 
-        // Remove zero-width columns
-        foreach ($worksheet->getColumnDimensions() as $column => $dimension) {
-            if ($dimension->getWidth() == 0 || $dimension->getVisible() === false) {
-                $worksheet->removeColumn($column);
-            }
-        }
+        // Scale to fit on one page
+        $sheet->getPageSetup()->setFitToPage(true);
+        $sheet->getPageSetup()->setScale(100); // Scale content to fit within one page
 
         // Convert Excel to HTML
         $htmlWriter = new Html($spreadsheet);
@@ -2488,35 +2485,17 @@ class QuotationController extends Controller
         $htmlWriter->save('php://output');
         $htmlContent = ob_get_clean();
 
-        $htmlContent = '<style>
-                    body {
-                        font-size: 10px;
-                        page-break-before: always;
-                        page-break-inside: avoid;
-                        page-break-after: always;
-                    }
-                    table {
-                        width: 100%;
-                        page-break-inside: auto;
-                        page-break-before: auto;
-                        page-break-after: auto;
-                        max-height: 800px;  /* Prevent content from overflowing */
-                    }
-                </style>' . $htmlContent;
-
-
         // Use Snappy to generate the PDF
         $pdf = SnappyPdf::loadHTML($htmlContent)
             ->setPaper('A4', 'portrait')
-            ->setOption('zoom', 0.5)  // Try reducing the zoom further
+            ->setOption('zoom', 0.8)  // Try a lower zoom level
             ->setOption('disable-smart-shrinking', true)
+            ->setOption('scale', 0.6)  // Use this to adjust content size (similar to Excel's fit to one page)
             ->setOption('orientation', 'portrait')
             ->setOption('margin-top', 10)
             ->setOption('margin-bottom', 10)
             ->setOption('margin-left', 10)
-            ->setOption('margin-right', 10)
-            ->setOption('no-outline', true)
-            ->setOption('no-images', true);
+            ->setOption('margin-right', 10);
 
 
         // Return as base64 PDF
