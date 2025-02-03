@@ -2515,10 +2515,10 @@ class QuotationController extends Controller
         $pdfContent = SnappyPdf::loadHTML($styledHtml)
             ->setPaper('A4', 'portrait')
             ->setOption('disable-smart-shrinking', true)
-            ->setOption('margin-top', 15)
-            ->setOption('margin-bottom', 15)
-            ->setOption('margin-left', 15)
-            ->setOption('margin-right', 15);
+            ->setOption('margin-top', 5)
+            ->setOption('margin-bottom', 5)
+            ->setOption('margin-left', 5)
+            ->setOption('margin-right', 5);
 
         $pdfContent = base64_encode($pdfContent->output());
 
