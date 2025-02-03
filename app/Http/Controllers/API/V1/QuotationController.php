@@ -2491,7 +2491,8 @@ class QuotationController extends Controller
         // Use Snappy to generate the PDF
         $pdf = SnappyPdf::loadHTML($htmlContent)
             ->setPaper('A4')
-            ->setOption('orientation', 'portrait');
+            ->setOption('orientation', 'portrait')
+            ->setOption('disable-smart-shrinking', true);
 
         // Return as base64 PDF
         $pdfContent = base64_encode($pdf->output());
