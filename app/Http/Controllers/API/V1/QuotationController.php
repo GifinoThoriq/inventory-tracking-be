@@ -2503,10 +2503,33 @@ class QuotationController extends Controller
                     text-align: left;
                     border: 1px solid #ddd;
                 }
+                thead {
+                    display: table-header-group; /* Ensures headers repeat on each page */
+                }
+                tfoot {
+                    display: table-footer-group; /* Ensures footers repeat on each page */
+                }
+                tr {
+                    page-break-inside: avoid; /* Avoid row breaks inside a page */
+                }
+
+                @page {
+                    size: A4;
+                    margin: 10mm;
+                }
+
+                /* Ensure scale applies and prevents clipping */
+                div {
+                    transform: scale(0.5);
+                    transform-origin: top left;
+                    width: 200%;
+                    height: 98vh;
+                    padding-right: 15px;
+                }
             </style>
         </head>
         <body>
-            <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh;'>
+            <div>
                 $htmlContent
             </div>
         </body>
@@ -2516,12 +2539,11 @@ class QuotationController extends Controller
         $pdfContent = SnappyPdf::loadHTML($styledHtml)
             ->setPaper('A4', 'portrait')
             ->setOption('disable-smart-shrinking', true)
-            ->setOption('margin-top', 5)
-            ->setOption('margin-bottom', 5)
-            ->setOption('margin-left', 5)
-            ->setOption('margin-right', 5)
-            ->setOption('page-height', '297mm') // Set precise A4 dimensions
-            ->setOption('page-width', '210mm');
+            ->setOption('zoom', 1.2)  // Adjust the zoom level if needed to make text clearer
+            ->setOption('margin-top', 10)
+            ->setOption('margin-bottom', 10)
+            ->setOption('margin-left', 10)
+            ->setOption('margin-right', 10);
 
         $pdfContent = base64_encode($pdfContent->output());
 
