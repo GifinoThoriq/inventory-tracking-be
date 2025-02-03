@@ -550,6 +550,35 @@ class InventoryController extends Controller
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
+        $validate_inventory_items_new = json_decode($request->input('inventory_items'), true);
+
+        $invalidItems = collect($validate_inventory_items_new)
+            ->filter(fn($item) => floatval($item['price_factor']) < 2)
+            ->all();
+
+        if (!empty($invalidItems)) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Item price factor must be at least 2',
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $v_i_price_factor = floatval($request->i_price_factor);
+        if ($v_i_price_factor < 2) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Installation price factor must be at least 2',
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
         DB::beginTransaction();
 
         try {
