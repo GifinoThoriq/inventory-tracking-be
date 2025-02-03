@@ -2467,38 +2467,48 @@ class QuotationController extends Controller
         }
 
         $uploadedFile = $request->file('file');
-        $filePath = $uploadedFile->getPathname();
-
         // Load Excel File
+        $filePath = $uploadedFile->getPathname();
         $spreadsheet = IOFactory::load($filePath);
         $sheet = $spreadsheet->getActiveSheet();
 
-        // Generate Image from Excel
-        $drawing = new MemoryDrawing();
-        $drawing->setName('Excel Sheet')
-                ->setWorksheet($sheet);
+        // Scale to 53% using PhpSpreadsheet page setup
+        $sheet->getPageSetup()->setScale(53);
+        $sheet->getPageSetup()->setPaperSize(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::PAPERSIZE_A4);
+        $sheet->getPageSetup()->setFitToWidth(1);
+        $sheet->getPageSetup()->setFitToHeight(1);
 
+        // Convert Excel to HTML
+        $htmlWriter = IOFactory::createWriter($spreadsheet, 'Html');
         ob_start();
-        $imageResource = $drawing->getImageResource();
-        imagepng($imageResource);
-        $imageData = ob_get_clean();
+        $htmlWriter->save('php://output');
+        $htmlContent = ob_get_clean();
 
-        // Convert Image to Base64
-        $base64Image = base64_encode($imageData);
-
-        // Embed Image into PDF
-        $pdf = SnappyPdf::loadHTML("
-            <html>
-            <body>
-                <img src='data:image/png;base64,{$base64Image}' style='width:100%; height:auto;' />
-            </body>
-            </html>
-        ")->setPaper('A4', 'portrait')
+        // Embed the HTML content in PDF with explicit scaling styles
+        $pdfContent = SnappyPdf::loadHTML("
+        <html>
+        <head>
+            <style>
+                body { font-family: Arial, sans-serif; }
+                table { width: 100%; border-collapse: collapse; }
+                th, td { padding: 5px; text-align: left; border: 1px solid #ddd; }
+                .content { transform: scale(0.53); transform-origin: top left; }
+            </style>
+        </head>
+        <body>
+            <div class='content'>
+                $htmlContent
+            </div>
+        </body>
+        </html>
+    ")->setPaper('A4', 'portrait')
             ->setOption('disable-smart-shrinking', true)
             ->setOption('margin-top', 10)
-            ->setOption('margin-bottom', 10);
+            ->setOption('margin-bottom', 10)
+            ->setOption('margin-left', 10)
+            ->setOption('margin-right', 10);
 
-        $pdfContent = base64_encode($pdf->output());
+        $pdfContent = base64_encode($pdfContent->output());
 
         return response()->json(['pdfBlob' => 'data:application/pdf;base64,' . $pdfContent]);
     }
