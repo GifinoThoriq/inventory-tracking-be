@@ -2466,41 +2466,45 @@ class QuotationController extends Controller
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
-        // Load the Excel file
+        // Load the uploaded Excel file
         $uploadedFile = $request->file('file');
         $filePath = $uploadedFile->getPathname();
-        Log::info("Convert to PDF");
-        // Load the spreadsheet
-        $spreadsheet = IOFactory::load($filePath);
+        Log::info("Converting to PDF");
 
-        // Hide column F by setting its width to 0
+        // Load the spreadsheet with only data (no formulas or styles)
+        $reader = IOFactory::createReader('Xlsx');
+        $reader->setReadDataOnly(true);  // Only read the data (no formulas, styles, etc.)
+        $spreadsheet = $reader->load($filePath);
+
+        // Get the active sheet
         $sheet = $spreadsheet->getActiveSheet();
+
+        // Hide column F by setting its width to 0 (without affecting other data)
         $sheet->getColumnDimension('F')->setWidth(0);
         $sheet->getStyle('F')->getFont()->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color(\PhpOffice\PhpSpreadsheet\Style\Color::COLOR_WHITE));
         $sheet->getStyle('F')->getBorders()->getAllBorders()->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_NONE);
 
-
-        // Convert Excel to HTML
+        // Convert the spreadsheet to HTML
         $htmlWriter = new Html($spreadsheet);
         ob_start();
         $htmlWriter->save('php://output');
         $htmlContent = ob_get_clean();
 
-
-        // Use Snappy to generate the PDF
+        // Use Snappy to generate the PDF from HTML
         $pdf = SnappyPdf::loadHTML($htmlContent)
-            ->setPaper('A4')
-            ->setOption('orientation', 'portrait')
-            ->setOption('zoom', 0.8)  // Reduce the content size to fit
+            ->setPaper('A4')  // Set the paper size to A4
+            ->setOption('orientation', 'portrait')  // Set portrait orientation
+            ->setOption('zoom', 0.8)  // Reduce the content size to fit the page
             ->setOption('disable-smart-shrinking', true)  // Disable automatic shrinking
-            ->setOption('margin-top', 10)  // Remove margins
+            ->setOption('margin-top', 10)  // Adjust margins
             ->setOption('margin-bottom', 10)
             ->setOption('margin-left', 10)
             ->setOption('margin-right', 10);
 
-        // Return as base64 PDF
+        // Generate the PDF content
         $pdfContent = base64_encode($pdf->output());
 
+        // Return the PDF content as base64-encoded data
         return response()->json(['pdfBlob' => 'data:application/pdf;base64,' . $pdfContent]);
     }
 
