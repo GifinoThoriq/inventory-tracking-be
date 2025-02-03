@@ -531,7 +531,15 @@ class InventoryController extends Controller
             'inventory_items.*.discount_type_1' => 'required_with:inventory_items|in:percent,price',
             'inventory_items.*.discount_2' => 'required_with:inventory_items|string',
             'inventory_items.*.discount_type_2' => 'required_with:inventory_items|in:percent,price',
-            'inventory_items.*.price_factor' => 'required_with:inventory_items|string',
+            'inventory_items.*.price_factor' => [
+                'required_with:inventory_items',
+                'regex:/^\d+(\.\d+)?$/',
+                function ($attribute, $value, $fail) {
+                    if ((float) $value < 2) {
+                        $fail("The {$attribute} must be at least 2.");
+                    }
+                },
+            ],
             'inventory_items.*.is_default' => 'required_with:inventory_items|boolean',
             'i_unit_inch_qty' => 'nullable|string',
             'i_price' => 'required|string',
