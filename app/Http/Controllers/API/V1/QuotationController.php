@@ -2478,7 +2478,7 @@ class QuotationController extends Controller
         ob_start();
         $pdfWriter->save('php://output');
         $pdfContent = ob_get_clean();
-
+        Log::info("Convert to PDF");
         return response()->json(['pdfBlob' => 'data:application/pdf;base64,' . $pdfContent]);
     }
 
