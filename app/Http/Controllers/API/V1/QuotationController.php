@@ -2514,9 +2514,6 @@ class QuotationController extends Controller
                     tr {
                         page-break-inside: avoid; /* Avoid row breaks inside a page */
                     }
-                    tr:last-child {
-                        border-bottom: 1px solid #ddd; /* Add border to the last row of the page */
-                    }
             </style>
         </head>
         <body>
@@ -2530,10 +2527,10 @@ class QuotationController extends Controller
         $pdfContent = SnappyPdf::loadHTML($styledHtml)
             ->setPaper('A4', 'portrait')
             ->setOption('disable-smart-shrinking', true)
-            ->setOption('margin-top', 5)
-            ->setOption('margin-bottom', 5)
-            ->setOption('margin-left', 5)
-            ->setOption('margin-right', 5)
+            ->setOption('margin-top', 10)
+            ->setOption('margin-bottom', 10)
+            ->setOption('margin-left', 10)
+            ->setOption('margin-right', 10)
             ->setOption('page-height', '297mm') // Set precise A4 dimensions
             ->setOption('page-width', '210mm');
 
