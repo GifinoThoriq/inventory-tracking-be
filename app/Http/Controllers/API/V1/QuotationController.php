@@ -2488,6 +2488,31 @@ class QuotationController extends Controller
         $htmlWriter->save('php://output');
         $htmlContent = ob_get_clean();
 
+        $htmlContent = '<style>
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        td, th {
+            border: 1px solid #000;
+            padding: 8px;
+            text-align: left;
+        }
+
+        tr {
+            page-break-inside: avoid;
+        }
+
+        tr:last-child {
+            page-break-after: always;
+        }
+
+        table {
+            border-bottom: 2px solid black;
+        }
+    </style>' . $htmlContent;
+
         // Use Snappy to generate the PDF
         $pdf = SnappyPdf::loadHTML($htmlContent)
             ->setPaper('A4')
