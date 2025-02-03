@@ -2505,7 +2505,7 @@ class QuotationController extends Controller
             </style>
         </head>
         <body>
-            <div style='transform: scale(0.53); transform-origin: top left; width: 200%;'>
+            <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%;'>
                 $htmlContent
             </div>
         </body>
@@ -2515,10 +2515,10 @@ class QuotationController extends Controller
         $pdfContent = SnappyPdf::loadHTML($styledHtml)
             ->setPaper('A4', 'portrait')
             ->setOption('disable-smart-shrinking', true)
-            ->setOption('margin-top', 10)
-            ->setOption('margin-bottom', 10)
-            ->setOption('margin-left', 10)
-            ->setOption('margin-right', 10);
+            ->setOption('margin-top', 15)
+            ->setOption('margin-bottom', 15)
+            ->setOption('margin-left', 15)
+            ->setOption('margin-right', 15);
 
         $pdfContent = base64_encode($pdfContent->output());
 
