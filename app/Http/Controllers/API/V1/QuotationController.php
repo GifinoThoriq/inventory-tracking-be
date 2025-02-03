@@ -2504,32 +2504,18 @@ class QuotationController extends Controller
                     border: 1px solid #ddd;
                 }
                 thead {
-                    display: table-header-group; /* Ensures headers repeat on each page */
-                }
-                tfoot {
-                    display: table-footer-group; /* Ensures footers repeat on each page */
-                }
-                tr {
-                    page-break-inside: avoid; /* Avoid row breaks inside a page */
-                }
-
-                @page {
-                    size: A4;
-                    margin: 10mm;
-                }
-
-                /* Ensure scale applies and prevents clipping */
-                div {
-                    transform: scale(0.55);
-                    transform-origin: top left;
-                    width: 200%;
-                    height: 98vh;
-                    padding-right: 15px;
-                }
+                        display: table-header-group; /* Ensures headers repeat on each page */
+                    }
+                    tfoot {
+                        display: table-footer-group; /* Ensures footers repeat on each page */
+                    }
+                    tr {
+                        page-break-inside: avoid; /* Avoid row breaks inside a page */
+                    }
             </style>
         </head>
         <body>
-            <div>
+            <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh;'>
                 $htmlContent
             </div>
         </body>
@@ -2539,10 +2525,12 @@ class QuotationController extends Controller
         $pdfContent = SnappyPdf::loadHTML($styledHtml)
             ->setPaper('A4', 'portrait')
             ->setOption('disable-smart-shrinking', true)
-            ->setOption('margin-top', 7)
-            ->setOption('margin-bottom', 7)
-            ->setOption('margin-left', 7)
-            ->setOption('margin-right', 7);
+            ->setOption('margin-top', 5)
+            ->setOption('margin-bottom', 5)
+            ->setOption('margin-left', 5)
+            ->setOption('margin-right', 5)
+            ->setOption('page-height', '297mm') // Set precise A4 dimensions
+            ->setOption('page-width', '210mm');
 
         $pdfContent = base64_encode($pdfContent->output());
 
