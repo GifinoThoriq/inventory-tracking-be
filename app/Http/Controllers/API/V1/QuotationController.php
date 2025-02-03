@@ -2474,10 +2474,15 @@ class QuotationController extends Controller
         $spreadsheet = IOFactory::load($filePath);
 
         $sheet = $spreadsheet->getActiveSheet();
+        // Set fit to width and height
+        $sheet->getPageSetup()->setFitToWidth(1);
+        $sheet->getPageSetup()->setFitToHeight(1);
 
-        // Scale to fit on one page
-        $sheet->getPageSetup()->setFitToPage(true);
-        $sheet->getPageSetup()->setScale(100); // Scale content to fit within one page
+        // Adjust margins
+        $sheet->getPageMargins()->setTop(0.5);
+        $sheet->getPageMargins()->setBottom(0.5);
+        $sheet->getPageMargins()->setLeft(0.5);
+        $sheet->getPageMargins()->setRight(0.5);
 
         // Convert Excel to HTML
         $htmlWriter = new Html($spreadsheet);
