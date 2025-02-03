@@ -2490,7 +2490,6 @@ class QuotationController extends Controller
             ->setPaper('A4', 'portrait')
             ->setOption('zoom', 0.8)  // Try a lower zoom level
             ->setOption('disable-smart-shrinking', true)
-            ->setOption('scale', 0.6)  // Use this to adjust content size (similar to Excel's fit to one page)
             ->setOption('orientation', 'portrait')
             ->setOption('margin-top', 10)
             ->setOption('margin-bottom', 10)
