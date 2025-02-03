@@ -2484,24 +2484,36 @@ class QuotationController extends Controller
         $htmlWriter->save('php://output');
         $htmlContent = ob_get_clean();
 
-        // Embed the HTML content in PDF with explicit scaling styles
-        $pdfContent = SnappyPdf::loadHTML("
+        // Adjust HTML for better PDF layout
+        $styledHtml = "
         <html>
         <head>
             <style>
-                body { font-family: Arial, sans-serif; }
-                table { width: 100%; border-collapse: collapse; }
-                th, td { padding: 5px; text-align: left; border: 1px solid #ddd; }
-                .content { transform: scale(0.53); transform-origin: top left; }
+                body {
+                    font-family: Arial, sans-serif;
+                    margin: 0;
+                }
+                table {
+                    width: 100%;
+                    border-collapse: collapse;
+                }
+                th, td {
+                    padding: 5px;
+                    text-align: left;
+                    border: 1px solid #ddd;
+                }
             </style>
         </head>
         <body>
-            <div class='content'>
+            <div style='transform: scale(0.53); transform-origin: top left; width: 200%;'>
                 $htmlContent
             </div>
         </body>
-        </html>
-    ")->setPaper('A4', 'portrait')
+        </html>";
+
+        // Generate PDF
+        $pdfContent = SnappyPdf::loadHTML($styledHtml)
+            ->setPaper('A4', 'portrait')
             ->setOption('disable-smart-shrinking', true)
             ->setOption('margin-top', 10)
             ->setOption('margin-bottom', 10)
