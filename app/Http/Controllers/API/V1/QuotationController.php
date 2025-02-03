@@ -33,6 +33,7 @@ use Dompdf\Dompdf;
 use Dompdf\Options;
 use Barryvdh\Snappy\Facades\SnappyPdf;
 use PhpOffice\PhpSpreadsheet\Writer\Html;
+use PhpOffice\PhpSpreadsheet\Worksheet\MemoryDrawing;
 
 class QuotationController extends Controller
 {
@@ -2456,57 +2457,47 @@ class QuotationController extends Controller
         ]);
 
         if ($validator->fails()) {
-            $response = [
+            return response()->json([
                 'data' => '',
                 'meta' => [
                     'message' => $validator->errors()->all()[0],
-                    'status_code' => Response::HTTP_BAD_REQUEST
-                ]
-            ];
-            return response()->json($response, Response::HTTP_BAD_REQUEST);
+                    'status_code' => Response::HTTP_BAD_REQUEST,
+                ],
+            ], Response::HTTP_BAD_REQUEST);
         }
 
-        // Load the Excel file
         $uploadedFile = $request->file('file');
         $filePath = $uploadedFile->getPathname();
-        Log::info("Convert to PDF");
-        // Load the spreadsheet
-        $spreadsheet = IOFactory::load($filePath);
 
+        // Load Excel File
+        $spreadsheet = IOFactory::load($filePath);
         $sheet = $spreadsheet->getActiveSheet();
 
-        // Set scale and fit-to-page options as you would in Excel
-        $sheet->getPageSetup()->setScale(53); // Set scale to 53% (this is the Excel scaling)
-        $sheet->getPageSetup()->setFitToWidth(1); // Fit to 1 page wide
-        $sheet->getPageSetup()->setFitToHeight(1); // Fit to 1 page tall
+        // Generate Image from Excel
+        $drawing = new MemoryDrawing();
+        $drawing->setName('Excel Sheet')
+                ->setWorksheet($sheet);
 
-        // Set paper size to A4 (same as Excel print options)
-        $sheet->getPageSetup()->setPaperSize(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::PAPERSIZE_A4);
-
-        // Adjust margins to match Excel behavior (optional, adjust if needed)
-        $sheet->getPageMargins()->setTop(0.5);
-        $sheet->getPageMargins()->setBottom(0.5);
-        $sheet->getPageMargins()->setLeft(0.5);
-        $sheet->getPageMargins()->setRight(0.5);
-
-        // Convert Excel to HTML for PDF generation
-        $htmlWriter = new Html($spreadsheet);
         ob_start();
-        $htmlWriter->save('php://output');
-        $htmlContent = ob_get_clean();
+        $imageResource = $drawing->getImageResource();
+        imagepng($imageResource);
+        $imageData = ob_get_clean();
 
-        // Use Snappy to generate the PDF, ensuring everything fits on one page
-        $pdf = SnappyPdf::loadHTML($htmlContent)
-            ->setPaper('A4', 'portrait') // A4 paper size
-            ->setOption('zoom', 0.53)  // Apply 53% zoom to match Excel scaling
-            ->setOption('disable-smart-shrinking', true) // Prevent shrinking
-            ->setOption('orientation', 'portrait') // Portrait orientation
-            ->setOption('margin-top', 10) // Adjust margins as needed
-            ->setOption('margin-bottom', 10)
-            ->setOption('margin-left', 10)
-            ->setOption('margin-right', 10);
+        // Convert Image to Base64
+        $base64Image = base64_encode($imageData);
 
-        // Return as base64 PDF
+        // Embed Image into PDF
+        $pdf = SnappyPdf::loadHTML("
+            <html>
+            <body>
+                <img src='data:image/png;base64,{$base64Image}' style='width:100%; height:auto;' />
+            </body>
+            </html>
+        ")->setPaper('A4', 'portrait')
+            ->setOption('disable-smart-shrinking', true)
+            ->setOption('margin-top', 10)
+            ->setOption('margin-bottom', 10);
+
         $pdfContent = base64_encode($pdf->output());
 
         return response()->json(['pdfBlob' => 'data:application/pdf;base64,' . $pdfContent]);
