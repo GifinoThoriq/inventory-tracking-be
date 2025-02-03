@@ -2497,6 +2497,8 @@ class QuotationController extends Controller
                 table {
                     width: 100%;
                     border-collapse: collapse;
+                    page-break-before: auto;
+                    page-break-after: auto;
                 }
                 th, td {
                     padding: 5px;
@@ -2511,6 +2513,9 @@ class QuotationController extends Controller
                     }
                     tr {
                         page-break-inside: avoid; /* Avoid row breaks inside a page */
+                    }
+                    tr:last-child {
+                        border-bottom: 1px solid #ddd; /* Add border to the last row of the page */
                     }
             </style>
         </head>
