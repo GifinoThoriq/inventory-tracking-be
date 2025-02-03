@@ -2517,7 +2517,7 @@ class QuotationController extends Controller
             </style>
         </head>
         <body>
-            <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh;'>
+            <div style='transform: scale(0.55); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh;'>
                 $htmlContent
             </div>
         </body>
