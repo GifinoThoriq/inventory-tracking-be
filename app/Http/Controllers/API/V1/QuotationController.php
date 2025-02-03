@@ -2475,14 +2475,7 @@ class QuotationController extends Controller
 
         $sheet = $spreadsheet->getActiveSheet();
         // Set fit to width and height
-        $sheet->getPageSetup()->setFitToWidth(1);
-        $sheet->getPageSetup()->setFitToHeight(1);
-
-        // Adjust margins
-        $sheet->getPageMargins()->setTop(0.5);
-        $sheet->getPageMargins()->setBottom(0.5);
-        $sheet->getPageMargins()->setLeft(0.5);
-        $sheet->getPageMargins()->setRight(0.5);
+        $sheet->getPageSetup()->setPaperSize(1);
 
         // Convert Excel to HTML
         $htmlWriter = new Html($spreadsheet);
@@ -2492,14 +2485,7 @@ class QuotationController extends Controller
 
         // Use Snappy to generate the PDF
         $pdf = SnappyPdf::loadHTML($htmlContent)
-            ->setPaper('A4', 'portrait')
-            ->setOption('zoom', 0.8)  // Try a lower zoom level
-            ->setOption('disable-smart-shrinking', true)
-            ->setOption('orientation', 'portrait')
-            ->setOption('margin-top', 10)
-            ->setOption('margin-bottom', 10)
-            ->setOption('margin-left', 10)
-            ->setOption('margin-right', 10);
+            ->setPaper('A4', 'portrait');
 
 
         // Return as base64 PDF
