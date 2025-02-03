@@ -2506,7 +2506,9 @@ class QuotationController extends Controller
             ->setOption('margin-top', 10)
             ->setOption('margin-bottom', 10)
             ->setOption('margin-left', 10)
-            ->setOption('margin-right', 10);
+            ->setOption('margin-right', 10)
+            ->setOption('no-outline', true) // Ensure no outline is added
+            ->setOption('viewport-size', '1280x1024');
 
 
         // Return as base64 PDF
