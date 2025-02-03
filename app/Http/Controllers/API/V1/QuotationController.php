@@ -2482,7 +2482,7 @@ class QuotationController extends Controller
         // Use Snappy to generate the PDF
         $pdf = SnappyPdf::loadHTML($htmlContent)
             ->setPaper('a4')
-            ->setOption('orientation', 'potrait');
+            ->setOption('orientation', 'portrait');
 
         // Return as base64 PDF
         $pdfContent = base64_encode($pdf->output());
