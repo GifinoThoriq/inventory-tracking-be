@@ -2475,41 +2475,36 @@ class QuotationController extends Controller
 
         $sheet = $spreadsheet->getActiveSheet();
 
-        // Scale the content to 53% of its normal size
-        $sheet->getPageSetup()->setScale(53); // Set scale to 53%
-
-        // Set paper size to A4
-        $sheet->getPageSetup()->setPaperSize(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::PAPERSIZE_A4);
-
-        // Set fit to width and height (optional, adjust as needed)
+        // Set scale and fit-to-page options as you would in Excel
+        $sheet->getPageSetup()->setScale(53); // Set scale to 53% (this is the Excel scaling)
         $sheet->getPageSetup()->setFitToWidth(1); // Fit to 1 page wide
         $sheet->getPageSetup()->setFitToHeight(1); // Fit to 1 page tall
 
-        // Adjust margins (optional)
+        // Set paper size to A4 (same as Excel print options)
+        $sheet->getPageSetup()->setPaperSize(\PhpOffice\PhpSpreadsheet\Worksheet\PageSetup::PAPERSIZE_A4);
+
+        // Adjust margins to match Excel behavior (optional, adjust if needed)
         $sheet->getPageMargins()->setTop(0.5);
         $sheet->getPageMargins()->setBottom(0.5);
         $sheet->getPageMargins()->setLeft(0.5);
         $sheet->getPageMargins()->setRight(0.5);
 
-        // Convert Excel to HTML
+        // Convert Excel to HTML for PDF generation
         $htmlWriter = new Html($spreadsheet);
         ob_start();
         $htmlWriter->save('php://output');
         $htmlContent = ob_get_clean();
 
-        // Use Snappy to generate the PDF
+        // Use Snappy to generate the PDF, ensuring everything fits on one page
         $pdf = SnappyPdf::loadHTML($htmlContent)
-            ->setPaper('A4', 'portrait')
-            ->setOption('zoom', 0.53)
-            ->setOption('disable-smart-shrinking', true)
-            ->setOption('orientation', 'portrait')
-            ->setOption('margin-top', 10)
+            ->setPaper('A4', 'portrait') // A4 paper size
+            ->setOption('zoom', 0.53)  // Apply 53% zoom to match Excel scaling
+            ->setOption('disable-smart-shrinking', true) // Prevent shrinking
+            ->setOption('orientation', 'portrait') // Portrait orientation
+            ->setOption('margin-top', 10) // Adjust margins as needed
             ->setOption('margin-bottom', 10)
             ->setOption('margin-left', 10)
-            ->setOption('margin-right', 10)
-            ->setOption('no-outline', true) // Ensure no outline is added
-            ->setOption('viewport-size', '1280x1024');
-
+            ->setOption('margin-right', 10);
 
         // Return as base64 PDF
         $pdfContent = base64_encode($pdf->output());
