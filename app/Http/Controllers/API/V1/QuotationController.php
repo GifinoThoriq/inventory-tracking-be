@@ -2500,7 +2500,7 @@ class QuotationController extends Controller
         // Use Snappy to generate the PDF
         $pdf = SnappyPdf::loadHTML($htmlContent)
             ->setPaper('A4', 'portrait')
-            ->setOption('zoom', 1) // Keep zoom at 100% since scaling is already done in PhpSpreadsheet
+            ->setOption('zoom', 0.53)
             ->setOption('disable-smart-shrinking', true)
             ->setOption('orientation', 'portrait')
             ->setOption('margin-top', 10)
