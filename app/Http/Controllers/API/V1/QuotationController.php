@@ -31,7 +31,8 @@ use Symfony\Component\HttpFoundation\Response;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Dompdf\Dompdf;
 use Dompdf\Options;
-use PhpOffice\PhpSpreadsheet\Writer\Pdf\Mpdf;
+use Barryvdh\Snappy\Facades\SnappyPdf;
+use PhpOffice\PhpSpreadsheet\Writer\Html;
 
 class QuotationController extends Controller
 {
@@ -2468,17 +2469,24 @@ class QuotationController extends Controller
         // Load the Excel file
         $uploadedFile = $request->file('file');
         $filePath = $uploadedFile->getPathname();
-
-        // Load the Excel file
+        Log::info("Convert to PDF");
+        // Load the spreadsheet
         $spreadsheet = IOFactory::load($filePath);
 
-        // Use PhpSpreadsheet's PDF Writer with mPDF
-        $pdfWriter = new Mpdf($spreadsheet);
-
+        // Convert Excel to HTML
+        $htmlWriter = new Html($spreadsheet);
         ob_start();
-        $pdfWriter->save('php://output');
-        $pdfContent = ob_get_clean();
-        Log::info("Convert to PDF");
+        $htmlWriter->save('php://output');
+        $htmlContent = ob_get_clean();
+
+        // Use Snappy to generate the PDF
+        $pdf = SnappyPdf::loadHTML($htmlContent)
+            ->setPaper('a4')
+            ->setOption('orientation', 'landscape');
+
+        // Return as base64 PDF
+        $pdfContent = base64_encode($pdf->output());
+
         return response()->json(['pdfBlob' => 'data:application/pdf;base64,' . $pdfContent]);
     }
 
