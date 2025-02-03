@@ -31,6 +31,7 @@ use Symfony\Component\HttpFoundation\Response;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Dompdf\Dompdf;
 use Dompdf\Options;
+use PhpOffice\PhpSpreadsheet\Writer\Pdf\Mpdf;
 
 class QuotationController extends Controller
 {
@@ -2467,23 +2468,17 @@ class QuotationController extends Controller
         // Load the Excel file
         $uploadedFile = $request->file('file');
         $filePath = $uploadedFile->getPathname();
-        $originalFileName = pathinfo($uploadedFile->getClientOriginalName(), PATHINFO_FILENAME);
 
+        // Load the Excel file
         $spreadsheet = IOFactory::load($filePath);
 
-        // Convert spreadsheet to HTML content
-        $writer = IOFactory::createWriter($spreadsheet, 'Html');
+        // Use PhpSpreadsheet's PDF Writer with mPDF
+        $pdfWriter = new Mpdf($spreadsheet);
+
         ob_start();
-        $writer->save('php://output');
-        $htmlContent = ob_get_clean();
+        $pdfWriter->save('php://output');
+        $pdfContent = ob_get_clean();
 
-        // Use Dompdf to convert HTML to PDF
-        $dompdf = new Dompdf();
-        $dompdf->loadHtml($htmlContent);
-        $dompdf->setPaper('A4', 'landscape');
-        $dompdf->render();
-
-        $pdfContent = base64_encode($dompdf->output());
         return response()->json(['pdfBlob' => 'data:application/pdf;base64,' . $pdfContent]);
     }
 
