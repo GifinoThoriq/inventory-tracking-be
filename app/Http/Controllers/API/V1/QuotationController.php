@@ -2560,12 +2560,12 @@ class QuotationController extends Controller
                 }
                 @font-face {
                 font-family: 'Arial';
-                src: url('{$fontPath}G_ari_bd.ttf') format('truetype');
+                src: url('{$fontPath}G_ari_bd.TTF') format('truetype');
                 font-weight: bold;
                 }
                 @font-face {
                 font-family: 'Arial';
-                src: url('{$fontPath}G_ari_i.ttf') format('truetype');
+                src: url('{$fontPath}G_ari_i.TTF') format('truetype');
                 font-style: italic;
                 }
                 body {
