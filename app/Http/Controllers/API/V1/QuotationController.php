@@ -2551,7 +2551,7 @@ class QuotationController extends Controller
         <head>
             <style>
                 body {
-                    font-family: Arial, sans-serif;
+                    font-family: Arial;
                     margin: 0;
                     font-size: 20px;
                 }
