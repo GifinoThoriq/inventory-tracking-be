@@ -2555,11 +2555,23 @@ class QuotationController extends Controller
                 @font-face {
                 font-family: 'Arial';
                 src: url('{$fontPath}arial.ttf') format('truetype');
+                font-weight: normal;
+                font-style: normal;
+                }
+                @font-face {
+                font-family: 'Arial';
+                src: url('{$fontPath}G_ari_bd.ttf') format('truetype');
+                font-weight: bold;
+                }
+                @font-face {
+                font-family: 'Arial';
+                src: url('{$fontPath}G_ari_i.ttf') format('truetype');
+                font-style: italic;
                 }
                 body {
                     font-family: 'Arial', sans-serif;
                     margin: 0;
-                    font-size: 20px;
+                    font-size: 28px;
                 }
                 table {
                     width: 100%;
@@ -2570,7 +2582,8 @@ class QuotationController extends Controller
                 th, td {
                     padding: 5px;
                     text-align: left;
-                    border: 1px solid #ddd;
+                    border: 1.5px solid #ddd;
+                    font-size: 26px;
                 }
                 thead {
                         display: table-header-group; /* Ensures headers repeat on each page */
@@ -2584,7 +2597,7 @@ class QuotationController extends Controller
             </style>
         </head>
         <body>
-            <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh;'>
+            <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh; font-size: 20px;'>
                 $htmlContent
             </div>
         </body>
