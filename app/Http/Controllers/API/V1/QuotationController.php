@@ -2552,10 +2552,10 @@ class QuotationController extends Controller
             <style>
                 @font-face {
                 font-family: 'Arial';
-                src: url('fonts/arial.ttf') format('truetype');
+                src: local('Arial'); /* Use system-installed Arial */
                 }
                 body {
-                    font-family: Arial, sans-serif;
+                    font-family: Arial;
                     margin: 0;
                     font-size: 20px;
                 }
