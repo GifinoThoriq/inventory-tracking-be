@@ -2608,10 +2608,10 @@ class QuotationController extends Controller
             ->setPaper('A4', 'portrait')
             ->setOption('disable-smart-shrinking', true)
             ->setOption('enable-local-file-access', true)
-            ->setOption('margin-top', 10)
-            ->setOption('margin-bottom', 10)
-            ->setOption('margin-left', 10)
-            ->setOption('margin-right', 10)
+            ->setOption('margin-top', 7)
+            ->setOption('margin-bottom', 7)
+            ->setOption('margin-left', 7)
+            ->setOption('margin-right', 7)
             ->setOption('page-height', '297mm') // Set precise A4 dimensions
             ->setOption('page-width', '210mm');
 
