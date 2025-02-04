@@ -2550,8 +2550,12 @@ class QuotationController extends Controller
         <html>
         <head>
             <style>
+                @font-face {
+                font-family: 'Arial';
+                src: url('fonts/arial.ttf') format('truetype');
+                }
                 body {
-                    font-family: Arial;
+                    font-family: Arial, sans-serif;
                     margin: 0;
                     font-size: 20px;
                 }
