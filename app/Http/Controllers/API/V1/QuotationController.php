@@ -2546,16 +2546,18 @@ class QuotationController extends Controller
         $htmlContent = ob_get_clean();
 
         // Adjust HTML for better PDF layout
+        $fontPath = public_path('fonts/');
+
         $styledHtml = "
         <html>
         <head>
             <style>
                 @font-face {
                 font-family: 'Arial';
-                src: local('Arial'); /* Use system-installed Arial */
+                src: url('{$fontPath}arial.ttf') format('truetype');
                 }
                 body {
-                    font-family: Arial;
+                    font-family: 'Arial', sans-serif;
                     margin: 0;
                     font-size: 20px;
                 }
