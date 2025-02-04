@@ -29,11 +29,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpFoundation\Response;
 use PhpOffice\PhpSpreadsheet\IOFactory;
-use Dompdf\Dompdf;
-use Dompdf\Options;
 use Barryvdh\Snappy\Facades\SnappyPdf;
-use PhpOffice\PhpSpreadsheet\Writer\Html;
-use PhpOffice\PhpSpreadsheet\Worksheet\MemoryDrawing;
 
 class QuotationController extends Controller
 {
@@ -188,6 +184,12 @@ class QuotationController extends Controller
                     'installation_gross_margin' => '0',
                     'total_installation_price' => '0',
                     'total_installation_price_after_discount' => '0',
+                    'tax' => '0',
+                    'tax_price' => '0',
+                    'total_price_after_tax' => '0',
+                    'preliminaries' => '0',
+                    'supervision' => '0',
+                    'test_commisioning' => '0',
                 ]);
 
                 //Create CP Attention
@@ -498,6 +500,7 @@ class QuotationController extends Controller
                     $quotation->save();
                     $latest_quotation_revision->total_price = strval($total_price);
                     $latest_quotation_revision->total_price_after_discount = strval($total_price);
+                    $latest_quotation_revision->total_price_after_tax = strval($total_price);
                     $revision_gross_margin = Calculation::calculateGrossMargin($total_price, $total_cost);
                     $latest_quotation_revision->gross_margin = $revision_gross_margin;
                     $latest_quotation_revision->total_price_list = strval($total_cost);
@@ -686,6 +689,12 @@ class QuotationController extends Controller
                     'installation_gross_margin' => $quotation->latest_quotation_revision->installation_gross_margin,
                     'total_installation_price' => $quotation->latest_quotation_revision->total_installation_price,
                     'total_installation_price_after_discount' => $quotation->latest_quotation_revision->total_installation_price_after_discount,
+                    'tax' => $quotation->latest_quotation_revision->tax,
+                    'tax_price' => $quotation->latest_quotation_revision->tax_price,
+                    'total_price_after_tax' => $quotation->latest_quotation_revision->total_price_after_tax,
+                    'preliminaries' => $quotation->latest_quotation_revision->preliminaries,
+                    'supervision' => $quotation->latest_quotation_revision->supervision,
+                    'test_commisioning' => $quotation->latest_quotation_revision->test_commisioning,
                     'quotation_items' => $quotation->latest_quotation_revision->quotation_items
                         ? $quotation->latest_quotation_revision->quotation_items->map(function ($item) {
                             $inventory = $item->inventory;
@@ -995,6 +1004,12 @@ class QuotationController extends Controller
                         'installation_gross_margin' => number_format($revision->installation_gross_margin, 2),
                         'total_installation_price' => $revision->total_installation_price,
                         'total_installation_price_after_discount' => $revision->total_installation_price_after_discount,
+                        'tax' => $revision->tax,
+                        'tax_price' => $revision->tax_price,
+                        'total_price_after_tax' => $revision->total_price_after_tax,
+                        'preliminaries' => $revision->preliminaries,
+                        'supervision' => $revision->supervision,
+                        'test_commisioning' => $revision->test_commisioning,
                         'quotation_items' => $revision->quotation_items
                             ? $revision->quotation_items->map(function ($item) {
                                 $inventory = $item->inventory;
@@ -1260,6 +1275,10 @@ class QuotationController extends Controller
             'quotation_items_discount.*.supplier_product_id' => 'required_with:quotation_items_discount|exists:supplier_product,id',
             'quotation_items_discount.*.discount' => 'required_with:quotation_items_discount|string',
             'quotation_items_discount.*.discount_installation' => 'required_with:quotation_items_discount|string',
+            'tax' => 'required|string',
+            'preliminaries' => 'required|string',
+            'supervision' => 'required|string',
+            'test_commisioning' => 'required|string'
         ]);
 
         if ($validator->fails()) {
@@ -1543,6 +1562,22 @@ class QuotationController extends Controller
                     $last_q_revision->installation_gross_margin = $installation_rev_gross_margin;
                     $last_q_revision->save();
                 }
+
+                $tax = floatval($request->tax);
+                $tax_price = floatval($last_q_revision->total_price_after_discount) * ($tax / 100);
+                $total_price_after_tax = floatval($last_q_revision->total_price_after_discount) + $tax_price;
+                $total_new_installation_price = floatval($last_q_revision->total_installation_price) + floatval($request->preliminaries) + floatval($request->supervision) + floatval($request->test_commisioning);
+                $total_new_installation_price_after_discount = floatval($last_q_revision->total_installation_price_after_discount) + floatval($request->preliminaries) + floatval($request->supervision) + floatval($request->test_commisioning);
+
+                $last_q_revision->tax = $request->tax;
+                $last_q_revision->tax_price = strval($tax_price);
+                $last_q_revision->total_price_after_tax = strval($total_price_after_tax);
+                $last_q_revision->total_installation_price = strval($total_new_installation_price);
+                $last_q_revision->total_installation_price_after_discount = strval($total_new_installation_price_after_discount);
+                $last_q_revision->preliminaries = $request->preliminaries;
+                $last_q_revision->supervision = $request->supervision;
+                $last_q_revision->test_commisioning = $request->test_commisioning;
+                $last_q_revision->save();
             }
 
             if ($request->edit_type == 'edit') {
@@ -1603,6 +1638,12 @@ class QuotationController extends Controller
                         'total_installation_price_after_discount' => '0',
                         'installation_gross_margin' => '0',
                         'is_published' => 0,
+                        'tax' => '0',
+                        'tax_price' => '0',
+                        'total_price_after_tax' => '0',
+                        'preliminaries' => '0',
+                        'supervision' => '0',
+                        'test_commisioning' => '0',
                     ]);
 
                     //Check items
@@ -1642,6 +1683,12 @@ class QuotationController extends Controller
                         $create_quotation_revision->installation_gross_margin = $last_quotation_revision->installation_gross_margin;
                         $create_quotation_revision->total_installation_price = $last_quotation_revision->total_installation_price;
                         $create_quotation_revision->total_installation_price_after_discount = $last_quotation_revision->total_installation_price_after_discount;
+                        $create_quotation_revision->tax = $last_quotation_revision->tax;
+                        $create_quotation_revision->tax_price = $last_quotation_revision->tax_price;
+                        $create_quotation_revision->total_price_after_tax = $last_quotation_revision->total_price_after_tax;
+                        $create_quotation_revision->preliminaries = $last_quotation_revision->preliminaries;
+                        $create_quotation_revision->supervision = $last_quotation_revision->supervision;
+                        $create_quotation_revision->test_commisioning = $last_quotation_revision->test_commisioning;
                         $create_quotation_revision->save();
                     }
                 } else {
@@ -2122,12 +2169,19 @@ class QuotationController extends Controller
                         ->sum(fn($item) => (float)$item->total_installation_price);
 
                     // Update the Quotation table
+                    if ($latest_quotation_revision->tax != '0') {
+                        $total_tax_price = floatval($latest_quotation_revision->tax) + $total_price_after_discount;
+                        $latest_quotation_revision->total_price_after_tax = strval($total_tax_price);
+                    }
+                    $total_new_installation_price = $total_installation_price + floatval($latest_quotation_revision->preliminaries) + floatval($latest_quotation_revision->supervision) + floatval($latest_quotation_revision->test_commisioning);
+                    $total_new_installation_price_after_discount = $total_installation_price_after_discount + floatval($latest_quotation_revision->preliminaries) + floatval($latest_quotation_revision->supervision) + floatval($latest_quotation_revision->test_commisioning);
+
                     $latest_quotation_revision->total_price = (string)$total_price;
                     $latest_quotation_revision->total_price_after_discount = (string)$total_price_after_discount;
                     $latest_quotation_revision->total_price_list = (string)$total_price_list;
                     $latest_quotation_revision->total_price_list_after_discount = (string)$total_price_list_after_discount;
-                    $latest_quotation_revision->total_installation_price_after_discount = (string)$total_installation_price_after_discount;
-                    $latest_quotation_revision->total_installation_price = (string)$total_installation_price;
+                    $latest_quotation_revision->total_installation_price_after_discount = strval($total_new_installation_price_after_discount);
+                    $latest_quotation_revision->total_installation_price = strval($total_new_installation_price);
                     $latest_quotation_revision->save();
                 }
 
@@ -2353,12 +2407,19 @@ class QuotationController extends Controller
                         ->sum(fn($item) => (float)$item->total_installation_price);
 
                     // Update the Quotation table
+                    if ($latest_quotation_revision->tax != '0') {
+                        $total_tax_price = floatval($latest_quotation_revision->tax) + $total_price_after_discount;
+                        $latest_quotation_revision->total_price_after_tax = strval($total_tax_price);
+                    }
+                    $total_new_installation_price = $total_installation_price + floatval($latest_quotation_revision->preliminaries) + floatval($latest_quotation_revision->supervision) + floatval($latest_quotation_revision->test_commisioning);
+                    $total_new_installation_price_after_discount = $total_installation_price_after_discount + floatval($latest_quotation_revision->preliminaries) + floatval($latest_quotation_revision->supervision) + floatval($latest_quotation_revision->test_commisioning);
+
                     $latest_quotation_revision->total_price = (string)$total_price;
                     $latest_quotation_revision->total_price_after_discount = (string)$total_price_after_discount;
                     $latest_quotation_revision->total_price_list = (string)$total_price_list;
                     $latest_quotation_revision->total_price_list_after_discount = (string)$total_price_list_after_discount;
-                    $latest_quotation_revision->total_installation_price_after_discount = (string)$total_installation_price_after_discount;
-                    $latest_quotation_revision->total_installation_price = (string)$total_installation_price;
+                    $latest_quotation_revision->total_installation_price_after_discount = strval($total_new_installation_price_after_discount);
+                    $latest_quotation_revision->total_installation_price = strval($total_new_installation_price);
                     $latest_quotation_revision->save();
                 }
 

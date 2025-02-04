@@ -23,7 +23,13 @@ class QuotationRevision extends Model
         'is_published',
         'installation_gross_margin',
         'total_installation_price',
-        'total_installation_price_after_discount'
+        'total_installation_price_after_discount',
+        'tax',
+        'tax_price',
+        'total_price_after_tax',
+        'preliminaries',
+        'supervision',
+        'test_commisioning',
     ];
 
     protected $hidden = [
