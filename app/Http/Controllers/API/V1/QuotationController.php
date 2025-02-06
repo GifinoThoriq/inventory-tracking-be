@@ -2598,12 +2598,12 @@ class QuotationController extends Controller
                 }
                 table {
                     width: 100%;
-                    border: 3.5px solid #000 !important;
                     border-collapse: collapse;
                     page-break-before: auto;
                     page-break-after: auto;
                 }
                 th, td {
+                    border: 3.5px solid #000 !important;
                     padding: 5px;
                     padding-left: 10px;
                     text-align: left;
