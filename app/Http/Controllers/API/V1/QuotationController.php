@@ -2616,7 +2616,7 @@ class QuotationController extends Controller
 
                 img {
                     display: block;
-                    width: 400px !important;
+                    width: 500px !important;
                     height: 130px !important;
                 }
 
