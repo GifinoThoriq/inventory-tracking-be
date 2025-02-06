@@ -2598,9 +2598,9 @@ class QuotationController extends Controller
                 }
                 table {
                     width: 100%;
-                    border: 5px solid #000 !important;
+                    border: 3.5px solid #000 !important;
                     border-collapse: collapse;
-                    font-size: 26px;
+                    font-size: 50px !important;
                     page-break-before: auto;
                     page-break-after: auto;
                 }
@@ -2608,7 +2608,7 @@ class QuotationController extends Controller
                     padding: 5px;
                     padding-left: 10px;
                     text-align: left;
-                    border: 5px solid #000 !important;
+                    border: 3px solid #000 !important;
                     font-size: 26px;
                 }
                 thead {
