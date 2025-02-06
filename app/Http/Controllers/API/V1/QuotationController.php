@@ -2607,6 +2607,11 @@ class QuotationController extends Controller
                     padding-left: 10px !important;
                     text-align: left;
                 }
+                td img {
+                    max-width: 100%;
+                    width: 250px;
+                }
+
                 thead {
                         display: table-header-group; /* Ensures headers repeat on each page */
                     }
