@@ -1631,15 +1631,31 @@ class QuotationController extends Controller
 
                 //AddOn
                 $preliminaries = floatval($request->preliminaries_cost) * floatval($request->preliminaries_price_factor);
-                $preliminaries_gm = Calculation::calculateGrossMargin($preliminaries, floatval($request->preliminaries_cost));
+                if ($preliminaries > 0) {
+                    $preliminaries_gm = Calculation::calculateGrossMargin($preliminaries, floatval($request->preliminaries_cost));
+                } else {
+                    $preliminaries_gm = '0';
+                }
                 $supervision = floatval($request->supervision_cost) * floatval($request->supervision_price_factor);
-                $supervision_gm = Calculation::calculateGrossMargin($supervision, floatval($request->supervision_cost));
+                if ($supervision > 0) {
+                    $supervision_gm = Calculation::calculateGrossMargin($supervision, floatval($request->supervision_cost));
+                } else {
+                    $supervision_gm = '0';
+                }
                 $test_commisioning = floatval($request->test_commisioning_cost) * floatval($request->test_commisioning_price_factor);
-                $test_commisioning_gm = Calculation::calculateGrossMargin($test_commisioning, floatval($request->test_commisioning_cost));
+                if ($test_commisioning > 0) {
+                    $test_commisioning_gm = Calculation::calculateGrossMargin($test_commisioning, floatval($request->test_commisioning_cost));
+                } else {
+                    $test_commisioning_gm = '0';
+                }
 
                 $total_installation_addon_cost = floatval($request->preliminaries_cost) +  floatval($request->supervision_cost) + floatval($request->test_commisioning_cost);
                 $total_installation_addon_price = $preliminaries + $supervision + $test_commisioning;
-                $total_installation_addon_gross_margin = Calculation::calculateGrossMargin($total_installation_addon_price, $total_installation_addon_cost);
+                if ($total_installation_addon_cost != 0 || $total_installation_addon_price != 0) {
+                    $total_installation_addon_gross_margin = Calculation::calculateGrossMargin($total_installation_addon_price, $total_installation_addon_cost);
+                } else {
+                    $total_installation_addon_gross_margin = '0';
+                }
 
                 //Grand Total
                 $grand_total_cost_new = $grand_total_cost + $total_installation_addon_cost;
