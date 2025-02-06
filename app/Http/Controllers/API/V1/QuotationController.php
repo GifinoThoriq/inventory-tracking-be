@@ -2600,7 +2600,6 @@ class QuotationController extends Controller
                     width: 100%;
                     border: 3.5px solid #000 !important;
                     border-collapse: collapse;
-                    font-size: 50px !important;
                     page-break-before: auto;
                     page-break-after: auto;
                 }
@@ -2608,8 +2607,6 @@ class QuotationController extends Controller
                     padding: 5px;
                     padding-left: 10px;
                     text-align: left;
-                    border: 3px solid #000 !important;
-                    font-size: 26px;
                 }
                 thead {
                         display: table-header-group; /* Ensures headers repeat on each page */
@@ -2623,7 +2620,7 @@ class QuotationController extends Controller
             </style>
         </head>
         <body>
-            <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh; font-size: 20px;'>
+            <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh; font-size: 50px !important;'>
                 $htmlContent
             </div>
         </body>
