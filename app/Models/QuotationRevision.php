@@ -30,6 +30,21 @@ class QuotationRevision extends Model
         'preliminaries',
         'supervision',
         'test_commisioning',
+        'grand_total_cost',
+        'grand_total_selling_price',
+        'grand_total_gross_margin',
+        'preliminaries_cost',
+        'preliminaries_price_factor',
+        'preliminaries_gross_margin',
+        'supervision_cost',
+        'supervision_price_factor',
+        'supervision_gross_margin',
+        'test_commisioning_cost',
+        'test_commisioning_price_factor',
+        'test_commisioning_gross_margin',
+        'total_installation_addon_price',
+        'total_installation_addon_price_after_discount',
+        'total_installation_addon_gross_margin'
     ];
 
     protected $hidden = [
