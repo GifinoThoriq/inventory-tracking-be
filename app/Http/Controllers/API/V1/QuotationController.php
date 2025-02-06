@@ -2603,9 +2603,8 @@ class QuotationController extends Controller
                     page-break-after: auto;
                 }
                 th, td {
-                    border: 3.5px solid #000 !important;
                     padding: 5px;
-                    padding-left: 10px;
+                    padding-left: 10px !important;
                     text-align: left;
                 }
                 thead {
