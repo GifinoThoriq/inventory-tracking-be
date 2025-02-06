@@ -2599,17 +2599,19 @@ class QuotationController extends Controller
                 table {
                     width: 100%;
                     border-collapse: collapse;
-                    page-break-before: auto;
-                    page-break-after: auto;
+                    page-break-before: always;
+                    table-layout: auto;
                 }
                 th, td {
                     padding: 5px;
                     padding-left: 10px !important;
                     text-align: left;
+                    page-break-inside: avoid;
                 }
                 td img {
                     max-width: 100%;
                     width: 250px;
+                    height: auto;
                 }
 
                 thead {
