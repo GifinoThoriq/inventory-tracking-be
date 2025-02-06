@@ -2613,6 +2613,7 @@ class QuotationController extends Controller
                     width: 500px !important;
                     height: auto;
                     display: block;
+                    padding-left: 15px !important;
                 }
 
                 thead {
