@@ -2610,8 +2610,9 @@ class QuotationController extends Controller
                 }
                 td img {
                     max-width: 100%;
-                    width: 250px;
+                    width: 250px !important;
                     height: auto;
+                    display: block;
                 }
 
                 thead {
