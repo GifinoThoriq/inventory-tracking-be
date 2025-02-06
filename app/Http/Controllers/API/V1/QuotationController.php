@@ -190,6 +190,9 @@ class QuotationController extends Controller
                     'preliminaries' => '0',
                     'supervision' => '0',
                     'test_commisioning' => '0',
+                    'grand_total_cost' => '0',
+                    'grand_total_selling_price' => '0',
+                    'grand_total_gross_margin' => '0',
                 ]);
 
                 //Create CP Attention
@@ -510,6 +513,14 @@ class QuotationController extends Controller
                     $latest_quotation_revision->total_installation_price_after_discount = strval($total_installation_price);
                     $revision_installation_gross_margin = Calculation::calculateGrossMargin($total_installation_price, $total_installation_cost);
                     $latest_quotation_revision->installation_gross_margin = $revision_installation_gross_margin;
+
+                    $grand_total_selling_price =  $total_price + $total_installation_price;
+                    $grand_total_cost = $total_cost + $total_installation_cost;
+                    $grand_total_gross_margin = Calculation::calculateGrossMargin($grand_total_selling_price, $grand_total_cost);
+
+                    $latest_quotation_revision->grand_total_cost = strval($grand_total_cost);
+                    $latest_quotation_revision->grand_total_selling_price = strval($grand_total_selling_price);
+                    $latest_quotation_revision->grand_total_gross_margin = $grand_total_gross_margin;
                     $latest_quotation_revision->save();
                 } else {
                     $response = [
@@ -1531,13 +1542,13 @@ class QuotationController extends Controller
                                 $string_discounted_price = strval($discountedPrice);
 
                                 $total_installation_unit_price = floatval($inventory->inventoryInstallation->price_per_unit) * floatval($item->qty);
-                                $totalInstallationUnitPrice += $total_installation_unit_price;
                                 $installation_unit_price_after_discount = $total_installation_unit_price - ($total_installation_unit_price * ($discount_installation / 100));
+                                $totalInstallationUnitPrice += $installation_unit_price_after_discount;
 
                                 $total_installation_selling_price = floatval($inventory->inventoryInstallation->selling_price) * floatval($item->qty);
                                 $installation_selling_price_after_discount = $total_installation_selling_price - ($total_installation_selling_price * ($discount_installation / 100));
                                 $grandTotalInstallationPriceAfterDiscount += $installation_selling_price_after_discount;
-                                $installation_gross_margin = Calculation::calculateGrossMargin($installation_selling_price_after_discount, $total_installation_unit_price);
+                                $installation_gross_margin = Calculation::calculateGrossMargin($installation_selling_price_after_discount, $installation_unit_price_after_discount);
                                 // Save the discounted price
                                 $item->update([
                                     'total_price_per_product_after_discount' => $string_discounted_price,
@@ -1554,12 +1565,18 @@ class QuotationController extends Controller
                     }
                     $installation_rev_gross_margin = Calculation::calculateGrossMargin($grandTotalInstallationPriceAfterDiscount, $totalInstallationUnitPrice);
                     $rev_gross_margin = Calculation::calculateGrossMargin($grandTotalPriceAfterDiscount, $totalPriceList);
+                    $grand_total_cost = $totalPriceList + $totalInstallationUnitPrice;
+                    $grand_total_selling_price = $grandTotalPriceAfterDiscount + $grandTotalInstallationPriceAfterDiscount;
+                    $grand_total_gross_margin = Calculation::calculateGrossMargin($grand_total_selling_price, $grand_total_cost);
 
                     $last_q_revision->total_price_after_discount = strval($grandTotalPriceAfterDiscount);
                     $last_q_revision->total_price_list_after_discount = strval($totalPriceList);
                     $last_q_revision->gross_margin = $rev_gross_margin;
                     $last_q_revision->total_installation_price_after_discount = strval($grandTotalInstallationPriceAfterDiscount);
                     $last_q_revision->installation_gross_margin = $installation_rev_gross_margin;
+                    $last_q_revision->grand_total_cost = strval($grand_total_cost);
+                    $last_q_revision->grand_total_selling_price = strval($grand_total_selling_price);
+                    $last_q_revision->grand_total_gross_margin = $grand_total_gross_margin;
                     $last_q_revision->save();
                 }
 
@@ -1644,6 +1661,9 @@ class QuotationController extends Controller
                         'preliminaries' => '0',
                         'supervision' => '0',
                         'test_commisioning' => '0',
+                        'grand_total_cost' => '0',
+                        'grand_total_selling_price' => '0',
+                        'grand_total_gross_margin' => '0',
                     ]);
 
                     //Check items
@@ -1689,6 +1709,9 @@ class QuotationController extends Controller
                         $create_quotation_revision->preliminaries = $last_quotation_revision->preliminaries;
                         $create_quotation_revision->supervision = $last_quotation_revision->supervision;
                         $create_quotation_revision->test_commisioning = $last_quotation_revision->test_commisioning;
+                        $create_quotation_revision->grand_total_cost = $last_quotation_revision->grand_total_cost;
+                        $create_quotation_revision->grand_total_selling_price = $last_quotation_revision->grand_total_selling_price;
+                        $create_quotation_revision->grand_total_gross_margin = $last_quotation_revision->grand_total_gross_margin;
                         $create_quotation_revision->save();
                     }
                 } else {
@@ -2581,8 +2604,9 @@ class QuotationController extends Controller
                 }
                 th, td {
                     padding: 5px;
+                    padding-left: 16px;
                     text-align: left;
-                    border: 1.5px solid #ddd;
+                    border: 3px solid #ddd;
                     font-size: 26px;
                 }
                 thead {
