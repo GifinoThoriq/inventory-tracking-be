@@ -2617,9 +2617,9 @@ class QuotationController extends Controller
                 img {
                     max-width: 1000px !important;
                     display: block !important;
-                    width: 500px !important;
+                    width: 300px !important;
                     height: 130px !important;
-                    max-height: auto !important;
+                    max-height: 150px !important;
                 }
 
                 thead {
