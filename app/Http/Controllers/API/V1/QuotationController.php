@@ -2594,13 +2594,13 @@ class QuotationController extends Controller
                 body {
                     font-family: 'Arial', sans-serif;
                     margin: 0;
-                    font-size: 28px;
+                    font-size: 28px !important;
                 }
                 table {
                     width: 100%;
-                    padding: 12px !important;
-                    border: 3px solid #ddd !important;
+                    border: 5px solid #000 !important;
                     border-collapse: collapse;
+                    font-size: 26px;
                     page-break-before: auto;
                     page-break-after: auto;
                 }
@@ -2608,7 +2608,7 @@ class QuotationController extends Controller
                     padding: 5px;
                     padding-left: 10px;
                     text-align: left;
-                    border: 3px solid #ddd;
+                    border: 5px solid #000 !important;
                     font-size: 26px;
                 }
                 thead {
