@@ -2736,9 +2736,8 @@ class QuotationController extends Controller
                 table {
                     width: 100%;
                     border-collapse: collapse;
-                    page-break-before: always;
+                    page-break-inside: avoid !important;
                     table-layout: auto;
-                    border: 1px solid black;
                 }
                 th, td {
                     padding: 5px;
@@ -2767,9 +2766,11 @@ class QuotationController extends Controller
 
                 thead {
                         display: table-header-group; /* Ensures headers repeat on each page */
+                        border-bottom: 3px solid black !important;
                     }
                     tfoot {
                         display: table-footer-group; /* Ensures footers repeat on each page */
+                        border-top: 3px solid black !important;
                     }
                     tr {
                         page-break-inside: avoid; /* Avoid row breaks inside a page */
