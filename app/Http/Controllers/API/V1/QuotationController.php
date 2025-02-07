@@ -2736,8 +2736,7 @@ class QuotationController extends Controller
                 table {
                     width: 100%;
                     border-collapse: collapse;
-                    page-break-before: auto;
-                    page-break-after: auto;
+                    page-break-inside: auto;
                 }
                 th, td {
                     padding: 5px;
@@ -2760,19 +2759,23 @@ class QuotationController extends Controller
                     max-height: 150px !important;
                 }
 
-                thead {
-                    display: table-header-group; /* Ensures headers repeat on each page */
-                }
-                tfoot {
-                    display: table-footer-group; /* Ensures footers repeat on each page */
-                    border-top: 2px solid #000 !important;
-                }
                 tr {
-                    page-break-inside: avoid; /* Avoid row breaks inside a page */
+                    page-break-inside: avoid;
                 }
-
-                tr:last-child {
-                    border-bottom: 2px solid #000 !important; /* Add border to the last row of the page */
+                /* Ensure a visible border at the bottom of every page */
+                table tr {
+                    border-bottom: 2px solid black;
+                }
+                @media print {
+                    table {
+                        page-break-after: auto;
+                    }
+                    tr {
+                        page-break-inside: avoid;
+                    }
+                    td {
+                        page-break-inside: avoid;
+                    }
                 }
             </style>
         </head>
