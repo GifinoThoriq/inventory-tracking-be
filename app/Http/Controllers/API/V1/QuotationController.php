@@ -2749,6 +2749,24 @@ class QuotationController extends Controller
                 tr {
                 page-break-inside: avoid;
                 }
+                .page-container {
+                position: relative;
+                height: 297mm;
+                width: 210mm;
+                page-break-after: always;
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                border-bottom: 1px solid black;
+                }
+                .page-footer {
+                position: absolute;
+                bottom: 0;
+                width: 100%;
+                border-top: 1px solid black;
+                text-align: center;
+                padding: 5px 0;
+                }
                 td img {
                     max-width: 100%;
                     display: block;
