@@ -2762,10 +2762,7 @@ class QuotationController extends Controller
                 tr {
                     page-break-inside: avoid;
                 }
-                /* Ensure a visible border at the bottom of every page */
-                table tr {
-                    border-bottom: 2px solid black;
-                }
+
                 @media print {
                     table {
                         page-break-after: auto;
