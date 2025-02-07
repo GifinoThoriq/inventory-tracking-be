@@ -2738,12 +2738,17 @@ class QuotationController extends Controller
                     border-collapse: collapse;
                     page-break-before: always;
                     table-layout: auto;
+                    border: 1px solid black;
                 }
                 th, td {
                     padding: 5px;
                     padding-left: 10px !important;
                     text-align: left;
                     page-break-inside: avoid;
+                    border: 1px solid black;
+                }
+                tr {
+                page-break-inside: avoid;
                 }
                 td img {
                     max-width: 100%;
@@ -2787,8 +2792,12 @@ class QuotationController extends Controller
             ->setOption('margin-bottom', 7)
             ->setOption('margin-left', 7)
             ->setOption('margin-right', 7)
-            ->setOption('page-height', '297mm') // Set precise A4 dimensions
-            ->setOption('page-width', '210mm');
+            ->setOption('page-height', '297mm')
+            ->setOption('page-width', '210mm')
+            ->setOption('encoding', 'UTF-8')
+            ->setOption('no-outline', true)
+            ->setOption('disable-external-links', true)
+            ->setOption('disable-internal-links', true);
 
         $pdfContent = base64_encode($pdfContent->output());
 
