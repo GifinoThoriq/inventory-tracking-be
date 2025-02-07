@@ -2793,11 +2793,21 @@ class QuotationController extends Controller
                     tr {
                         page-break-inside: avoid; /* Avoid row breaks inside a page */
                     }
+                    .bottom-line {
+                        width: 100%;
+                        height: 2px;
+                        background-color: black;
+                        margin-top: 15px;
+                    }
+                    .page-break {
+                        page-break-after: always;
+                    }
             </style>
         </head>
         <body>
             <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh; font-size: 50px !important;'>
                 $htmlContent
+                <div class='bottom-line'></div>
             </div>
         </body>
         </html>";
