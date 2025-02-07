@@ -2731,12 +2731,13 @@ class QuotationController extends Controller
                 body {
                     font-family: 'Arial', sans-serif;
                     margin: 0;
-                    font-size: 28px !important;
+                    font-size: 50px !important;
                 }
                 table {
                     width: 100%;
                     border-collapse: collapse;
                     page-break-inside: auto;
+                    font-size: 50px !important;
                 }
                 th, td {
                     padding: 5px;
@@ -2777,7 +2778,7 @@ class QuotationController extends Controller
             </style>
         </head>
         <body>
-            <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh;font-size: 100vw;'>
+            <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh; font-size: 50px !important;'>
                 $htmlContent
             </div>
         </body>
