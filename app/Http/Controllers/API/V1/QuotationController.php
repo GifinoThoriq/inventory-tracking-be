@@ -2771,7 +2771,7 @@ class QuotationController extends Controller
                 }
 
                 tr:last-child {
-                    border-bottom: 2px solid #000; /* Add border to the last row of the page */
+                    border-bottom: 2px solid #000 !important; /* Add border to the last row of the page */
                 }
             </style>
         </head>
