@@ -2744,28 +2744,6 @@ class QuotationController extends Controller
                     padding-left: 10px !important;
                     text-align: left;
                     page-break-inside: avoid;
-                    border: 1px solid black;
-                }
-                tr {
-                page-break-inside: avoid;
-                }
-                .page-container {
-                position: relative;
-                height: 297mm;
-                width: 210mm;
-                page-break-after: always;
-                display: flex;
-                flex-direction: column;
-                justify-content: space-between;
-                border-bottom: 1px solid black;
-                }
-                .page-footer {
-                position: absolute;
-                bottom: 0;
-                width: 100%;
-                border-top: 1px solid black;
-                text-align: center;
-                padding: 5px 0;
                 }
                 td img {
                     max-width: 100%;
@@ -2791,39 +2769,11 @@ class QuotationController extends Controller
                 tr {
                     page-break-inside: avoid;
                 }
-            .page-content {
-                display: flex;
-                flex-direction: column;
-                justify-content: space-between;
-                height: 98vh;
-                border: 1px solid transparent;
-                position: relative;
-            }
-           .bottom-line {
-                width: 100%;
-                height: 2px;
-                background-color: black;
-                position: absolute;
-                bottom: 0;
-            }
-            .top-line {
-                width: 100%;
-                height: 2px;
-                background-color: black;
-                margin-bottom: 10px;
-            }
-                .page-break {
-                    page-break-before: always;
-                }
             </style>
         </head>
         <body>
             <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh; font-size: 50px !important;'>
-            <div class='page-content'>
-                <div class='top-line'></div>
                 $htmlContent
-                <div class='bottom-line'></div>
-            </div>
             </div>
         </body>
         </html>";
