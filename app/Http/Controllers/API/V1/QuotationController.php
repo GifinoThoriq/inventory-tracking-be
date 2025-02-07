@@ -2771,19 +2771,12 @@ class QuotationController extends Controller
                 }
 
                 tr:last-child {
-                    border-bottom: 3px solid #000; /* Add border to the last row of the page */
+                    border-bottom: 2px solid #000; /* Add border to the last row of the page */
                 }
-            div {
-            transform: scale(0.5);
-            transform-origin: top left;
-            width: 200%;
-            height: 98vh;
-            padding-right: 15px;
-        }
             </style>
         </head>
         <body>
-            <div>
+            <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh; font-size: 50px !important;'>
                 $htmlContent
             </div>
         </body>
