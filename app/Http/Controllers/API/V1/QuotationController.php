@@ -2743,7 +2743,7 @@ class QuotationController extends Controller
                     padding: 5px;
                     padding-left: 10px !important;
                     text-align: left;
-                    border: 1px solid #000;
+                    page-break-inside: avoid;
                 }
                 td img {
                     max-width: 100%;
@@ -2773,14 +2773,13 @@ class QuotationController extends Controller
                 tr:last-child {
                     border-bottom: 3px solid #000; /* Add border to the last row of the page */
                 }
-                div {
-                transform: scale(0.5);
-                transform-origin: top left;
-                width: 200%;
-                height: 98vh;
-                padding-right: 15px;
-                font-size: 50px !important;
-            }
+            div {
+            transform: scale(0.5);
+            transform-origin: top left;
+            width: 200%;
+            height: 98vh;
+            padding-right: 15px;
+        }
             </style>
         </head>
         <body>
