@@ -2765,6 +2765,7 @@ class QuotationController extends Controller
                 }
                 tfoot {
                     display: table-footer-group; /* Ensures footers repeat on each page */
+                    border-top: 2px solid #000 !important;
                 }
                 tr {
                     page-break-inside: avoid; /* Avoid row breaks inside a page */
