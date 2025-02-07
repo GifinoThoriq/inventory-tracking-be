@@ -2791,24 +2791,27 @@ class QuotationController extends Controller
                 tr {
                     page-break-inside: avoid;
                 }
-                .page-content {
+            .page-content {
                 display: flex;
                 flex-direction: column;
-                height: 98vh;
                 justify-content: space-between;
+                height: 98vh;
                 border: 1px solid transparent;
+                position: relative;
             }
-                .bottom-line {
-                    width: 100%;
-                    height: 2px;
-                    background-color: black;
-                }
-                .top-line {
-                    width: 100%;
-                    height: 2px;
-                    background-color: black;
-                    margin-bottom: 10px;
-                }
+           .bottom-line {
+                width: 100%;
+                height: 2px;
+                background-color: black;
+                position: absolute;
+                bottom: 0;
+            }
+            .top-line {
+                width: 100%;
+                height: 2px;
+                background-color: black;
+                margin-bottom: 10px;
+            }
                 .page-break {
                     page-break-before: always;
                 }
