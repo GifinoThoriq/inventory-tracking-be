@@ -44,7 +44,11 @@ class QuotationRevision extends Model
         'test_commisioning_gross_margin',
         'total_installation_addon_price',
         'total_installation_addon_price_after_discount',
-        'total_installation_addon_gross_margin'
+        'total_installation_addon_gross_margin',
+        'delivery_duration',
+        'offer_applies',
+        'type_of_work',
+        'termin_payment'
     ];
 
     protected $hidden = [

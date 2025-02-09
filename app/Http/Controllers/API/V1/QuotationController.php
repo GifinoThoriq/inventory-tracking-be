@@ -78,6 +78,10 @@ class QuotationController extends Controller
             'customer_cp_ids' => 'required',
             'quotation_type' => 'required|in:automatic,manual',
             'issued_date' => 'required|date_format:Y-m-d',
+            'delivery_duration' => 'nullable|string',
+            'offer_applies' => 'nullable|string',
+            'type_of_work' => 'nullable|string',
+            'termin_payment' => 'nullable|string',
             'quotation_stack' => 'nullable',
             'quotation_stack.*.quotation_stack_name' => 'required_with:quotation_stack|string',
             'quotation_stack.*.quotation_stack_is_active' => 'required_with:quotation_stack|boolean',
@@ -205,6 +209,10 @@ class QuotationController extends Controller
                     'total_installation_addon_price' => '0',
                     'total_installation_addon_price_after_discount' => '0',
                     'total_installation_addon_gross_margin' => '0',
+                    'delivery_duration' => $request->delivery_duration ?? null,
+                    'offer_applies' => $request->offer_applies ?? null,
+                    'type_of_work' => $request->type_of_work ?? null,
+                    'termin_payment' => $request->termin_payment ?? null
                 ]);
 
                 //Create CP Attention
@@ -734,6 +742,10 @@ class QuotationController extends Controller
                     'grand_total_cost' => $quotation->latest_quotation_revision->grand_total_cost,
                     'grand_total_selling_price' => $quotation->latest_quotation_revision->grand_total_selling_price,
                     'grand_total_gross_margin' => number_format($quotation->latest_quotation_revision->grand_total_gross_margin, 2),
+                    'delivery_duration' => $quotation->latest_quotation_revision->delivery_duration,
+                    'offer_applies' => $quotation->latest_quotation_revision->offer_applies,
+                    'type_of_work' => $quotation->latest_quotation_revision->type_of_work,
+                    'termin_payment' => $quotation->latest_quotation_revision->termin_payment,
                     'quotation_items' => $quotation->latest_quotation_revision->quotation_items
                         ? $quotation->latest_quotation_revision->quotation_items->map(function ($item) {
                             $inventory = $item->inventory;
@@ -1064,6 +1076,10 @@ class QuotationController extends Controller
                         'grand_total_cost' => $revision->grand_total_cost,
                         'grand_total_selling_price' => $revision->grand_total_selling_price,
                         'grand_total_gross_margin' => number_format($revision->grand_total_gross_margin, 2),
+                        'delivery_duration' => $revision->delivery_duration,
+                        'offer_applies' => $revision->offer_applies,
+                        'type_of_work' => $revision->type_of_work,
+                        'termin_payment' => $revision->termin_payment,
                         'quotation_items' => $revision->quotation_items
                             ? $revision->quotation_items->map(function ($item) {
                                 $inventory = $item->inventory;
@@ -1336,6 +1352,10 @@ class QuotationController extends Controller
             'supervision_price_factor' => 'required|string',
             'test_commisioning_cost' => 'required|string',
             'test_commisioning_price_factor' => 'required|string',
+            'delivery_duration' => 'nullable|string',
+            'offer_applies' => 'nullable|string',
+            'type_of_work' => 'nullable|string',
+            'termin_payment' => 'nullable|string'
         ]);
 
         if ($validator->fails()) {
@@ -1682,6 +1702,20 @@ class QuotationController extends Controller
                 $last_q_revision->grand_total_cost = strval($grand_total_cost_new);
                 $last_q_revision->grand_total_selling_price = strval($grand_total_selling_price_new);
                 $last_q_revision->grand_total_gross_margin = $grand_total_gross_margin_new;
+
+                if($request->delivery_duration != null || $request->delivery_duration != '') {
+                    $last_q_revision->delivery_duration = $request->delivery_duration;
+                }
+                if($request->offer_applies != null || $request->offer_applies != '') {
+                    $last_q_revision->offer_applies = $request->offer_applies;
+                }
+                if($request->type_of_work != null || $request->type_of_work != '') {
+                    $last_q_revision->type_of_work = $request->type_of_work;
+                }
+                if($request->termin_payment != null || $request->termin_payment != '') {
+                    $last_q_revision->termin_payment = $request->termin_payment;
+                }
+
                 $last_q_revision->save();
             }
 
@@ -1764,6 +1798,10 @@ class QuotationController extends Controller
                         'total_installation_addon_price' => '0',
                         'total_installation_addon_price_after_discount' => '0',
                         'total_installation_addon_gross_margin' => '0',
+                        'delivery_duration' => $last_quotation_revision->delivery_duration,
+                        'offer_applies' => $last_quotation_revision->offer_applies,
+                        'type_of_work' => $last_quotation_revision->type_of_work,
+                        'termin_payment' => $last_quotation_revision->termin_payment
                     ]);
 
                     //Check items
