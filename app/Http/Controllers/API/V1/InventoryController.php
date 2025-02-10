@@ -2978,16 +2978,16 @@ class InventoryController extends Controller
                 if ($item['type'] == 'inventory') {
                     $invent = InventoryItemMapping::where('id', $item['inventory_id'])->first();
 
-                    if ($total_qty > floatval($invent->qty)) {
-                        $response = [
-                            'data' => '',
-                            'meta' => [
-                                'message' => 'Failed to create assembly inventory. Inventory qty is not enough.',
-                                'status_code' => Response::HTTP_FORBIDDEN
-                            ]
-                        ];
-                        return response()->json($response, Response::HTTP_FORBIDDEN);
-                    }
+                    // if ($total_qty > floatval($invent->qty)) {
+                    //     $response = [
+                    //         'data' => '',
+                    //         'meta' => [
+                    //             'message' => 'Failed to create assembly inventory. Inventory qty is not enough.',
+                    //             'status_code' => Response::HTTP_FORBIDDEN
+                    //         ]
+                    //     ];
+                    //     return response()->json($response, Response::HTTP_FORBIDDEN);
+                    // }
 
                     $product_cost = floatval($invent->product_cost_2);
                     $each_product_cost = $product_cost * $qty;
@@ -3218,16 +3218,16 @@ class InventoryController extends Controller
                 if ($item['type'] == 'inventory') {
                     $invent = InventoryItemMapping::where('id', $item['inventory_id'])->first();
 
-                    if ($total_qty > floatval($invent->qty)) {
-                        $response = [
-                            'data' => '',
-                            'meta' => [
-                                'message' => 'Failed to create assembly inventory. Inventory qty is not enough.',
-                                'status_code' => Response::HTTP_FORBIDDEN
-                            ]
-                        ];
-                        return response()->json($response, Response::HTTP_FORBIDDEN);
-                    }
+                    // if ($total_qty > floatval($invent->qty)) {
+                    //     $response = [
+                    //         'data' => '',
+                    //         'meta' => [
+                    //             'message' => 'Failed to create assembly inventory. Inventory qty is not enough.',
+                    //             'status_code' => Response::HTTP_FORBIDDEN
+                    //         ]
+                    //     ];
+                    //     return response()->json($response, Response::HTTP_FORBIDDEN);
+                    // }
 
                     $product_cost = floatval($invent->product_cost_2);
                     $each_product_cost = $product_cost * $qty;
