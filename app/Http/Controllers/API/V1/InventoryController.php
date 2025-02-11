@@ -3641,6 +3641,7 @@ class InventoryController extends Controller
                         $additional_item_assembly->discount_type = $i['discount_type'];
                         $additional_item_assembly->discount = $i['discount'];
                         $additional_item_assembly->total_product_cost = strval($additional_product_cost);
+                        $additional_item_assembly->save();
                     } else {
                         //Create Additional Items
                         AssemblyAdditionalItems::create([
