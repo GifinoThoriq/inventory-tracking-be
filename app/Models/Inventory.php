@@ -51,6 +51,11 @@ class Inventory extends Model
         return $this->hasMany(InventoryItemMapping::class, 'inventory_id', 'id');
     }
 
+    public function assembly()
+    {
+        return $this->belongsTo(AssemblyInventory::class, 'assembly_id', 'id');
+    }
+
     public function unit()
     {
         return $this->belongsTo(Unit::class, 'unit_id', 'id');
