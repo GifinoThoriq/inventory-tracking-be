@@ -1304,7 +1304,19 @@ class InventoryController extends Controller
         $sortBy = $request->input('sort_by');
         $supplierProduct = $request->input('supplier_product');
 
-        $query = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct', 'manufacture', 'sub_category', 'inventoryInstallation']);
+        $query = Inventory::with([
+            'unit',
+            'inventory_items',
+            'unit_report',
+            'supplierProduct',
+            'manufacture',
+            'sub_category',
+            'inventoryInstallation',
+            'assembly.pic.employee',
+            'assembly.assembly_items.inventory',
+            'assembly.assembly_items.assemblyInventory',
+            'assembly.assembly_additional_items'
+        ]);
 
         if ($status != null) {
             $query->where('status', $status);
@@ -1360,6 +1372,85 @@ class InventoryController extends Controller
                 'file_url' => Storage::disk('s3')->url($inventory->attachment_path),
             ];
 
+            $assemblyDetails = null;
+
+            if ($inventory->assembly) {
+                $assemblyDetails = [
+                    'id' => $inventory->assembly->id,
+                    'no_ref' => $inventory->assembly->no_ref,
+                    'date' => $inventory->assembly->date,
+                    'description' => $inventory->assembly->description,
+                    'qty' => $inventory->assembly->qty,
+                    'total_price' => $inventory->assembly->total_price,
+                    'total_price_per_assembly' => $inventory->assembly->total_price_per_assembly,
+                    'total_inventory_price_per_assembly' => $inventory->assembly->total_inventory_price_per_assembly,
+                    'total_inventory_price' => $inventory->assembly->total_inventory_price,
+                    'total_additional_items_price' => $inventory->assembly->total_additional_items_price,
+                    'status' => $inventory->assembly->status,
+                    'pic' => $inventory->assembly->pic->map(function ($pic) {
+                        return [
+                            'pic_id' => $pic->pic_id,
+                            'is_pic_internal' => $pic->is_pic_internal,
+                            'name' => $pic->employee->name ?? '-',
+                        ];
+                    }),
+                    'assembly_inventory_items' => $inventory->assembly->assembly_items->map(function ($item) {
+                        $raw_material_inventory = $item->type === 'inventory' ? [
+                            'id' => $item->inventory->id,
+                            'inventory' => [
+                                'id' => $item->inventory->inventory->id,
+                                'code' => $item->inventory->inventory->code,
+                                'alias' => $item->inventory->inventory->alias,
+                                'description' => $item->inventory->inventory->description,
+                                'unit' => $item->inventory->inventory->unit,
+                                'unit_report' => $item->inventory->inventory->unit_report,
+                                'supplier_product' => $item->inventory->inventory->supplierProduct,
+                                'sub_category' => $item->inventory->inventory->sub_category,
+                                'manufacturer' => $item->inventory->inventory->manufacturer,
+                                'price_list' => $item->inventory->inventory->price_list,
+                                'tax' => $item->inventory->inventory->tax,
+                                'inventory_source' => $item->inventory->inventory->inventory_source,
+                                'hs_code' => $item->inventory->inventory->hs_code,
+                                'status' => $item->inventory->inventory->status,
+                            ],
+                            'supplier' => $item->inventory->supplier,
+                            'discount_1' => $item->inventory->discount_1,
+                            'discount_type_1' => $item->inventory->discount_type_1,
+                            'product_cost_1' => $item->inventory->product_cost_1,
+                            'discount_2' => $item->inventory->discount_2,
+                            'discount_type_2' => $item->inventory->discount_type_2,
+                            'product_cost_2' => $item->inventory->product_cost_2,
+                            'price_factor' => $item->inventory->price_factor,
+                            'qty' => $item->inventory->qty,
+                            'selling_price' => $item->inventory->selling_price,
+                        ] : null;
+
+                        return [
+                            'raw_material_inventory' => $raw_material_inventory,
+                            'raw_material_assembly' => $item->assemblyInventory ?? null,
+                            'qty' => $item->qty,
+                            'total_qty' => $item->total_qty,
+                            'type' => $item->type,
+                            'each_product_cost' => $item->each_product_cost,
+                            'total_product_cost' => $item->total_product_cost,
+                        ];
+                    }),
+                    'assembly_additional_items' => $inventory->assembly->assembly_additional_items->map(function ($item) {
+                        return [
+                            'id' => $item->id,
+                            'product_description' => $item->product_description,
+                            'qty' => $item->qty,
+                            'unit' => $item->unit,
+                            'price_list' => $item->price_list,
+                            'discount_type' => $item->discount_type,
+                            'discount' => $item->discount,
+                            'discount_price' => $item->discount_price,
+                            'total_product_cost' => $item->total_product_cost,
+                        ];
+                    }),
+                ];
+            }
+
             return [
                 'id' => $inventory->id,
                 'code' => $inventory->code,
@@ -1377,11 +1468,11 @@ class InventoryController extends Controller
                 'attachment' => $attachment,
                 'status' => $inventory->status,
                 'is_assembly' => $inventory->is_assembly,
-                'assembly_id' => $inventory->assembly_id ?? null,
+                'assembly' =>  $assemblyDetails,
                 'total_qty' => $total_qty,
                 'default_selling_price' => $default_selling_price,
                 'default_product_cost_2' => $default_product_cost_2,
-                'default_gross_margin' => $default_gross_margin,
+                'default_gross_margin' => number_format($default_gross_margin, 2),
                 'inventory_installation' => $inventory->inventoryInstallation,
                 'inventory_items' => $inventory_items
             ];
@@ -1426,7 +1517,19 @@ class InventoryController extends Controller
         $searchTerm = $request->input('search');
 
         if ($request->filled('search')) {
-            $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct', 'manufacture', 'sub_category', 'inventoryInstallation'])
+            $inventory = Inventory::with([
+                'unit',
+                'inventory_items',
+                'unit_report',
+                'supplierProduct',
+                'manufacture',
+                'sub_category',
+                'inventoryInstallation',
+                'assembly.pic.employee',
+                'assembly.assembly_items.inventory',
+                'assembly.assembly_items.assemblyInventory',
+                'assembly.assembly_additional_items'
+            ])
                 ->where(function ($query) use ($searchTerm) {
                     $query->where('code', 'LIKE', "%{$searchTerm}%")
                         ->orWhere('alias', 'LIKE', "%{$searchTerm}%")
@@ -1448,7 +1551,19 @@ class InventoryController extends Controller
                 ->orderBy('code', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         } else {
-            $inventory = Inventory::with(['unit', 'inventory_items', 'unit_report', 'supplierProduct', 'manufacture', 'sub_category', 'inventoryInstallation'])
+            $inventory = Inventory::with([
+                'unit',
+                'inventory_items',
+                'unit_report',
+                'supplierProduct',
+                'manufacture',
+                'sub_category',
+                'inventoryInstallation',
+                'assembly.pic.employee',
+                'assembly.assembly_items.inventory',
+                'assembly.assembly_items.assemblyInventory',
+                'assembly.assembly_additional_items'
+            ])
                 ->orderBy('code', 'asc')
                 ->paginate($perPage, ['*'], 'page', $page);
         }
@@ -1489,6 +1604,85 @@ class InventoryController extends Controller
                 'file_url' => Storage::disk('s3')->url($inventory->attachment_path),
             ];
 
+            $assemblyDetails = null;
+
+            if ($inventory->assembly) {
+                $assemblyDetails = [
+                    'id' => $inventory->assembly->id,
+                    'no_ref' => $inventory->assembly->no_ref,
+                    'date' => $inventory->assembly->date,
+                    'description' => $inventory->assembly->description,
+                    'qty' => $inventory->assembly->qty,
+                    'total_price' => $inventory->assembly->total_price,
+                    'total_price_per_assembly' => $inventory->assembly->total_price_per_assembly,
+                    'total_inventory_price_per_assembly' => $inventory->assembly->total_inventory_price_per_assembly,
+                    'total_inventory_price' => $inventory->assembly->total_inventory_price,
+                    'total_additional_items_price' => $inventory->assembly->total_additional_items_price,
+                    'status' => $inventory->assembly->status,
+                    'pic' => $inventory->assembly->pic->map(function ($pic) {
+                        return [
+                            'pic_id' => $pic->pic_id,
+                            'is_pic_internal' => $pic->is_pic_internal,
+                            'name' => $pic->employee->name ?? '-',
+                        ];
+                    }),
+                    'assembly_inventory_items' => $inventory->assembly->assembly_items->map(function ($item) {
+                        $raw_material_inventory = $item->type === 'inventory' ? [
+                            'id' => $item->inventory->id,
+                            'inventory' => [
+                                'id' => $item->inventory->inventory->id,
+                                'code' => $item->inventory->inventory->code,
+                                'alias' => $item->inventory->inventory->alias,
+                                'description' => $item->inventory->inventory->description,
+                                'unit' => $item->inventory->inventory->unit,
+                                'unit_report' => $item->inventory->inventory->unit_report,
+                                'supplier_product' => $item->inventory->inventory->supplierProduct,
+                                'sub_category' => $item->inventory->inventory->sub_category,
+                                'manufacturer' => $item->inventory->inventory->manufacturer,
+                                'price_list' => $item->inventory->inventory->price_list,
+                                'tax' => $item->inventory->inventory->tax,
+                                'inventory_source' => $item->inventory->inventory->inventory_source,
+                                'hs_code' => $item->inventory->inventory->hs_code,
+                                'status' => $item->inventory->inventory->status,
+                            ],
+                            'supplier' => $item->inventory->supplier,
+                            'discount_1' => $item->inventory->discount_1,
+                            'discount_type_1' => $item->inventory->discount_type_1,
+                            'product_cost_1' => $item->inventory->product_cost_1,
+                            'discount_2' => $item->inventory->discount_2,
+                            'discount_type_2' => $item->inventory->discount_type_2,
+                            'product_cost_2' => $item->inventory->product_cost_2,
+                            'price_factor' => $item->inventory->price_factor,
+                            'qty' => $item->inventory->qty,
+                            'selling_price' => $item->inventory->selling_price,
+                        ] : null;
+
+                        return [
+                            'raw_material_inventory' => $raw_material_inventory,
+                            'raw_material_assembly' => $item->assemblyInventory ?? null,
+                            'qty' => $item->qty,
+                            'total_qty' => $item->total_qty,
+                            'type' => $item->type,
+                            'each_product_cost' => $item->each_product_cost,
+                            'total_product_cost' => $item->total_product_cost,
+                        ];
+                    }),
+                    'assembly_additional_items' => $inventory->assembly->assembly_additional_items->map(function ($item) {
+                        return [
+                            'id' => $item->id,
+                            'product_description' => $item->product_description,
+                            'qty' => $item->qty,
+                            'unit' => $item->unit,
+                            'price_list' => $item->price_list,
+                            'discount_type' => $item->discount_type,
+                            'discount' => $item->discount,
+                            'discount_price' => $item->discount_price,
+                            'total_product_cost' => $item->total_product_cost,
+                        ];
+                    }),
+                ];
+            }
+
             return [
                 'id' => $inventory->id,
                 'code' => $inventory->code,
@@ -1506,7 +1700,7 @@ class InventoryController extends Controller
                 'attachment' => $attachment,
                 'status' => $inventory->status,
                 'is_assembly' => $inventory->is_assembly,
-                'assembly_id' => $inventory->assembly_id ?? null,
+                'assembly' =>  $assemblyDetails,
                 'total_qty' => $total_qty,
                 'default_selling_price' => $default_selling_price,
                 'default_product_cost_2' => $default_product_cost_2,
