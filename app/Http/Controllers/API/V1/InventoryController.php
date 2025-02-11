@@ -879,7 +879,6 @@ class InventoryController extends Controller
                             'price_list' => $item->price_list,
                             'discount_type' => $item->discount_type,
                             'discount' => $item->discount,
-                            'discount_price' => $item->discount_price,
                             'total_product_cost' => $item->total_product_cost,
                         ];
                     }),
@@ -1444,7 +1443,6 @@ class InventoryController extends Controller
                             'price_list' => $item->price_list,
                             'discount_type' => $item->discount_type,
                             'discount' => $item->discount,
-                            'discount_price' => $item->discount_price,
                             'total_product_cost' => $item->total_product_cost,
                         ];
                     }),
@@ -1676,7 +1674,6 @@ class InventoryController extends Controller
                             'price_list' => $item->price_list,
                             'discount_type' => $item->discount_type,
                             'discount' => $item->discount,
-                            'discount_price' => $item->discount_price,
                             'total_product_cost' => $item->total_product_cost,
                         ];
                     }),
@@ -3809,7 +3806,6 @@ class InventoryController extends Controller
                     'price_list' => $item->price_list,
                     'discount_type' => $item->discount_type,
                     'discount' => $item->discount,
-                    'discount_price' => $item->discount_price,
                     'total_product_cost' => $item->total_product_cost
                 ];
             });
@@ -3923,7 +3919,6 @@ class InventoryController extends Controller
                     'price_list' => $item->price_list,
                     'discount_type' => $item->discount_type,
                     'discount' => $item->discount,
-                    'discount_price' => $item->discount_price,
                     'total_product_cost' => $item->total_product_cost
                 ];
             });
