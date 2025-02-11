@@ -26,7 +26,9 @@ class Inventory extends Model
         'inventory_source',
         'hs_code',
         'attachment_path',
-        'status'
+        'status',
+        'is_assembly',
+        'assembly_id'
     ];
 
     protected $hidden = [

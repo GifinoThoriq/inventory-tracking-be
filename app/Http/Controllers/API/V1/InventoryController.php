@@ -536,7 +536,8 @@ class InventoryController extends Controller
             'i_unit_inch_qty' => 'nullable|string',
             'i_price' => 'required|string',
             'i_price_type' => 'required|in:percent,price',
-            'i_price_factor' => 'required|string'
+            'i_price_factor' => 'required|string',
+            'is_assembly' => 'required|boolean'
         ]);
 
         if ($validator->fails()) {
@@ -582,6 +583,23 @@ class InventoryController extends Controller
         DB::beginTransaction();
 
         try {
+            $assembly_id = null;
+            if ($request->is_assembly) {
+                $assembly = AssemblyInventory::where('no_ref', $request->code)->first();
+                if (!$assembly) {
+                    $response = [
+                        'data' => '',
+                        'meta' => [
+                            'message' => 'No assembly inventory matched with the Inventory part number',
+                            'status_code' => Response::HTTP_BAD_REQUEST
+                        ]
+                    ];
+                    return response()->json($response, Response::HTTP_BAD_REQUEST);
+                } else {
+                    $assembly_id = $assembly->id;
+                }
+            }
+
             //Store attachment to S3
             if ($request->hasFile('attachment')) {
                 $attachment = $request->file('attachment');
@@ -617,6 +635,8 @@ class InventoryController extends Controller
             $createInventory->hs_code = $request->hs_code;
             $createInventory->attachment_path = $path;
             $createInventory->status = $request->status;
+            $createInventory->is_assembly = $request->is_assembly;
+            $createInventory->assembly_id = $assembly_id;
             $createInventory->save();
 
             $inventory_items = json_decode($request->input('inventory_items'), true);
@@ -791,6 +811,8 @@ class InventoryController extends Controller
                 'hs_code' => $inventory->hs_code,
                 'attachment' => $attachment,
                 'status' => $inventory->status,
+                'is_assembly' => $inventory->is_assembly,
+                'assembly_id' => $inventory->assembly_id ?? null,
                 'total_qty' => $total_qty,
                 'default_selling_price' => $default_selling_price,
                 'default_product_cost_2' => $default_product_cost_2,
@@ -909,7 +931,8 @@ class InventoryController extends Controller
             'i_unit_inch_qty' => 'nullable|string',
             'i_price' => 'required|string',
             'i_price_type' => 'required|in:percent,price',
-            'i_price_factor' => 'required|string'
+            'i_price_factor' => 'required|string',
+            'is_assembly' => 'required|boolean'
         ]);
 
         if ($validator->fails()) {
@@ -957,6 +980,24 @@ class InventoryController extends Controller
         try {
             $inventory = Inventory::where('id', $request->id)->first();
 
+            $assembly_id = null;
+
+            if ($request->is_assembly) {
+                $assembly = AssemblyInventory::where('no_ref', $request->code)->first();
+                if (!$assembly) {
+                    $response = [
+                        'data' => '',
+                        'meta' => [
+                            'message' => 'No assembly inventory matched with the Inventory part number',
+                            'status_code' => Response::HTTP_BAD_REQUEST
+                        ]
+                    ];
+                    return response()->json($response, Response::HTTP_BAD_REQUEST);
+                } else {
+                    $assembly_id = $assembly->id;
+                }
+            }
+
             $new_attachment = false;
             if ($request->hasFile('attachment_new')) {
                 $remove_current_file = Storage::disk('s3')->delete($inventory->attachment_path);
@@ -997,6 +1038,8 @@ class InventoryController extends Controller
                 $inventory->attachment_path = $path;
             }
             $inventory->status = $request->status;
+            $inventory->is_assembly = $request->is_assembly;
+            $inventory->assembly_id = $assembly_id;
             $inventory->save();
 
             if (isset($request->inventory_items_delete_ids) && !empty($request->inventory_items_delete_ids)) {
@@ -1242,6 +1285,8 @@ class InventoryController extends Controller
                 'hs_code' => $inventory->hs_code,
                 'attachment' => $attachment,
                 'status' => $inventory->status,
+                'is_assembly' => $inventory->is_assembly,
+                'assembly_id' => $inventory->assembly_id ?? null,
                 'total_qty' => $total_qty,
                 'default_selling_price' => $default_selling_price,
                 'default_product_cost_2' => $default_product_cost_2,
@@ -1369,6 +1414,8 @@ class InventoryController extends Controller
                 'hs_code' => $inventory->hs_code,
                 'attachment' => $attachment,
                 'status' => $inventory->status,
+                'is_assembly' => $inventory->is_assembly,
+                'assembly_id' => $inventory->assembly_id ?? null,
                 'total_qty' => $total_qty,
                 'default_selling_price' => $default_selling_price,
                 'default_product_cost_2' => $default_product_cost_2,
