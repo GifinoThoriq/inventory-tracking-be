@@ -3566,16 +3566,16 @@ class InventoryController extends Controller
                 } else {
                     $assembly = AssemblyInventory::where('id', $item['inventory_id'])->first();
 
-                    if ($total_qty > floatval($assembly->qty)) {
-                        $response = [
-                            'data' => '',
-                            'meta' => [
-                                'message' => 'Failed to create assembly inventory. Assembly qty is not enough.',
-                                'status_code' => Response::HTTP_FORBIDDEN
-                            ]
-                        ];
-                        return response()->json($response, Response::HTTP_FORBIDDEN);
-                    }
+                    // if ($total_qty > floatval($assembly->qty)) {
+                    //     $response = [
+                    //         'data' => '',
+                    //         'meta' => [
+                    //             'message' => 'Failed to create assembly inventory. Assembly qty is not enough.',
+                    //             'status_code' => Response::HTTP_FORBIDDEN
+                    //         ]
+                    //     ];
+                    //     return response()->json($response, Response::HTTP_FORBIDDEN);
+                    // }
 
                     $product_cost = floatval($assembly->total_price);
                     $each_product_cost = $product_cost * $qty;
@@ -3643,7 +3643,6 @@ class InventoryController extends Controller
                         $additional_item_assembly->price_list = $i['price_list'];
                         $additional_item_assembly->discount_type = $i['discount_type'];
                         $additional_item_assembly->discount = $i['discount'];
-                        $additional_item_assembly->discount_price = $i['discount_price'];
                         $additional_item_assembly->total_product_cost = strval($additional_product_cost);
                     } else {
                         //Create Additional Items
@@ -3654,7 +3653,6 @@ class InventoryController extends Controller
                             'unit_id' => $i['unit_id'],
                             'price_list' => $i['price_list'],
                             'discount' => $i['discount'],
-                            'discount_price' => $i['discount_price'],
                             'discount_type' => $i['discount_type'],
                             'total_product_cost' => strval($additional_product_cost)
                         ]);
