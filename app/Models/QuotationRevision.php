@@ -48,7 +48,10 @@ class QuotationRevision extends Model
         'delivery_duration',
         'offer_applies',
         'type_of_work',
-        'termin_payment'
+        'termin_payment',
+        'discount_preliminaries',
+        'discount_supervision',
+        'discount_test_commisioning'
     ];
 
     protected $hidden = [

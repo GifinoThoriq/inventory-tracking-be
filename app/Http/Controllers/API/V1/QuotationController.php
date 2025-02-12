@@ -194,6 +194,9 @@ class QuotationController extends Controller
                     'preliminaries' => '0',
                     'supervision' => '0',
                     'test_commisioning' => '0',
+                    'discount_preliminaries' => '0',
+                    'discount_supervision' => '0',
+                    'discount_test_commisioning' => '0',
                     'grand_total_cost' => '0',
                     'grand_total_selling_price' => '0',
                     'grand_total_gross_margin' => '0',
@@ -727,14 +730,17 @@ class QuotationController extends Controller
                     'preliminaries_cost' => $quotation->latest_quotation_revision->preliminaries_cost,
                     'preliminaries_price_factor' => $quotation->latest_quotation_revision->preliminaries_price_factor,
                     'preliminaries' => $quotation->latest_quotation_revision->preliminaries,
+                    'discount_preliminaries' => $quotation->latest_quotation_revision->discount_preliminaries,
                     'preliminaries_gross_margin' => number_format($quotation->latest_quotation_revision->preliminaries_gross_margin, 2),
                     'supervision_cost' => $quotation->latest_quotation_revision->supervision_cost,
                     'supervision_price_factor' => $quotation->latest_quotation_revision->supervision_price_factor,
                     'supervision' => $quotation->latest_quotation_revision->supervision,
+                    'discount_supervision' => $quotation->latest_quotation_revision->discount_supervision,
                     'supervision_gross_margin' => number_format($quotation->latest_quotation_revision->supervision_gross_margin, 2),
                     'test_commisioning_cost' => $quotation->latest_quotation_revision->test_commisioning_cost,
                     'test_commisioning_price_factor' => $quotation->latest_quotation_revision->test_commisioning_price_factor,
                     'test_commisioning' => $quotation->latest_quotation_revision->test_commisioning,
+                    'discount_test_commisioning' => $quotation->latest_quotation_revision->discount_test_commisioning,
                     'test_commisioning_gross_margin' => number_format($quotation->latest_quotation_revision->test_commisioning_gross_margin, 2),
                     'total_installation_addon_price' => $quotation->latest_quotation_revision->total_installation_addon_price,
                     'total_installation_addon_price_after_discount' => $quotation->latest_quotation_revision->total_installation_addon_price_after_discount,
@@ -1061,14 +1067,17 @@ class QuotationController extends Controller
                         'preliminaries_cost' => $revision->preliminaries_cost,
                         'preliminaries_price_factor' => $revision->preliminaries_price_factor,
                         'preliminaries' => $revision->preliminaries,
+                        'discount_preliminaries' => $revision->discount_preliminaries,
                         'preliminaries_gross_margin' => number_format($revision->preliminaries_gross_margin, 2),
                         'supervision_cost' => $revision->supervision_cost,
                         'supervision_price_factor' => $revision->supervision_price_factor,
                         'supervision' => $revision->supervision,
+                        'discount_supervision' => $revision->discount_supervision,
                         'supervision_gross_margin' => number_format($revision->supervision_gross_margin, 2),
                         'test_commisioning_cost' => $revision->test_commisioning_cost,
                         'test_commisioning_price_factor' => $revision->test_commisioning_price_factor,
                         'test_commisioning' => $revision->test_commisioning,
+                        'discount_test_commisioning' => $revision->discount_test_commisioning,
                         'test_commisioning_gross_margin' => number_format($revision->test_commisioning_gross_margin, 2),
                         'total_installation_addon_price' => $revision->total_installation_addon_price,
                         'total_installation_addon_price_after_discount' => $revision->total_installation_addon_price_after_discount,
@@ -1355,7 +1364,10 @@ class QuotationController extends Controller
             'delivery_duration' => 'nullable|string',
             'offer_applies' => 'nullable|string',
             'type_of_work' => 'nullable|string',
-            'termin_payment' => 'nullable|string'
+            'termin_payment' => 'nullable|string',
+            'discount_preliminaries' => 'required|string',
+            'discount_supervision' => 'required|string',
+            'discount_test_commisioning' => 'required|string'
         ]);
 
         if ($validator->fails()) {
@@ -1651,52 +1663,65 @@ class QuotationController extends Controller
 
                 //AddOn
                 $preliminaries = floatval($request->preliminaries_cost) * floatval($request->preliminaries_price_factor);
+                $preliminaries_price_after_discount = $preliminaries - ($preliminaries * (floatval($request->discount_preliminaries) / 100));
+                $preliminaries_cost__after_discount = floatval($request->preliminaries_cost) - (floatval($request->preliminaries_cost) * (floatval($request->discount_preliminaries) / 100));
                 if ($preliminaries > 0) {
-                    $preliminaries_gm = Calculation::calculateGrossMargin($preliminaries, floatval($request->preliminaries_cost));
+                    $preliminaries_gm = Calculation::calculateGrossMargin($preliminaries_price_after_discount, $preliminaries_cost__after_discount);
                 } else {
                     $preliminaries_gm = '0';
                 }
+
                 $supervision = floatval($request->supervision_cost) * floatval($request->supervision_price_factor);
+                $supervision_price_after_discount = $supervision - ($supervision * (floatval($request->discount_supervision) / 100));
+                $supervision_cost__after_discount = floatval($request->supervision_cost) - (floatval($request->supervision_cost) * (floatval($request->discount_supervision) / 100));
                 if ($supervision > 0) {
-                    $supervision_gm = Calculation::calculateGrossMargin($supervision, floatval($request->supervision_cost));
+                    $supervision_gm = Calculation::calculateGrossMargin($supervision_price_after_discount, $supervision_cost__after_discount);
                 } else {
                     $supervision_gm = '0';
                 }
+
                 $test_commisioning = floatval($request->test_commisioning_cost) * floatval($request->test_commisioning_price_factor);
+                $test_commisioning_price_after_discount = $test_commisioning - ($test_commisioning * (floatval($request->discount_test_commisioning) / 100));
+                $test_commisioning_cost__after_discount = floatval($request->test_commisioning_cost) - (floatval($request->test_commisioning_cost) * (floatval($request->discount_test_commisioning) / 100));
                 if ($test_commisioning > 0) {
-                    $test_commisioning_gm = Calculation::calculateGrossMargin($test_commisioning, floatval($request->test_commisioning_cost));
+                    $test_commisioning_gm = Calculation::calculateGrossMargin($test_commisioning_price_after_discount, $test_commisioning_cost__after_discount);
                 } else {
                     $test_commisioning_gm = '0';
                 }
 
-                $total_installation_addon_cost = floatval($request->preliminaries_cost) +  floatval($request->supervision_cost) + floatval($request->test_commisioning_cost);
+                $total_installation_addon_cost = $preliminaries_cost__after_discount +  $supervision_cost__after_discount + $test_commisioning_cost__after_discount;
                 $total_installation_addon_price = $preliminaries + $supervision + $test_commisioning;
-                if ($total_installation_addon_cost != 0 || $total_installation_addon_price != 0) {
-                    $total_installation_addon_gross_margin = Calculation::calculateGrossMargin($total_installation_addon_price, $total_installation_addon_cost);
+                $total_installation_addon_price_after_discount = $preliminaries_price_after_discount + $supervision_price_after_discount + $test_commisioning_price_after_discount;
+
+                if ($total_installation_addon_cost != 0 || $total_installation_addon_price_after_discount != 0) {
+                    $total_installation_addon_gross_margin = Calculation::calculateGrossMargin($total_installation_addon_price_after_discount, $total_installation_addon_cost);
                 } else {
                     $total_installation_addon_gross_margin = '0';
                 }
 
                 //Grand Total
                 $grand_total_cost_new = $grand_total_cost + $total_installation_addon_cost;
-                $grand_total_selling_price_new = $grand_total_selling_price + $total_installation_addon_price;
+                $grand_total_selling_price_new = $grand_total_selling_price + $total_installation_addon_price_after_discount;
                 $grand_total_gross_margin_new = Calculation::calculateGrossMargin($grand_total_selling_price_new, $grand_total_cost_new);
 
                 $last_q_revision->preliminaries_cost = $request->preliminaries_cost;
+                $last_q_revision->discount_preliminaries = $request->discount_preliminaries;
                 $last_q_revision->preliminaries_price_factor = $request->preliminaries_price_factor;
                 $last_q_revision->preliminaries_gross_margin = $preliminaries_gm;
-                $last_q_revision->preliminaries = strval($preliminaries);
+                $last_q_revision->preliminaries = strval($preliminaries_price_after_discount);
                 $last_q_revision->supervision_cost = $request->supervision_cost;
+                $last_q_revision->discount_supervision = $request->discount_supervision;
                 $last_q_revision->supervision_price_factor = $request->supervision_price_factor;
                 $last_q_revision->supervision_gross_margin = $supervision_gm;
-                $last_q_revision->supervision = strval($supervision);
+                $last_q_revision->supervision = strval($supervision_price_after_discount);
                 $last_q_revision->test_commisioning_cost = $request->test_commisioning_cost;
+                $last_q_revision->discount_test_commisioning = $request->discount_test_commisioning;
                 $last_q_revision->test_commisioning_price_factor = $request->test_commisioning_price_factor;
                 $last_q_revision->test_commisioning_gross_margin = $test_commisioning_gm;
-                $last_q_revision->test_commisioning = strval($test_commisioning);
+                $last_q_revision->test_commisioning = strval($test_commisioning_price_after_discount);
 
                 $last_q_revision->total_installation_addon_price = strval($total_installation_addon_price);
-                $last_q_revision->total_installation_addon_price_after_discount = strval($total_installation_addon_price);
+                $last_q_revision->total_installation_addon_price_after_discount = strval($total_installation_addon_price_after_discount);
                 $last_q_revision->total_installation_addon_gross_margin = strval($total_installation_addon_gross_margin);
 
                 $last_q_revision->grand_total_cost = strval($grand_total_cost_new);
@@ -1787,12 +1812,15 @@ class QuotationController extends Controller
                         'grand_total_selling_price' => '0',
                         'grand_total_gross_margin' => '0',
                         'preliminaries_cost' => '0',
+                        'discount_preliminaries' => '0',
                         'preliminaries_price_factor' => '0',
                         'preliminaries_gross_margin' => '0',
                         'supervision_cost' => '0',
+                        'discount_supervision' => '0',
                         'supervision_price_factor' => '0',
                         'supervision_gross_margin' => '0',
                         'test_commisioning_cost' => '0',
+                        'discount_test_commisioning' => '0',
                         'test_commisioning_price_factor' => '0',
                         'test_commisioning_gross_margin' => '0',
                         'total_installation_addon_price' => '0',
@@ -1850,16 +1878,19 @@ class QuotationController extends Controller
                         $create_quotation_revision->preliminaries_price_factor = $last_quotation_revision->preliminaries_price_factor;
                         $create_quotation_revision->preliminaries_gross_margin = $last_quotation_revision->preliminaries_gross_margin;
                         $create_quotation_revision->preliminaries = $last_quotation_revision->preliminaries;
+                        $create_quotation_revision->discount_preliminaries = $last_quotation_revision->discount_preliminaries;
 
                         $create_quotation_revision->supervision_cost = $last_quotation_revision->supervision_cost;
                         $create_quotation_revision->supervision_price_factor = $last_quotation_revision->supervision_price_factor;
                         $create_quotation_revision->supervision_gross_margin = $last_quotation_revision->supervision_gross_margin;
                         $create_quotation_revision->supervision = $last_quotation_revision->supervision;
+                        $create_quotation_revision->discount_supervision = $last_quotation_revision->discount_supervision;
 
                         $create_quotation_revision->test_commisioning_cost = $last_quotation_revision->test_commisioning_cost;
                         $create_quotation_revision->test_commisioning_price_factor = $last_quotation_revision->test_commisioning_price_factor;
                         $create_quotation_revision->test_commisioning_gross_margin = $last_quotation_revision->test_commisioning_gross_margin;
                         $create_quotation_revision->test_commisioning = $last_quotation_revision->test_commisioning;
+                        $create_quotation_revision->discount_test_commisioning = $last_quotation_revision->discount_test_commisioning;
 
                         $create_quotation_revision->total_installation_addon_price = $last_quotation_revision->total_installation_addon_price;
                         $create_quotation_revision->total_installation_addon_price_after_discount = $last_quotation_revision->total_installation_addon_price_after_discount;
