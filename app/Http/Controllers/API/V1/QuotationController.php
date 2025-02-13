@@ -1666,7 +1666,7 @@ class QuotationController extends Controller
                 $preliminaries_price_after_discount = $preliminaries - ($preliminaries * (floatval($request->discount_preliminaries) / 100));
                 $preliminaries_cost__after_discount = floatval($request->preliminaries_cost) - (floatval($request->preliminaries_cost) * (floatval($request->discount_preliminaries) / 100));
                 if ($preliminaries > 0) {
-                    $preliminaries_gm = Calculation::calculateGrossMargin($preliminaries_price_after_discount, $preliminaries_cost__after_discount);
+                    $preliminaries_gm = Calculation::calculateGrossMargin($preliminaries_price_after_discount, floatval($request->preliminaries_cost));
                 } else {
                     $preliminaries_gm = '0';
                 }
@@ -1675,7 +1675,7 @@ class QuotationController extends Controller
                 $supervision_price_after_discount = $supervision - ($supervision * (floatval($request->discount_supervision) / 100));
                 $supervision_cost__after_discount = floatval($request->supervision_cost) - (floatval($request->supervision_cost) * (floatval($request->discount_supervision) / 100));
                 if ($supervision > 0) {
-                    $supervision_gm = Calculation::calculateGrossMargin($supervision_price_after_discount, $supervision_cost__after_discount);
+                    $supervision_gm = Calculation::calculateGrossMargin($supervision_price_after_discount, floatval($request->supervision_cost));
                 } else {
                     $supervision_gm = '0';
                 }
@@ -1684,12 +1684,12 @@ class QuotationController extends Controller
                 $test_commisioning_price_after_discount = $test_commisioning - ($test_commisioning * (floatval($request->discount_test_commisioning) / 100));
                 $test_commisioning_cost__after_discount = floatval($request->test_commisioning_cost) - (floatval($request->test_commisioning_cost) * (floatval($request->discount_test_commisioning) / 100));
                 if ($test_commisioning > 0) {
-                    $test_commisioning_gm = Calculation::calculateGrossMargin($test_commisioning_price_after_discount, $test_commisioning_cost__after_discount);
+                    $test_commisioning_gm = Calculation::calculateGrossMargin($test_commisioning_price_after_discount, floatval($request->test_commisioning_cost));
                 } else {
                     $test_commisioning_gm = '0';
                 }
 
-                $total_installation_addon_cost = $preliminaries_cost__after_discount +  $supervision_cost__after_discount + $test_commisioning_cost__after_discount;
+                $total_installation_addon_cost = floatval($request->preliminaries_cost) +  floatval($request->supervision_cost) + floatval($request->test_commisioning_cost);
                 $total_installation_addon_price = $preliminaries + $supervision + $test_commisioning;
                 $total_installation_addon_price_after_discount = $preliminaries_price_after_discount + $supervision_price_after_discount + $test_commisioning_price_after_discount;
 
