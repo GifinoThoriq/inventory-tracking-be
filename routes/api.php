@@ -139,6 +139,7 @@ Route::group(['prefix' => 'v1', 'middleware' => ['verifytoken']], function () {
     Route::post('create/assembly-inventory', [InventoryController::class, 'createAssemblyInventory']);
     Route::post('update/assembly-inventory', [InventoryController::class, 'updateAssemblyInventory']);
     Route::get('assembly-inventory', [InventoryController::class, 'getAssemblyInventory']);
+    Route::get('simple-assembly', [InventoryController::class, 'getSimpleAssemblyInventory']);
     Route::get('assembly-list', [InventoryController::class, 'getSimpleAssemblyList']);
     Route::get('inventory-assembly', [InventoryController::class, 'getInventoryAndAssembly']);
     Route::post('filter/inventory-assembly', [InventoryController::class, 'filterInventoryAndAssembly']);

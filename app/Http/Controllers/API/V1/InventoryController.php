@@ -3845,6 +3845,19 @@ class InventoryController extends Controller
         return response()->json($response, Response::HTTP_OK);
     }
 
+    public function getSimpleAssemblyInventory() {
+        $assembly = AssemblyInventory::select('id', 'no_ref', 'description')->get();
+
+        $response = [
+            'data' => $assembly,
+            'meta' => [
+                'message' => 'Simple Assembly Inventory data retrieved.',
+                'status_code' => Response::HTTP_OK
+            ]
+        ];
+        return response()->json($response, Response::HTTP_OK);
+    }
+
     public function getSimpleAssemblyList()
     {
         $assembly_inventory = AssemblyInventory::with([
