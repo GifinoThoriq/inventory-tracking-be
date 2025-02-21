@@ -2843,12 +2843,61 @@ class QuotationController extends Controller
                         page-break-inside: avoid;
                     }
                 }
+                @page {
+                    size: A4 portrait;
+                    margin: 20mm;
+                    @top-center {
+                        content: element(header);
+                    }
+                }
+                .header {
+                    display: table;
+                    width: 100%;
+                    font-weight: bold;
+                    position: running(header);
+                }
             </style>
         </head>
         <body>
-            <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh; font-size: 50px !important;'>
-                $htmlContent
+            <div class='header'>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th>
+                        </tr>
+                        <tr><td colspan='7'>Row 2</td></tr>
+                        <tr><td colspan='7'>Row 3</td></tr>
+                        <tr><td colspan='7'>Row 4</td></tr>
+                        <tr><td colspan='7'>Row 5</td></tr>
+                        <tr><td colspan='7'>Row 6</td></tr>
+                        <tr><td colspan='7'>Row 7</td></tr>
+                        <tr><td colspan='7'>Row 8</td></tr>
+                    </thead>
+                </table>
             </div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th><th>G</th>
+                    </tr>
+                    <tr><td colspan='7'>Row 2</td></tr>
+                    <tr><td colspan='7'>Row 3</td></tr>
+                    <tr><td colspan='7'>Row 4</td></tr>
+                    <tr><td colspan='7'>Row 5</td></tr>
+                    <tr><td colspan='7'>Row 6</td></tr>
+                    <tr><td colspan='7'>Row 7</td></tr>
+                    <tr><td colspan='7'>Row 8</td></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td colspan='7'>
+                            <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh; font-size: 50px !important;'>
+                                $htmlContent
+                            </div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
         </body>
         </html>";
 
@@ -2865,7 +2914,9 @@ class QuotationController extends Controller
             ->setOption('no-outline', true)
             ->setOption('minimum-font-size', 22)
             ->setOption('disable-external-links', true)
-            ->setOption('disable-internal-links', true);
+            ->setOption('disable-internal-links', true)
+            ->setOption('header-html', '<div class="header">'.$styledHtml.'</div>') // Add header
+            ->setOption('header-spacing', 5);
 
         $pdfContent = base64_encode($pdfContent->output());
 
