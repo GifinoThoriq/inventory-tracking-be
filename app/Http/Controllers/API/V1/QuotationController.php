@@ -1728,16 +1728,16 @@ class QuotationController extends Controller
                 $last_q_revision->grand_total_selling_price = strval($grand_total_selling_price_new);
                 $last_q_revision->grand_total_gross_margin = $grand_total_gross_margin_new;
 
-                if ($request->delivery_duration != null || $request->delivery_duration != '') {
+                if($request->delivery_duration != null || $request->delivery_duration != '') {
                     $last_q_revision->delivery_duration = $request->delivery_duration;
                 }
-                if ($request->offer_applies != null || $request->offer_applies != '') {
+                if($request->offer_applies != null || $request->offer_applies != '') {
                     $last_q_revision->offer_applies = $request->offer_applies;
                 }
-                if ($request->type_of_work != null || $request->type_of_work != '') {
+                if($request->type_of_work != null || $request->type_of_work != '') {
                     $last_q_revision->type_of_work = $request->type_of_work;
                 }
-                if ($request->termin_payment != null || $request->termin_payment != '') {
+                if($request->termin_payment != null || $request->termin_payment != '') {
                     $last_q_revision->termin_payment = $request->termin_payment;
                 }
 
@@ -2777,28 +2777,6 @@ class QuotationController extends Controller
         // Adjust HTML for better PDF layout
         $fontPath = public_path('fonts/');
 
-        // Extract Headers (Rows 2-8, Columns A-G)
-        $headerRows = [];
-        for ($row = 2; $row <= 8; $row++) {
-            $rowData = [];
-            for ($col = 'A'; $col <= 'G'; $col++) {
-                $cellValue = $sheet->getCell("{$col}{$row}")->getValue();
-                $rowData[] = $cellValue;
-            }
-            $headerRows[] = $rowData;
-        }
-
-        // Convert Headers to HTML Table Rows
-        $headerHtml = "<thead style='display: table-header-group;'><tr>";
-        foreach ($headerRows as $headerRow) {
-            $headerHtml .= "<tr>";
-            foreach ($headerRow as $cell) {
-                $headerHtml .= "<th>{$cell}</th>";
-            }
-            $headerHtml .= "</tr>";
-        }
-        $headerHtml .= "</thead>";
-
         $styledHtml = "
         <html>
         <head>
@@ -2844,6 +2822,7 @@ class QuotationController extends Controller
 
                 img {
                     margin-left: 20px;
+                    max-width: 100% !important;
                     display: block !important;
                     width: 330px !important;
                     height: 130px !important;
@@ -2869,12 +2848,7 @@ class QuotationController extends Controller
         </head>
         <body>
             <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh; font-size: 50px !important;'>
-        <table>
-            $headerHtml
-            <tbody>
                 $htmlContent
-            </tbody>
-        </table>
             </div>
         </body>
         </html>";
