@@ -2866,7 +2866,7 @@ class QuotationController extends Controller
             ->setOption('page-width', '210mm')
             ->setOption('encoding', 'UTF-8')
             ->setOption('no-outline', true)
-            ->setOption('minimum-font-size', 24)
+            ->setOption('minimum-font-size', 21)
             ->setOption('disable-external-links', true)
             ->setOption('disable-internal-links', true);
 
