@@ -2782,35 +2782,35 @@ class QuotationController extends Controller
         <head>
             <style>
                 @font-face {
-                font-family: 'Arial';
-                src: url('{$fontPath}arial.ttf') format('truetype');
-                font-weight: normal;
-                font-style: normal;
+                    font-family: 'Arial';
+                    src: url('{$fontPath}arial.ttf') format('truetype');
+                    font-weight: normal;
+                    font-style: normal;
                 }
                 @font-face {
-                font-family: 'Arial';
-                src: url('{$fontPath}G_ari_bd.TTF') format('truetype');
-                font-weight: bold;
+                    font-family: 'Arial';
+                    src: url('{$fontPath}G_ari_bd.TTF') format('truetype');
+                    font-weight: bold;
                 }
                 @font-face {
-                font-family: 'Arial';
-                src: url('{$fontPath}G_ari_i.TTF') format('truetype');
-                font-style: italic;
+                    font-family: 'Arial';
+                    src: url('{$fontPath}G_ari_i.TTF') format('truetype');
+                    font-style: italic;
                 }
                 body {
                     font-family: 'Arial', sans-serif;
                     margin: 0;
-                    font-size: 50px !important;
+                    font-size: 100px !important; /* Increase font size */
                 }
                 table {
                     width: 100%;
                     border-collapse: collapse;
                     page-break-inside: auto;
-                    font-size: 50px !important;
+                    font-size: 100px !important; /* Increase font size */
                 }
                 th, td {
-                    padding: 5px;
-                    padding-left: 10px !important;
+                    padding: 10px;
+                    padding-left: 20px !important;
                     text-align: left;
                     page-break-inside: avoid;
                 }
@@ -2819,36 +2819,32 @@ class QuotationController extends Controller
                     display: block;
                     padding-left: 15px !important;
                 }
-
                 img {
                     margin-left: 20px;
                     max-width: 100% !important;
                     display: block !important;
-                    width: 300px !important;
-                    height: 130px !important;
-                    max-height: 150px !important;
+                    width: 400px !important;
+                    height: 180px !important;
+                    max-height: 200px !important;
                 }
-
                 tr {
                     page-break-inside: avoid;
                 }
-
                 @media print {
                     table {
                         page-break-after: auto;
                     }
-                    tr {
-                        page-break-inside: avoid;
-                    }
-                    td {
+                    tr, td {
                         page-break-inside: avoid;
                     }
                 }
             </style>
         </head>
         <body>
-            <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh; font-size: 50px !important;'>
-                $htmlContent
+            <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh;'>
+                <div style='font-size: 200px !important;'> <!-- Override scaling effect -->
+                    $htmlContent
+                </div>
             </div>
         </body>
         </html>";
