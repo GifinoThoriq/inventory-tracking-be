@@ -2818,10 +2818,10 @@ class QuotationController extends Controller
                     max-width: 100%;
                     padding-left: 7px !important;
                 }
-                img:nth-of-type(1) {
+                td.column0.style2.null img:nth-of-type(1)  {
                     border: 2px solid red !important;
                 }
-                img:nth-of-type(2) {
+                td.column0.style2.null img:nth-of-type(2)  {
                     border: 2px solid blue !important;
                 }
                 img {
