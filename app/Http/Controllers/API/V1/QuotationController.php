@@ -2841,11 +2841,10 @@ class QuotationController extends Controller
                 th, td {
                     padding-top: 3px !important;
                     padding-bottom: 3px !important;
-                    padding-left: 15px !important;
+                    padding-left: 5px !important;
                     padding-right: 5px !important;
                     text-align: left;
                     page-break-inside: avoid;
-                    background: blue !important;
                 }
                 .logo-small {
                     margin-left: 15px !important;
