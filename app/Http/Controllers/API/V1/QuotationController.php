@@ -2842,6 +2842,7 @@ class QuotationController extends Controller
                     height: 196px !important
                 }
                 .logo-large {
+                    margin-left: 15px !important
                     width: 389px !important;
                     height: 147px !important;
                     border: 2px solid blue !important;
