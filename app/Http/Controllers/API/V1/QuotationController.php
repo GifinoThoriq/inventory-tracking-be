@@ -2837,15 +2837,13 @@ class QuotationController extends Controller
                 }
                 .logo-small {
                     margin-left: 5px !important;
-                    border: 2px solid red !important;
                     width: 313px !important;
                     height: 196px !important
                 }
                 .logo-large {
                     margin-left: 70px !important;
                     width: 469px !important;
-                    height: 196px !important;
-                    border: 2px solid blue !important;
+                    height: 190px !important;
                 }
                 img {
                     margin-top: -15px !important;
