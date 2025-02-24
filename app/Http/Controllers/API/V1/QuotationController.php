@@ -2830,16 +2830,17 @@ class QuotationController extends Controller
                 body {
                     font-family: 'Arial', sans-serif;
                     margin: 0;
+                    font-size: 50px !important;
                 }
                 table {
                     width: 100%;
                     border-collapse: collapse;
                     page-break-inside: auto;
+                    font-size: 50px !important;
                 }
                 th, td {
-                    padding: 5px;
-                    padding-left: 10px !important;
-                    padding-right: 10px !important;
+                    padding: 3px;
+                    padding-left: 5px !important;
                     text-align: left;
                     page-break-inside: avoid;
                 }
@@ -2891,11 +2892,11 @@ class QuotationController extends Controller
             ->setOption('enable-local-file-access', true)
             ->setOption('margin-top', 7)
             ->setOption('margin-bottom', 7)
-            ->setOption('margin-left', 7)
-            ->setOption('margin-right', 7)
+            ->setOption('margin-left', 5)
+            ->setOption('margin-right', 5)
             ->setOption('encoding', 'UTF-8')
             ->setOption('no-outline', true)
-            ->setOption('minimum-font-size', 21)
+            ->setOption('minimum-font-size', 22)
             ->setOption('disable-external-links', true)
             ->setOption('disable-internal-links', true);
 
