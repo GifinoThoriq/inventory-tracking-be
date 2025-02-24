@@ -2837,8 +2837,9 @@ class QuotationController extends Controller
                     page-break-inside: auto;
                 }
                 th, td {
-                    padding-left: 7px !important;
-                    padding-right: 7px !important;
+                    padding: 5px;
+                    padding-left: 10px !important;
+                    padding-right: 10px !important;
                     text-align: left;
                     page-break-inside: avoid;
                 }
@@ -2876,7 +2877,7 @@ class QuotationController extends Controller
             </style>
         </head>
         <body>
-            <div style='transform: scale(0.5); transform-origin: top left; width: 200%; height: 98vh; font-size: 50px !important;'>
+            <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh; font-size: 50px !important;'>
                 $htmlContent
             </div>
         </body>
