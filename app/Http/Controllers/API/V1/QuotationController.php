@@ -2837,7 +2837,7 @@ class QuotationController extends Controller
                     page-break-inside: auto;
                 }
                 th, td {
-                    padding-left: 10px !important;
+                    padding-left: 20px !important;
                     padding-right: 10px !important;
                     text-align: left;
                     page-break-inside: avoid;
