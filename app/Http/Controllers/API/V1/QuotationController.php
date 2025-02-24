@@ -2843,8 +2843,8 @@ class QuotationController extends Controller
                 }
                 .logo-large {
                     margin-left: 70px !important;
-                    width: 389px !important;
-                    height: 147px !important;
+                    width: 429px !important;
+                    height: 196px !important;
                     border: 2px solid blue !important;
                 }
                 img {
