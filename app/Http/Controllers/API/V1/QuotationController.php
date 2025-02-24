@@ -2797,6 +2797,7 @@ class QuotationController extends Controller
         $firstPageRows = [];
         $pageCount = 0;
         $row67Found = false;
+        $row67 = null;
 
         foreach ($images as $index => $img) {
             if ($img instanceof DOMElement) { // Ensure it's a valid DOM element
@@ -2813,16 +2814,15 @@ class QuotationController extends Controller
             if ($row instanceof DOMElement) {
                 $rowClass = $row->getAttribute('class');
 
-                // Store rows from row1 to row7
-                if (preg_match('/row[1-7]/', $rowClass)) {
-                    Log::info('row 1-7 detected');
+                // Strictly match row1 to row7 only
+                if (preg_match('/^row[1-7]$/', $rowClass)) {
                     $firstPageRows[] = $row->cloneNode(true);
                 }
 
                 // Detect row67
                 if ($rowClass === 'row67') {
                     $row67Found = true;
-                    $row67 = $row; // Save reference
+                    $row67 = $row;
                     break; // Stop loop since we found row67
                 }
             }
