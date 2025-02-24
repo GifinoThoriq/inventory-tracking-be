@@ -2820,11 +2820,12 @@ class QuotationController extends Controller
                 }
 
                 img {
+                    margin-top: -10px !important;
                     display: block !important;
                     margin-left: 5px !important;
                     max-width: 100% !important;
                     width: 100% !important;
-                    height: 200px !important;
+                    height: 220px !important;
                 }
 
                 tr {
