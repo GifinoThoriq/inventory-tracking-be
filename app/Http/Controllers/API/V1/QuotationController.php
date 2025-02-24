@@ -2824,7 +2824,7 @@ class QuotationController extends Controller
                     margin-left: 10px;
                     max-width: 100% !important;
                     display: block !important;
-                    width: 350px !important;
+                    width: 400px !important;
                     height: 100px !important;
                     max-height: 150px !important;
                 }
