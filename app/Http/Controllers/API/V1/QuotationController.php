@@ -2840,7 +2840,7 @@ class QuotationController extends Controller
                 }
                 th, td {
                     padding: 3px;
-                    padding-left: 5px !important;
+                    padding-left: 7px !important;
                     text-align: left;
                     page-break-inside: avoid;
                 }
