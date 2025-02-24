@@ -1656,13 +1656,6 @@ class QuotationController extends Controller
                     $last_q_revision->save();
                 }
 
-                $tax = floatval($request->tax);
-                $tax_price = floatval($last_q_revision->total_price_after_discount) * ($tax / 100);
-                $total_price_after_tax = floatval($last_q_revision->total_price_after_discount) + $tax_price;
-                $last_q_revision->tax = $request->tax;
-                $last_q_revision->tax_price = strval($tax_price);
-                $last_q_revision->total_price_after_tax = strval($total_price_after_tax);
-
                 //AddOn
                 $preliminaries = floatval($request->preliminaries_cost) * floatval($request->preliminaries_price_factor);
                 $preliminaries_price_after_discount = $preliminaries - ($preliminaries * (floatval($request->discount_preliminaries) / 100));
@@ -1705,6 +1698,13 @@ class QuotationController extends Controller
                 $grand_total_cost_new = $grand_total_cost + $total_installation_addon_cost;
                 $grand_total_selling_price_new = $grand_total_selling_price + $total_installation_addon_price_after_discount;
                 $grand_total_gross_margin_new = Calculation::calculateGrossMargin($grand_total_selling_price_new, $grand_total_cost_new);
+
+                $tax = floatval($request->tax);
+                $tax_price = floatval($grand_total_selling_price_new) * ($tax / 100);
+                $total_price_after_tax = floatval($grand_total_selling_price_new) + $tax_price;
+                $last_q_revision->tax = $request->tax;
+                $last_q_revision->tax_price = strval($tax_price);
+                $last_q_revision->total_price_after_tax = strval($total_price_after_tax);
 
                 $last_q_revision->preliminaries_cost = $request->preliminaries_cost;
                 $last_q_revision->discount_preliminaries = $request->discount_preliminaries;
@@ -2383,17 +2383,21 @@ class QuotationController extends Controller
                         ->get()
                         ->sum(fn($item) => (float)$item->unit_installation_price_after_discount);
 
-                    // Update the Quotation table
-                    if ($latest_quotation_revision->tax != '0') {
-                        $total_tax_price = floatval($latest_quotation_revision->tax) + $total_price_after_discount;
-                        $latest_quotation_revision->total_price_after_tax = strval($total_tax_price);
-                    }
-
                     $total_addon_cost = floatval($latest_quotation_revision->preliminaries_cost) + floatval($latest_quotation_revision->supervision_cost) + floatval($latest_quotation_revision->test_commisioning_cost);
 
                     $grand_total_cost = $total_price_list_after_discount + $total_unit_installation_price_after_discount + $total_addon_cost;
                     $grand_total_selling_price = $total_price_after_discount + $total_installation_price_after_discount + floatval($latest_quotation_revision->total_installation_addon_price_after_discount);
                     $grand_total_gross_margin = Calculation::calculateGrossMargin($grand_total_selling_price, $grand_total_cost);
+
+                    // Update the Quotation table
+                    if ($latest_quotation_revision->tax != '0') {
+                        $tax_price = floatval($grand_total_selling_price) * (floatval($latest_quotation_revision->tax) / 100);
+                        $total_price_after_tax = floatval($grand_total_selling_price) + $tax_price;
+                        $latest_quotation_revision->tax_price = strval($tax_price);
+                        $latest_quotation_revision->total_price_after_tax = strval($total_price_after_tax);
+                    } else {
+                        $latest_quotation_revision->total_price_after_tax = strval($grand_total_selling_price);
+                    }
 
                     $latest_quotation_revision->total_price = (string)$total_price;
                     $latest_quotation_revision->total_price_after_discount = (string)$total_price_after_discount;
@@ -2631,16 +2635,21 @@ class QuotationController extends Controller
                         ->get()
                         ->sum(fn($item) => (float)$item->unit_installation_price_after_discount);
 
-                    // Update the Quotation table
-                    if ($latest_quotation_revision->tax != '0') {
-                        $total_tax_price = floatval($latest_quotation_revision->tax) + $total_price_after_discount;
-                        $latest_quotation_revision->total_price_after_tax = strval($total_tax_price);
-                    }
                     $total_addon_cost = floatval($latest_quotation_revision->preliminaries_cost) + floatval($latest_quotation_revision->supervision_cost) + floatval($latest_quotation_revision->test_commisioning_cost);
 
                     $grand_total_cost = $total_price_list_after_discount + $total_unit_installation_price_after_discount + $total_addon_cost;
                     $grand_total_selling_price = $total_price_after_discount + $total_installation_price_after_discount + floatval($latest_quotation_revision->total_installation_addon_price_after_discount);
                     $grand_total_gross_margin = Calculation::calculateGrossMargin($grand_total_selling_price, $grand_total_cost);
+
+                    // Update the Quotation table
+                    if ($latest_quotation_revision->tax != '0') {
+                        $tax_price = floatval($grand_total_selling_price) * (floatval($latest_quotation_revision->tax) / 100);
+                        $total_price_after_tax = floatval($grand_total_selling_price) + $tax_price;
+                        $latest_quotation_revision->tax_price = strval($tax_price);
+                        $latest_quotation_revision->total_price_after_tax = strval($total_price_after_tax);
+                    } else {
+                        $latest_quotation_revision->total_price_after_tax = strval($grand_total_selling_price);
+                    }
 
                     $latest_quotation_revision->total_price = (string)$total_price;
                     $latest_quotation_revision->total_price_after_discount = (string)$total_price_after_discount;
