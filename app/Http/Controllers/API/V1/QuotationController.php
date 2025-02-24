@@ -2839,16 +2839,13 @@ class QuotationController extends Controller
                     font-size: 50px !important;
                 }
                 th, td {
-                    padding: 3px;
-                    padding-left: 5px !important;
+                    padding-top: 3px !important;
+                    padding-bottom: 3px !important;
+                    padding-left: 15px !important;
                     padding-right: 5px !important;
                     text-align: left;
                     page-break-inside: avoid;
                     background: blue !important;
-                }
-                tbody {
-                    background: red !important;
-                    padding: 10px !important;
                 }
                 .logo-small {
                     margin-left: 15px !important;
