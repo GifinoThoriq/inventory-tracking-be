@@ -2876,7 +2876,7 @@ class QuotationController extends Controller
             </style>
         </head>
         <body>
-            <div style='transform: scale(0.5); transform-origin: top left; padding-right: 15px; width: 200%; height: 98vh; font-size: 50px !important;'>
+            <div style='transform: scale(0.5); transform-origin: top left; height: 98vh; font-size: 50px !important;'>
                 $htmlContent
             </div>
         </body>
@@ -2888,10 +2888,10 @@ class QuotationController extends Controller
             ->setPaper('A4', 'portrait')
             ->setOption('disable-smart-shrinking', true)
             ->setOption('enable-local-file-access', true)
-            ->setOption('margin-top', 4)
-            ->setOption('margin-bottom', 4)
-            ->setOption('margin-left', 4)
-            ->setOption('margin-right', 4)
+            ->setOption('margin-top', 7)
+            ->setOption('margin-bottom', 7)
+            ->setOption('margin-left', 7)
+            ->setOption('margin-right', 7)
             ->setOption('encoding', 'UTF-8')
             ->setOption('no-outline', true)
             ->setOption('minimum-font-size', 21)
