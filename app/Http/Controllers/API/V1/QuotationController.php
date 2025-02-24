@@ -2853,6 +2853,7 @@ class QuotationController extends Controller
         </body>
         </html>";
 
+        Log::info($styledHtml);
         // Generate PDF
         $pdfContent = SnappyPdf::loadHTML($styledHtml)
             ->setPaper('A4', 'portrait')
