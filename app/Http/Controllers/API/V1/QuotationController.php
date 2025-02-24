@@ -2818,7 +2818,12 @@ class QuotationController extends Controller
                     max-width: 100%;
                     padding-left: 7px !important;
                 }
-
+                img:nth-of-type(1) {
+                    border: 2px solid red !important;
+                }
+                img:nth-of-type(2) {
+                    border: 2px solid blue !important;
+                }
                 img {
                     margin-top: -15px !important;
                     margin-bottom: 5px !important;
