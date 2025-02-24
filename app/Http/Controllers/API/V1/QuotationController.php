@@ -2815,7 +2815,7 @@ class QuotationController extends Controller
                 $rowClass = $row->getAttribute('class');
 
                 // Strictly match row1 to row7 only
-                if (preg_match('/^row[1-7]$/', $rowClass)) {
+                if (preg_match('/^row[1-8]$/', $rowClass)) {
                     $firstPageRows[] = $row->cloneNode(true);
                 }
 
