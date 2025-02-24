@@ -2791,33 +2791,42 @@ class QuotationController extends Controller
         // Get all <img> elements
         $images = $dom->getElementsByTagName('img');
 
-        $firstImage = null;
-        $secondImage = null;
+        // Get all <tr> elements
+        $rows = $dom->getElementsByTagName('tr');
+
+        $firstPageRows = [];
+        $pageCount = 0;
 
         foreach ($images as $index => $img) {
             if ($img instanceof DOMElement) { // Ensure it's a valid DOM element
                 if ($index === 0) {
                     $img->setAttribute('class', 'logo-small'); // First image
-                    $firstImage = $img->cloneNode(true); // Clone for later use
                 } elseif ($index === 1) {
                     $img->setAttribute('class', 'logo-large'); // Second image
                 }
             }
         }
 
-        // Get all <tr> elements
-        $rows = $dom->getElementsByTagName('tr');
-
-        $pageCount = 0;
-
-        // Insert the first image at the top of every new page (except the first one)
+        // Store first 7 rows (header rows)
         foreach ($rows as $row) {
-            if ($row instanceof DOMElement && $row->getAttribute('class') === 'row67') { // New page starts here
+            if ($row instanceof DOMElement) {
+                $rowClass = $row->getAttribute('class');
+
+                if (preg_match('/row[1-7]/', $rowClass)) { // Match row1 to row7
+                    $firstPageRows[] = $row->cloneNode(true);
+                }
+            }
+        }
+
+        // Insert copied rows at the top of every new page (except the first)
+        foreach ($rows as $row) {
+            if ($row instanceof DOMElement && $row->getAttribute('class') === 'row67') { // Page break point
                 $pageCount++;
 
-                if ($pageCount > 1 && $firstImage) {
-                    $newImage = $firstImage->cloneNode(true); // Clone the stored image
-                    $row->parentNode->insertBefore($newImage, $row); // Insert before first row of new page
+                if ($pageCount > 1 && !empty($firstPageRows)) {
+                    foreach (array_reverse($firstPageRows) as $newRow) { // Reverse to keep order
+                        $row->parentNode->insertBefore($newRow, $row);
+                    }
                 }
             }
         }
