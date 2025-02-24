@@ -2792,12 +2792,12 @@ class QuotationController extends Controller
         $images = $dom->getElementsByTagName('img');
 
         // Get all <tr> elements
-        // $rows = $dom->getElementsByTagName('tr');
+        $rows = $dom->getElementsByTagName('tr');
 
-        // $firstPageRows = [];
-        // $pageCount = 0;
-        // $row67Found = false;
-        // $row67 = null;
+        $firstPageRows = [];
+        $pageCount = 0;
+        $row67Found = false;
+        $row67 = null;
 
         foreach ($images as $index => $img) {
             if ($img instanceof DOMElement) { // Ensure it's a valid DOM element
@@ -2810,34 +2810,34 @@ class QuotationController extends Controller
         }
 
         // Find row67 and store first rows to copy
-        // foreach ($rows as $row) {
-        //     if ($row instanceof DOMElement) {
-        //         $rowClass = $row->getAttribute('class');
+        foreach ($rows as $row) {
+            if ($row instanceof DOMElement) {
+                $rowClass = $row->getAttribute('class');
 
-        //         // Strictly match row1 to row7 only
-        //         if (preg_match('/^row[1-7]$/', $rowClass)) {
-        //             $firstPageRows[] = $row->cloneNode(true);
-        //         }
+                // Strictly match row1 to row7 only
+                if (preg_match('/^row[1-7]$/', $rowClass)) {
+                    $firstPageRows[] = $row->cloneNode(true);
+                }
 
-        //         // Detect row67
-        //         if ($rowClass === 'row67') {
-        //             $row67Found = true;
-        //             $row67 = $row;
-        //             break; // Stop loop since we found row67
-        //         }
-        //     }
-        // }
+                // Detect row67
+                if ($rowClass === 'row67') {
+                    $row67Found = true;
+                    $row67 = $row;
+                    break; // Stop loop since we found row67
+                }
+            }
+        }
 
-        // // Insert copied rows before row67
-        // if ($row67Found && !empty($firstPageRows)) {
-        //     foreach ($firstPageRows as $newRow) {
-        //         $row67->parentNode->insertBefore($newRow, $row67);
-        //     }
-        // }
+        // Insert copied rows before row67
+        if ($row67Found && !empty($firstPageRows)) {
+            foreach ($firstPageRows as $newRow) {
+                $row67->parentNode->insertBefore($newRow, $row67);
+            }
+        }
 
         // Save modified HTML
         $htmlContent = $dom->saveHTML();
-
+        Log::info($htmlContent);
         // Adjust HTML for better PDF layout
         $fontPath = public_path('fonts/');
 
@@ -2920,7 +2920,7 @@ class QuotationController extends Controller
         </body>
         </html>";
 
-        Log::info($styledHtml);
+        // Log::info($styledHtml);
         // Generate PDF
         $pdfContent = SnappyPdf::loadHTML($styledHtml)
             ->setPaper('A4', 'portrait')
