@@ -2815,11 +2815,16 @@ class QuotationController extends Controller
                 $rowClass = $row->getAttribute('class');
 
                 // Strictly match row1 to row8 only
-                if (preg_match('/^row[1-8]$/', $rowClass)) {
+                if (preg_match('/^row[0-8]$/', $rowClass)) {
                     $clonedRow = $row->cloneNode(true);
 
                     // If it's row8, clear text inside <td> elements
                     if ($rowClass === 'row8') {
+                        foreach ($clonedRow->getElementsByTagName('td') as $td) {
+                            $td->nodeValue = ''; // Clear text but keep structure
+                        }
+                    }
+                    if ($rowClass === 'row0') {
                         foreach ($clonedRow->getElementsByTagName('td') as $td) {
                             $td->nodeValue = ''; // Clear text but keep structure
                         }
