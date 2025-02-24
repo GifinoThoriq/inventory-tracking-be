@@ -2809,8 +2809,8 @@ class QuotationController extends Controller
                     font-size: 50px !important;
                 }
                 th, td {
-                    padding: 5px;
-                    padding-left: 10px !important;
+                    padding: 3px;
+                    padding-left: 5px !important;
                     text-align: left;
                     page-break-inside: avoid;
                 }
