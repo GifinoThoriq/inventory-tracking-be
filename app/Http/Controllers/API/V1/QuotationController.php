@@ -2835,24 +2835,21 @@ class QuotationController extends Controller
                     text-align: left;
                     page-break-inside: avoid;
                 }
-                td img {
-                    max-width: 100%;
-                    padding-left: 7px !important;
-                }
                 .logo-small {
+                    margin-left: 5px !important;
                     border: 2px solid red !important;
+                    width: 313px !important;
+                    height: 196px !important
                 }
                 .logo-large {
+                    width: 389px !important;
+                    height: 147px !important;
                     border: 2px solid blue !important;
                 }
                 img {
                     margin-top: -15px !important;
                     margin-bottom: 5px !important;
                     display: block !important;
-                    margin-left: 5px !important;
-                    max-width: 100% !important;
-                    width: 100% !important;
-                    height: 220px !important;
                 }
 
                 tr {
