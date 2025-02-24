@@ -2822,7 +2822,7 @@ class QuotationController extends Controller
                 img {
                     margin-left: 5px !important;
                     width: 400px !important;
-                    height: 100px !important;
+                    height: 200px !important;
                     max-height: 150px !important;
                 }
 
