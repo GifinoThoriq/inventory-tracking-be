@@ -2845,6 +2845,10 @@ class QuotationController extends Controller
                     text-align: left;
                     page-break-inside: avoid;
                 }
+                tbody {
+                    background: red !important;
+                    padding: 10px !important;
+                }
                 .logo-small {
                     margin-left: 15px !important;
                     width: 313px !important;
