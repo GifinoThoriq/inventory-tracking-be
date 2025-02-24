@@ -2844,6 +2844,7 @@ class QuotationController extends Controller
                     padding-right: 5px !important;
                     text-align: left;
                     page-break-inside: avoid;
+                    background: blue !important;
                 }
                 tbody {
                     background: red !important;
