@@ -2842,8 +2842,8 @@ class QuotationController extends Controller
                 }
                 .logo-large {
                     margin-left: 80px !important;
-                    width: 469px !important;
-                    height: 186px !important;
+                    width: 600px !important;
+                    height: 300px !important;
                 }
                 img {
                     margin-top: -15px !important;
