@@ -2816,14 +2816,11 @@ class QuotationController extends Controller
                 }
                 td img {
                     max-width: 100%;
-                    display: block;
-                    padding-left: 15px !important;
+                    padding-left: 7px !important;
                 }
 
                 img {
-                    margin-left: 10px;
-                    max-width: 100% !important;
-                    display: block !important;
+                    margin-left: 5px !important;
                     width: 400px !important;
                     height: 100px !important;
                     max-height: 150px !important;
