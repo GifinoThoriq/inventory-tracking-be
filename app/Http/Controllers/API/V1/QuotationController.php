@@ -2820,6 +2820,7 @@ class QuotationController extends Controller
                 }
 
                 img {
+                    display: block !important;
                     margin-left: 5px !important;
                     max-width: 100% !important;
                     width: 100% !important;
