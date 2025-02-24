@@ -2791,12 +2791,33 @@ class QuotationController extends Controller
         // Get all <img> elements
         $images = $dom->getElementsByTagName('img');
 
+        $firstImage = null;
+        $secondImage = null;
+
         foreach ($images as $index => $img) {
             if ($img instanceof DOMElement) { // Ensure it's a valid DOM element
                 if ($index === 0) {
                     $img->setAttribute('class', 'logo-small'); // First image
+                    $firstImage = $img->cloneNode(true); // Clone for later use
                 } elseif ($index === 1) {
                     $img->setAttribute('class', 'logo-large'); // Second image
+                }
+            }
+        }
+
+        // Get all <tr> elements
+        $rows = $dom->getElementsByTagName('tr');
+
+        $pageCount = 0;
+
+        // Insert the first image at the top of every new page (except the first one)
+        foreach ($rows as $row) {
+            if ($row instanceof DOMElement && $row->getAttribute('class') === 'row67') { // New page starts here
+                $pageCount++;
+
+                if ($pageCount > 1 && $firstImage) {
+                    $newImage = $firstImage->cloneNode(true); // Clone the stored image
+                    $row->parentNode->insertBefore($newImage, $row); // Insert before first row of new page
                 }
             }
         }
