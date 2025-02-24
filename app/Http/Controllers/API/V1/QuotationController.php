@@ -30,6 +30,8 @@ use Illuminate\Support\Facades\Validator;
 use Symfony\Component\HttpFoundation\Response;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use Barryvdh\Snappy\Facades\SnappyPdf;
+use DOMDocument;
+use DOMElement;
 
 class QuotationController extends Controller
 {
@@ -1728,16 +1730,16 @@ class QuotationController extends Controller
                 $last_q_revision->grand_total_selling_price = strval($grand_total_selling_price_new);
                 $last_q_revision->grand_total_gross_margin = $grand_total_gross_margin_new;
 
-                if($request->delivery_duration != null || $request->delivery_duration != '') {
+                if ($request->delivery_duration != null || $request->delivery_duration != '') {
                     $last_q_revision->delivery_duration = $request->delivery_duration;
                 }
-                if($request->offer_applies != null || $request->offer_applies != '') {
+                if ($request->offer_applies != null || $request->offer_applies != '') {
                     $last_q_revision->offer_applies = $request->offer_applies;
                 }
-                if($request->type_of_work != null || $request->type_of_work != '') {
+                if ($request->type_of_work != null || $request->type_of_work != '') {
                     $last_q_revision->type_of_work = $request->type_of_work;
                 }
-                if($request->termin_payment != null || $request->termin_payment != '') {
+                if ($request->termin_payment != null || $request->termin_payment != '') {
                     $last_q_revision->termin_payment = $request->termin_payment;
                 }
 
@@ -2774,6 +2776,25 @@ class QuotationController extends Controller
         $htmlWriter->save('php://output');
         $htmlContent = ob_get_clean();
 
+        $dom = new DOMDocument();
+        @$dom->loadHTML($htmlContent, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+
+        // Get all <img> elements
+        $images = $dom->getElementsByTagName('img');
+
+        foreach ($images as $index => $img) {
+            if ($img instanceof DOMElement) { // Ensure it's a valid DOM element
+                if ($index === 0) {
+                    $img->setAttribute('class', 'logo-small'); // First image
+                } elseif ($index === 1) {
+                    $img->setAttribute('class', 'logo-large'); // Second image
+                }
+            }
+        }
+
+        // Save modified HTML
+        $htmlContent = $dom->saveHTML();
+
         // Adjust HTML for better PDF layout
         $fontPath = public_path('fonts/');
 
@@ -2818,10 +2839,10 @@ class QuotationController extends Controller
                     max-width: 100%;
                     padding-left: 7px !important;
                 }
-                td.column0.style2.null img:nth-of-type(1)  {
+                .logo-small {
                     border: 2px solid red !important;
                 }
-                td.column0.style2.null img:nth-of-type(2)  {
+                .logo-large {
                     border: 2px solid blue !important;
                 }
                 img {
