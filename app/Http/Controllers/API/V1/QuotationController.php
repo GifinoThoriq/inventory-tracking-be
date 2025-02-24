@@ -2836,7 +2836,7 @@ class QuotationController extends Controller
                     page-break-inside: avoid;
                 }
                 .logo-small {
-                    margin-left: 5px !important;
+                    margin-left: 15px !important;
                     width: 313px !important;
                     height: 196px !important
                 }
