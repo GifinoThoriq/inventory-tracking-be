@@ -2842,7 +2842,7 @@ class QuotationController extends Controller
                     height: 196px !important
                 }
                 .logo-large {
-                    margin-left: 15px !important
+                    margin-left: 15px !important;
                     width: 389px !important;
                     height: 147px !important;
                     border: 2px solid blue !important;
@@ -2877,7 +2877,7 @@ class QuotationController extends Controller
         </body>
         </html>";
 
-        Log::info($styledHtml);
+        // Log::info($styledHtml);
         // Generate PDF
         $pdfContent = SnappyPdf::loadHTML($styledHtml)
             ->setPaper('A4', 'portrait')
