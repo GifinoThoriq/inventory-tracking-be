@@ -2830,17 +2830,15 @@ class QuotationController extends Controller
                 body {
                     font-family: 'Arial', sans-serif;
                     margin: 0;
-                    font-size: 50px !important;
                 }
                 table {
                     width: 100%;
                     border-collapse: collapse;
                     page-break-inside: auto;
-                    font-size: 50px !important;
                 }
                 th, td {
-                    padding: 3px;
-                    padding-left: 7px !important;
+                    padding: 5px;
+                    padding-left: 10px !important;
                     text-align: left;
                     page-break-inside: avoid;
                 }
@@ -2890,8 +2888,8 @@ class QuotationController extends Controller
             ->setPaper('A4', 'portrait')
             ->setOption('disable-smart-shrinking', true)
             ->setOption('enable-local-file-access', true)
-            ->setOption('margin-top', 7)
-            ->setOption('margin-bottom', 7)
+            ->setOption('margin-top', 4)
+            ->setOption('margin-bottom', 4)
             ->setOption('margin-left', 4)
             ->setOption('margin-right', 4)
             ->setOption('encoding', 'UTF-8')
