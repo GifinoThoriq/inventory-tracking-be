@@ -2796,6 +2796,7 @@ class QuotationController extends Controller
 
         $firstPageRows = [];
         $pageCount = 0;
+        $row67Found = false;
 
         foreach ($images as $index => $img) {
             if ($img instanceof DOMElement) { // Ensure it's a valid DOM element
@@ -2807,27 +2808,30 @@ class QuotationController extends Controller
             }
         }
 
-        // Store first 7 rows (header rows)
+        // Find row67 and store first rows to copy
         foreach ($rows as $row) {
             if ($row instanceof DOMElement) {
                 $rowClass = $row->getAttribute('class');
 
-                if (preg_match('/row[1-7]/', $rowClass)) { // Match row1 to row7
+                // Store rows from row1 to row7
+                if (preg_match('/row[1-7]/', $rowClass)) {
+                    Log::info('row 1-7 detected');
                     $firstPageRows[] = $row->cloneNode(true);
+                }
+
+                // Detect row67
+                if ($rowClass === 'row67') {
+                    $row67Found = true;
+                    $row67 = $row; // Save reference
+                    break; // Stop loop since we found row67
                 }
             }
         }
 
-        // Insert copied rows at the top of every new page (except the first)
-        foreach ($rows as $row) {
-            if ($row instanceof DOMElement && $row->getAttribute('class') === 'row67') { // Page break point
-                $pageCount++;
-
-                if ($pageCount > 1 && !empty($firstPageRows)) {
-                    foreach (array_reverse($firstPageRows) as $newRow) { // Reverse to keep order
-                        $row->parentNode->insertBefore($newRow, $row);
-                    }
-                }
+        // Insert copied rows before row67
+        if ($row67Found && !empty($firstPageRows)) {
+            foreach ($firstPageRows as $newRow) {
+                $row67->parentNode->insertBefore($newRow, $row67);
             }
         }
 
