@@ -2892,11 +2892,11 @@ class QuotationController extends Controller
             ->setOption('enable-local-file-access', true)
             ->setOption('margin-top', 7)
             ->setOption('margin-bottom', 7)
-            ->setOption('margin-left', 7)
-            ->setOption('margin-right', 7)
+            ->setOption('margin-left', 5)
+            ->setOption('margin-right', 5)
             ->setOption('encoding', 'UTF-8')
             ->setOption('no-outline', true)
-            ->setOption('minimum-font-size', 22)
+            ->setOption('minimum-font-size', 21)
             ->setOption('disable-external-links', true)
             ->setOption('disable-internal-links', true);
 
