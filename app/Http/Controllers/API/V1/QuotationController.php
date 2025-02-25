@@ -2834,11 +2834,6 @@ class QuotationController extends Controller
                         $firstPageRows[] = $clonedRow;
                     }
 
-
-                    if ($rowClass === 'row66') {
-                        $row->parentNode->removeChild($row);
-                    }
-
                     // Detect row67
                     if ($rowClass === 'row67') {
                         $row67Found = true;
@@ -2854,6 +2849,18 @@ class QuotationController extends Controller
                     $row67->parentNode->insertBefore($newRow, $row67);
                 }
             }
+
+            foreach ($rows as $row) {
+                if ($row instanceof DOMElement) {
+                    $rowClass = $row->getAttribute('class');
+
+                    if ($rowClass === 'row66') {
+                        $row->parentNode->removeChild($row);
+                        break; // Skip further processing for row66
+                    }
+                }
+            }
+
         } elseif ($request->type == 'rab') {
         }
 
