@@ -2851,31 +2851,22 @@ class QuotationController extends Controller
                 }
             }
         } elseif ($request->type == 'rab') {
-            foreach ($rows as $row) {
-                if ($row instanceof DOMElement) {
-                    $rowClass = $row->getAttribute('class');
+            // Create a new div for the border
+            $borderDiv = $dom->createElement('div');
+            $borderDiv->setAttribute('style', '
+                position: absolute;
+                bottom: 20px; /* Adjust the distance from bottom */
+                left: 0;
+                width: 100%;
+                height: 2px;
+                background-color: red;
+            ');
 
-                    // If it's row66, insert a custom border row after it
-                    if ($rowClass === 'row66') {
-                        // Create a new row for the border
-                        $borderRow = $dom->createElement('tr');
-                        $borderRow->setAttribute('class', 'border-row'); // Set class for styling
-
-                        // Create a td spanning all columns to show a horizontal line
-                        $borderTd = $dom->createElement('td');
-                        $borderTd->setAttribute('colspan', '8'); // Adjust the colspan based on your table structure
-                        $borderTd->setAttribute('class', 'border-cell');
-                        $borderTd->setAttribute('style', 'border-top: 3px solid black; height: 5px; margin-bottom: 5px;'); // Border styling
-
-                        // Append <td> to <tr>
-                        $borderRow->appendChild($borderTd);
-
-                        // Insert the border row after row66
-                        if ($row->parentNode) {
-                            $row->parentNode->insertBefore($borderRow, $row->nextSibling);
-                        }
-                    }
-                }
+            // Find the table element
+            $table = $dom->getElementsByTagName('table')->item(0);
+            if ($table && $table->parentNode) {
+                // Insert the border div after the table
+                $table->parentNode->insertBefore($borderDiv, $table->nextSibling);
             }
         }
 
