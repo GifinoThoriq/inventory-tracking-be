@@ -2755,7 +2755,7 @@ class QuotationController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'file' => 'required|mimes:xls,xlsx',
-            'type' => 'required|in:quotation, rab, quotationdetail'
+            'type' => 'required|in:quotation,rab,quotationdetail'
         ]);
 
         if ($validator->fails()) {
