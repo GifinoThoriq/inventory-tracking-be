@@ -580,6 +580,32 @@ class InventoryController extends Controller
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
+        $code = $request->code;
+        $duplicate_inventory = Inventory::where('code', $code)->first();
+        if ($duplicate_inventory) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Duplicate Part Number Found.',
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
+        $alias = $request->alias;
+        $duplicate_inventory_alias = Inventory::where('alias', $alias)->first();
+        if ($duplicate_inventory_alias) {
+            $response = [
+                'data' => '',
+                'meta' => [
+                    'message' => 'Duplicate Alias Found.',
+                    'status_code' => Response::HTTP_BAD_REQUEST
+                ]
+            ];
+            return response()->json($response, Response::HTTP_BAD_REQUEST);
+        }
+
         DB::beginTransaction();
 
         try {
@@ -3845,7 +3871,8 @@ class InventoryController extends Controller
         return response()->json($response, Response::HTTP_OK);
     }
 
-    public function getSimpleAssemblyInventory() {
+    public function getSimpleAssemblyInventory()
+    {
         $assembly = AssemblyInventory::select('id', 'no_ref', 'description')->get();
 
         $response = [
