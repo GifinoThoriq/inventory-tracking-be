@@ -2861,6 +2861,17 @@ class QuotationController extends Controller
                 }
             }
 
+            foreach ($rows as $row) {
+                if ($row instanceof DOMElement) {
+                    $rowClass = $row->getAttribute('class');
+
+                    if ($rowClass === 'row65') {
+                        $row->parentNode->removeChild($row);
+                        break; // Skip further processing for row66
+                    }
+                }
+            }
+
         } elseif ($request->type == 'rab') {
         }
 
