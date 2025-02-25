@@ -2856,22 +2856,13 @@ class QuotationController extends Controller
                     $rowClass = $row->getAttribute('class');
 
                     if ($rowClass === 'row66') {
-                        // Create a new row for the border line
-                        $borderRow = $dom->createElement('tr');
-                        $borderRow->setAttribute('class', 'custom-border-row');
-
-                        // Create a single td that spans all columns and has a bottom border
+                        // Create a new td for the border
                         $borderTd = $dom->createElement('td');
                         $borderTd->setAttribute('colspan', '100'); // Span all columns
                         $borderTd->setAttribute('style', 'border-bottom: 2px solid red; height: 2px; padding: 0;');
 
-                        // Append td to the new row
-                        $borderRow->appendChild($borderTd);
-
-                        // Insert the border row after row66
-                        if ($row->parentNode) {
-                            $row->parentNode->insertBefore($borderRow, $row->nextSibling);
-                        }
+                        // Append the border td to row66
+                        $row->appendChild($borderTd);
                     }
                 }
             }
