@@ -2755,6 +2755,7 @@ class QuotationController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'file' => 'required|mimes:xls,xlsx',
+            'type' => 'required|in:quotation, rab, quotationdetail'
         ]);
 
         if ($validator->fails()) {
@@ -2809,43 +2810,72 @@ class QuotationController extends Controller
             }
         }
 
-        // Find row67 and store first rows to copy
-        foreach ($rows as $row) {
-            if ($row instanceof DOMElement) {
-                $rowClass = $row->getAttribute('class');
+        if ($request->type == 'quotationdetail') {
+            // Find row67 and store first rows to copy
+            foreach ($rows as $row) {
+                if ($row instanceof DOMElement) {
+                    $rowClass = $row->getAttribute('class');
 
-                // Strictly match row1 to row8 only
-                if (preg_match('/^row[0-8]$/', $rowClass)) {
-                    $clonedRow = $row->cloneNode(true);
+                    // Strictly match row1 to row8 only
+                    if (preg_match('/^row[0-8]$/', $rowClass)) {
+                        $clonedRow = $row->cloneNode(true);
 
-                    // If it's row8, clear text inside <td> elements
-                    if ($rowClass === 'row8') {
-                        foreach ($clonedRow->getElementsByTagName('td') as $td) {
-                            $td->nodeValue = ''; // Clear text but keep structure
+                        // If it's row8, clear text inside <td> elements
+                        if ($rowClass === 'row8') {
+                            foreach ($clonedRow->getElementsByTagName('td') as $td) {
+                                $td->nodeValue = ''; // Clear text but keep structure
+                            }
                         }
-                    }
-                    if ($rowClass === 'row0') {
-                        foreach ($clonedRow->getElementsByTagName('td') as $td) {
-                            $td->nodeValue = ''; // Clear text but keep structure
+                        if ($rowClass === 'row0') {
+                            foreach ($clonedRow->getElementsByTagName('td') as $td) {
+                                $td->nodeValue = ''; // Clear text but keep structure
+                            }
                         }
+
+                        $firstPageRows[] = $clonedRow;
                     }
 
-                    $firstPageRows[] = $clonedRow;
-                }
-
-                // Detect row67
-                if ($rowClass === 'row67') {
-                    $row67Found = true;
-                    $row67 = $row;
-                    break; // Stop loop since we found row67
+                    // Detect row67
+                    if ($rowClass === 'row67') {
+                        $row67Found = true;
+                        $row67 = $row;
+                        break; // Stop loop since we found row67
+                    }
                 }
             }
-        }
 
-        // Insert copied rows before row67
-        if ($row67Found && !empty($firstPageRows)) {
-            foreach ($firstPageRows as $newRow) {
-                $row67->parentNode->insertBefore($newRow, $row67);
+            // Insert copied rows before row67
+            if ($row67Found && !empty($firstPageRows)) {
+                foreach ($firstPageRows as $newRow) {
+                    $row67->parentNode->insertBefore($newRow, $row67);
+                }
+            }
+        } elseif ($request->type == 'rab') {
+            // Find row67 and store first rows to copy
+            foreach ($rows as $row) {
+                if ($row instanceof DOMElement) {
+                    $rowClass = $row->getAttribute('class');
+
+                    // Strictly match row1 to row8 only
+                    if (preg_match('/^row[5-7]$/', $rowClass)) {
+                        $clonedRow = $row->cloneNode(true);
+                        $firstPageRows[] = $clonedRow;
+                    }
+
+                    // Detect row67
+                    if ($rowClass === 'row67') {
+                        $row67Found = true;
+                        $row67 = $row;
+                        break; // Stop loop since we found row67
+                    }
+                }
+            }
+
+            // Insert copied rows before row67
+            if ($row67Found && !empty($firstPageRows)) {
+                foreach ($firstPageRows as $newRow) {
+                    $row67->parentNode->insertBefore($newRow, $row67);
+                }
             }
         }
 
