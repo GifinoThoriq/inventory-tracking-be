@@ -2860,8 +2860,6 @@ class QuotationController extends Controller
                     }
                 }
             }
-
-
         } elseif ($request->type == 'rab') {
         }
 
@@ -2952,23 +2950,44 @@ class QuotationController extends Controller
 
         // Log::info($styledHtml);
         // Generate PDF
-        $pdfContent = SnappyPdf::loadHTML($styledHtml)
-            ->setPaper('A4', 'portrait')
-            ->setOption('disable-smart-shrinking', true)
-            ->setOption('enable-local-file-access', true)
-            ->setOption('margin-top', 7)
-            ->setOption('margin-bottom', 7)
-            ->setOption('margin-left', 5)
-            ->setOption('margin-right', 5)
-            ->setOption('encoding', 'UTF-8')
-            ->setOption('no-outline', true)
-            ->setOption('minimum-font-size', 21)
-            ->setOption('disable-external-links', true)
-            ->setOption('disable-internal-links', true);
+        if ($request->type == 'rab') {
+            $pdfContent = SnappyPdf::loadHTML($styledHtml)
+                ->setPaper('A4', 'portrait')
+                ->setOption('disable-smart-shrinking', true)
+                ->setOption('enable-local-file-access', true)
+                ->setOption('margin-top', 7)
+                ->setOption('margin-bottom', 7)
+                ->setOption('margin-left', 8)
+                ->setOption('margin-right', 5)
+                ->setOption('encoding', 'UTF-8')
+                ->setOption('no-outline', true)
+                ->setOption('minimum-font-size', 21)
+                ->setOption('disable-external-links', true)
+                ->setOption('disable-internal-links', true);
 
-        $pdfContent = base64_encode($pdfContent->output());
+            $pdfContent = base64_encode($pdfContent->output());
 
-        return response()->json(['pdfBlob' => 'data:application/pdf;base64,' . $pdfContent]);
+            return response()->json(['pdfBlob' => 'data:application/pdf;base64,' . $pdfContent]);
+
+        } else {
+            $pdfContent = SnappyPdf::loadHTML($styledHtml)
+                ->setPaper('A4', 'portrait')
+                ->setOption('disable-smart-shrinking', true)
+                ->setOption('enable-local-file-access', true)
+                ->setOption('margin-top', 7)
+                ->setOption('margin-bottom', 7)
+                ->setOption('margin-left', 5)
+                ->setOption('margin-right', 5)
+                ->setOption('encoding', 'UTF-8')
+                ->setOption('no-outline', true)
+                ->setOption('minimum-font-size', 21)
+                ->setOption('disable-external-links', true)
+                ->setOption('disable-internal-links', true);
+
+            $pdfContent = base64_encode($pdfContent->output());
+
+            return response()->json(['pdfBlob' => 'data:application/pdf;base64,' . $pdfContent]);
+        }
     }
 
     public function createQuotationRevisionLog($quotation_id, $revision, $choose, $quotation_no, $project, $revision_new, $stack)
