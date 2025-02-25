@@ -2852,31 +2852,6 @@ class QuotationController extends Controller
             }
         } elseif ($request->type == 'rab') {
             // Find row67 and store first rows to copy
-            foreach ($rows as $row) {
-                if ($row instanceof DOMElement) {
-                    $rowClass = $row->getAttribute('class');
-
-                    // Strictly match row1 to row8 only
-                    if (preg_match('/^row[5-7]$/', $rowClass)) {
-                        $clonedRow = $row->cloneNode(true);
-                        $firstPageRows[] = $clonedRow;
-                    }
-
-                    // Detect row67
-                    if ($rowClass === 'row67') {
-                        $row67Found = true;
-                        $row67 = $row;
-                        break; // Stop loop since we found row67
-                    }
-                }
-            }
-
-            // Insert copied rows before row67
-            if ($row67Found && !empty($firstPageRows)) {
-                foreach ($firstPageRows as $newRow) {
-                    $row67->parentNode->insertBefore($newRow, $row67);
-                }
-            }
         }
 
         // Save modified HTML
