@@ -2958,7 +2958,7 @@ class QuotationController extends Controller
                 ->setOption('margin-top', 7)
                 ->setOption('margin-bottom', 7)
                 ->setOption('margin-left', 8)
-                ->setOption('margin-right', 5)
+                ->setOption('margin-right', 0)
                 ->setOption('encoding', 'UTF-8')
                 ->setOption('no-outline', true)
                 ->setOption('minimum-font-size', 21)
