@@ -285,11 +285,12 @@ class AwsCognitoAuthController extends Controller
             'new_password' => [
                 'required',
                 'string',
-                'min:8'
+                'min:6'
             ]
         ]);
 
         if ($validator->fails()) {
+            Log::info('Failed to add new passwrod: ' . $validator->errors()->first());
             $response = [
                 'data' => '',
                 'meta' => [
@@ -300,17 +301,17 @@ class AwsCognitoAuthController extends Controller
             return response()->json($response, Response::HTTP_BAD_REQUEST);
         }
 
-        if (!preg_match('/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/', $request->new_password)) {
-            Log::error('Failed to add new password: ' . $request->new_password);
-            $response = [
-                'data' => '',
-                'meta' => [
-                    'message' => 'Invalid password format. New password must have uppercase, lowercase, symbol and number.',
-                    'status_code' => Response::HTTP_BAD_REQUEST
-                ]
-            ];
-            return response()->json($response, Response::HTTP_BAD_REQUEST);
-        }
+        // if (!preg_match('/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).+$/', $request->new_password)) {
+        //     Log::error('Failed to add new password: ' . $request->new_password);
+        //     $response = [
+        //         'data' => '',
+        //         'meta' => [
+        //             'message' => 'Invalid password format. New password must have uppercase, lowercase, symbol and number.',
+        //             'status_code' => Response::HTTP_BAD_REQUEST
+        //         ]
+        //     ];
+        //     return response()->json($response, Response::HTTP_BAD_REQUEST);
+        // }
 
         $result = $this->respondToNewPasswordChallenge($request->email, $request->new_password, $request->session);
 
