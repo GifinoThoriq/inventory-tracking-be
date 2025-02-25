@@ -2851,7 +2851,24 @@ class QuotationController extends Controller
                 }
             }
         } elseif ($request->type == 'rab') {
-            // Find row67 and store first rows to copy
+            // Loop through rows to find row66
+            foreach ($rows as $row) {
+                if ($row instanceof DOMElement) {
+                    $rowClass = $row->getAttribute('class');
+
+                    // If it's row66, modify all <td> elements
+                    if ($rowClass === 'row66') {
+                        foreach ($row->getElementsByTagName('td') as $td) {
+                            if ($td instanceof DOMElement) {
+                                $currentClass = $td->getAttribute('class');
+                                if (!preg_match('/\bs$/', $currentClass)) {
+                                    $td->setAttribute('class', $currentClass . ' s');
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // Save modified HTML
