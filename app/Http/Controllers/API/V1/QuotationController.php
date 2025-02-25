@@ -2815,12 +2815,6 @@ class QuotationController extends Controller
             foreach ($rows as $row) {
                 if ($row instanceof DOMElement) {
                     $rowClass = $row->getAttribute('class');
-
-                    if ($rowClass === 'row66') {
-                        $row->parentNode->removeChild($row);
-                        continue; // Skip further processing for row66
-                    }
-
                     // Strictly match row1 to row8 only
                     if (preg_match('/^row[0-8]$/', $rowClass)) {
                         $clonedRow = $row->cloneNode(true);
@@ -2838,6 +2832,11 @@ class QuotationController extends Controller
                         }
 
                         $firstPageRows[] = $clonedRow;
+                    }
+
+
+                    if ($rowClass === 'row66') {
+                        $row->parentNode->removeChild($row);
                     }
 
                     // Detect row67
