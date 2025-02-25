@@ -2863,9 +2863,9 @@ class QuotationController extends Controller
 
                         // Create a td spanning all columns to show a horizontal line
                         $borderTd = $dom->createElement('td');
-                        $borderTd->setAttribute('colspan', '12'); // Adjust the colspan based on your table structure
+                        $borderTd->setAttribute('colspan', '8'); // Adjust the colspan based on your table structure
                         $borderTd->setAttribute('class', 'border-cell');
-                        $borderTd->setAttribute('style', 'border-top: 3px solid black; height: 5px;'); // Border styling
+                        $borderTd->setAttribute('style', 'border-top: 3px solid black; height: 5px; margin-bottom: 5px;'); // Border styling
 
                         // Append <td> to <tr>
                         $borderRow->appendChild($borderTd);
