@@ -2851,21 +2851,6 @@ class QuotationController extends Controller
                 }
             }
         } elseif ($request->type == 'rab') {
-            foreach ($rows as $row) {
-                if ($row instanceof DOMElement) {
-                    $rowClass = $row->getAttribute('class');
-
-                    if ($rowClass === 'row66') {
-                        // Create a new td for the border
-                        $borderTd = $dom->createElement('td');
-                        $borderTd->setAttribute('colspan', '100'); // Span all columns
-                        $borderTd->setAttribute('style', 'border-bottom: 2px solid red; height: 2px; padding: 0;');
-
-                        // Append the border td to row66
-                        $row->appendChild($borderTd);
-                    }
-                }
-            }
         }
 
         // Save modified HTML
