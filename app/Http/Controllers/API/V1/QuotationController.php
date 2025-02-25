@@ -2851,22 +2851,29 @@ class QuotationController extends Controller
                 }
             }
         } elseif ($request->type == 'rab') {
-            // Create a new div for the border
-            $borderDiv = $dom->createElement('div');
-            $borderDiv->setAttribute('style', '
-                position: absolute;
-                bottom: 20px; /* Adjust the distance from bottom */
-                left: 0;
-                width: 100%;
-                height: 2px;
-                background-color: red;
-            ');
+            foreach ($rows as $row) {
+                if ($row instanceof DOMElement) {
+                    $rowClass = $row->getAttribute('class');
 
-            // Find the table element
-            $table = $dom->getElementsByTagName('table')->item(0);
-            if ($table && $table->parentNode) {
-                // Insert the border div after the table
-                $table->parentNode->insertBefore($borderDiv, $table->nextSibling);
+                    if ($rowClass === 'row66') {
+                        // Create a new row for the border line
+                        $borderRow = $dom->createElement('tr');
+                        $borderRow->setAttribute('class', 'custom-border-row');
+
+                        // Create a single td that spans all columns and has a bottom border
+                        $borderTd = $dom->createElement('td');
+                        $borderTd->setAttribute('colspan', '100'); // Span all columns
+                        $borderTd->setAttribute('style', 'border-bottom: 2px solid red; height: 2px; padding: 0;');
+
+                        // Append td to the new row
+                        $borderRow->appendChild($borderTd);
+
+                        // Insert the border row after row66
+                        if ($row->parentNode) {
+                            $row->parentNode->insertBefore($borderRow, $row->nextSibling);
+                        }
+                    }
+                }
             }
         }
 
