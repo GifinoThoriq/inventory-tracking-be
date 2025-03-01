@@ -20,6 +20,8 @@ class Customer extends Model
         'phone',
         'wa_phone',
         'address',
+        'address_line_2',
+        'address_line_3',
         'city',
         'province',
         'country',

@@ -92,7 +92,9 @@ class UsersController extends Controller
             'nib' => 'required|max:20|regex:/^\d+$/',
             'phone' => 'required|string|regex:/^\d+$/',
             'wa_phone' => 'required|string|regex:/^\d+$/',
-            'address' => 'required|string',
+            'address' => 'nullable|string',
+            'address_line_2' => 'nullable|string',
+            'address_line_3' => 'nullable|string',
             'city' => 'required|string',
             'province' => 'required|string',
             'country' => 'required|string',
@@ -193,7 +195,9 @@ class UsersController extends Controller
                 'phone' => $request->phone,
                 'wa_phone' => $request->wa_phone,
                 'type' => $request->type,
-                'address' => $request->address,
+                'address' => $request->address ?? null,
+                'address_line_2' => $request->address_line_2 ?? null,
+                'address_line_3' => $request->address_line_3 ?? null,
                 'city' => $request->city,
                 'province' => $request->province,
                 'country' => $request->country,
@@ -537,6 +541,8 @@ class UsersController extends Controller
                 'wa_phone' => $customer->wa_phone,
                 'type' => $customer->type,
                 'address' => $customer->address,
+                'address_line_2' => $customer->address_line_2,
+                'address_line_3' => $customer->address_line_3,
                 'city' => $customer->city,
                 'province' => $customer->province,
                 'country' => $customer->country,
@@ -683,6 +689,8 @@ class UsersController extends Controller
             'wa_phone' => $customer->wa_phone,
             'type' => $customer->type,
             'address' => $customer->address,
+            'address_line_2' => $customer->address_line_2,
+            'address_line_3' => $customer->address_line_3,
             'city' => $customer->city,
             'province' => $customer->province,
             'country' => $customer->country,
@@ -716,7 +724,9 @@ class UsersController extends Controller
             'nib' => 'required|max:20|string|regex:/^\d+$/',
             'phone' => 'required|string|regex:/^\d+$/',
             'wa_phone' => 'required|string|regex:/^\d+$/',
-            'address' => 'required|string',
+            'address' => 'nullable|string',
+            'address_line_2' => 'nullable|string',
+            'address_line_3' => 'nullable|string',
             'type' => 'required|in:person,company',
             'city' => 'required|string',
             'province' => 'required|string',
@@ -1002,7 +1012,9 @@ class UsersController extends Controller
             $customer->wa_phone = $request->wa_phone;
             $customer->maps_url = $request->maps_url;
             $customer->website = $request->website;
-            $customer->address = $request->address;
+            $customer->address = $request->address ?? null;
+            $customer->address_line_2 = $request->address_line_2 ?? null;
+            $customer->address_line_3 = $request->address_line_3 ?? null;
             $customer->city = $request->city;
             $customer->province = $request->province;
             $customer->country = $request->country;
@@ -1874,6 +1886,8 @@ class UsersController extends Controller
                 'wa_phone' => $customer->wa_phone,
                 'type' => $customer->type,
                 'address' => $customer->address,
+                'address_line_2' => $customer->address_line_2,
+                'address_line_3' => $customer->address_line_3,
                 'city' => $customer->city,
                 'province' => $customer->province,
                 'country' => $customer->country,
