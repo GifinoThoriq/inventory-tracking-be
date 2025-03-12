@@ -26,6 +26,8 @@ use App\Models\POInventoryPIC;
 use App\Models\POItems;
 use App\Models\POLogs;
 use App\Models\POShippingPIC;
+use App\Models\QuotationItems;
+use App\Models\QuotationStackItems;
 use App\Models\SupplierProductMapping;
 use App\Models\UnitOfReport;
 use App\Models\Warehouse;
@@ -982,7 +984,15 @@ class InventoryController extends Controller
             $query->where('inventory_id', $inventoryId);
         })->exists();
 
-        if ($existsInPO || $existsInAssembly) {
+        $existsInQuotationItems = QuotationItems::whereHas('inventory', function ($query) use ($inventoryId) {
+            $query->where('inventory_id', $inventoryId);
+        })->exists();
+
+        $existsInStackItems = QuotationStackItems::whereHas('inventory', function ($query) use ($inventoryId) {
+            $query->where('inventory_id', $inventoryId);
+        })->exists();
+
+        if ($existsInPO || $existsInAssembly || $existsInQuotationItems || $existsInStackItems) {
             $response = [
                 'data' => '',
                 'meta' => [
