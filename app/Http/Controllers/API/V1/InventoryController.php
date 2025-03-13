@@ -796,7 +796,7 @@ class InventoryController extends Controller
             'assembly.assembly_items.assemblyInventory',
             'assembly.assembly_additional_items'
         ])
-            ->orderBy('code', 'asc')
+            ->orderBy('updated_at', 'desc')
             ->paginate($perPage, ['*'], 'page', $page);
 
         $data = $inventory->map(function ($inventory) {
